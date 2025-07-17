@@ -1,0 +1,376 @@
+import type { Express } from "express";
+import express from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema } from "@shared/schema";
+import Stripe from "stripe";
+import multer from "multer";
+import path from "path";
+import { promises as fs } from "fs";
+
+// Initialize Stripe
+const stripe = process.env.STRIPE_SECRET_KEY 
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2023-10-16" })
+  : null;
+
+// Configure multer for file uploads
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: async (req, file, cb) => {
+      const uploadDir = path.join(process.cwd(), 'uploads');
+      await fs.mkdir(uploadDir, { recursive: true });
+      cb(null, uploadDir);
+    },
+    filename: (req, file, cb) => {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+    }
+  }),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.'));
+    }
+  }
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Builder routes
+  app.get('/api/builders', async (req, res) => {
+    try {
+      const { zipCode, radius, search, location } = req.query;
+      
+      let builders;
+      if (search) {
+        builders = await storage.searchBuilders(
+          search as string,
+          location as string
+        );
+      } else {
+        builders = await storage.getBuilders(
+          zipCode as string,
+          radius ? parseInt(radius as string) : undefined
+        );
+      }
+      
+      res.json(builders);
+    } catch (error) {
+      console.error("Error fetching builders:", error);
+      res.status(500).json({ message: "Failed to fetch builders" });
+    }
+  });
+
+  app.get('/api/builders/:id', async (req, res) => {
+    try {
+      const builder = await storage.getBuilder(parseInt(req.params.id));
+      if (!builder) {
+        return res.status(404).json({ message: "Builder not found" });
+      }
+      res.json(builder);
+    } catch (error) {
+      console.error("Error fetching builder:", error);
+      res.status(500).json({ message: "Failed to fetch builder" });
+    }
+  });
+
+  app.post('/api/builders', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builderData = insertBuilderSchema.parse({
+        ...req.body,
+        userId
+      });
+      
+      const builder = await storage.createBuilder(builderData);
+      res.json(builder);
+    } catch (error) {
+      console.error("Error creating builder:", error);
+      res.status(500).json({ message: "Failed to create builder profile" });
+    }
+  });
+
+  app.put('/api/builders/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builderId = parseInt(req.params.id);
+      
+      // Check if user owns this builder profile
+      const existingBuilder = await storage.getBuilder(builderId);
+      if (!existingBuilder || existingBuilder.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+      
+      const updatedBuilder = await storage.updateBuilder(builderId, req.body);
+      res.json(updatedBuilder);
+    } catch (error) {
+      console.error("Error updating builder:", error);
+      res.status(500).json({ message: "Failed to update builder" });
+    }
+  });
+
+  // Portfolio routes
+  app.get('/api/builders/:id/portfolio', async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.id);
+      const portfolioItems = await storage.getPortfolioItems(builderId);
+      res.json(portfolioItems);
+    } catch (error) {
+      console.error("Error fetching portfolio:", error);
+      res.status(500).json({ message: "Failed to fetch portfolio" });
+    }
+  });
+
+  app.post('/api/builders/:id/portfolio', isAuthenticated, upload.single('image'), async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builderId = parseInt(req.params.id);
+      
+      // Check if user owns this builder profile
+      const builder = await storage.getBuilder(builderId);
+      if (!builder || builder.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+      
+      if (!req.file) {
+        return res.status(400).json({ message: "Image file is required" });
+      }
+      
+      const portfolioData = insertPortfolioItemSchema.parse({
+        ...req.body,
+        builderId,
+        imageUrl: `/uploads/${req.file.filename}`,
+        materials: req.body.materials ? JSON.parse(req.body.materials) : []
+      });
+      
+      const portfolioItem = await storage.createPortfolioItem(portfolioData);
+      res.json(portfolioItem);
+    } catch (error) {
+      console.error("Error creating portfolio item:", error);
+      res.status(500).json({ message: "Failed to create portfolio item" });
+    }
+  });
+
+  app.delete('/api/portfolio/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.deletePortfolioItem(parseInt(req.params.id));
+      res.json({ message: "Portfolio item deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting portfolio item:", error);
+      res.status(500).json({ message: "Failed to delete portfolio item" });
+    }
+  });
+
+  // Order routes
+  app.get('/api/orders', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const orders = await storage.getOrders(userId);
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching orders:", error);
+      res.status(500).json({ message: "Failed to fetch orders" });
+    }
+  });
+
+  app.get('/api/orders/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Error fetching order:", error);
+      res.status(500).json({ message: "Failed to fetch order" });
+    }
+  });
+
+  app.post('/api/orders', isAuthenticated, upload.array('images', 5), async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const imageUrls = req.files ? req.files.map((file: any) => `/uploads/${file.filename}`) : [];
+      
+      const orderData = insertOrderSchema.parse({
+        ...req.body,
+        buyerId: userId,
+        imageUrls,
+        materials: req.body.materials ? JSON.parse(req.body.materials) : []
+      });
+      
+      const order = await storage.createOrder(orderData);
+      res.json(order);
+    } catch (error) {
+      console.error("Error creating order:", error);
+      res.status(500).json({ message: "Failed to create order" });
+    }
+  });
+
+  app.put('/api/orders/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const updatedOrder = await storage.updateOrder(orderId, req.body);
+      res.json(updatedOrder);
+    } catch (error) {
+      console.error("Error updating order:", error);
+      res.status(500).json({ message: "Failed to update order" });
+    }
+  });
+
+  app.get('/api/builder/orders', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+      
+      const orders = await storage.getOrdersForBuilder(builder.id);
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching builder orders:", error);
+      res.status(500).json({ message: "Failed to fetch orders" });
+    }
+  });
+
+  // Message routes
+  app.get('/api/orders/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const userId = req.user.claims.sub;
+      
+      const messages = await storage.getMessages(orderId);
+      
+      // Mark messages as read
+      await storage.markMessagesAsRead(orderId, userId);
+      
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/orders/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const userId = req.user.claims.sub;
+      
+      const messageData = insertMessageSchema.parse({
+        ...req.body,
+        orderId,
+        senderId: userId
+      });
+      
+      const message = await storage.createMessage(messageData);
+      res.json(message);
+    } catch (error) {
+      console.error("Error creating message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // Order update routes
+  app.get('/api/orders/:id/updates', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const updates = await storage.getOrderUpdates(orderId);
+      res.json(updates);
+    } catch (error) {
+      console.error("Error fetching order updates:", error);
+      res.status(500).json({ message: "Failed to fetch order updates" });
+    }
+  });
+
+  app.post('/api/orders/:id/updates', isAuthenticated, upload.array('images', 3), async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const userId = req.user.claims.sub;
+      const imageUrls = req.files ? req.files.map((file: any) => `/uploads/${file.filename}`) : [];
+      
+      const updateData = insertOrderUpdateSchema.parse({
+        ...req.body,
+        orderId,
+        senderId: userId,
+        imageUrls
+      });
+      
+      const update = await storage.createOrderUpdate(updateData);
+      res.json(update);
+    } catch (error) {
+      console.error("Error creating order update:", error);
+      res.status(500).json({ message: "Failed to create order update" });
+    }
+  });
+
+  // Review routes
+  app.get('/api/builders/:id/reviews', async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.id);
+      const reviews = await storage.getReviews(builderId);
+      res.json(reviews);
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+      res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
+  app.post('/api/reviews', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const reviewData = insertReviewSchema.parse({
+        ...req.body,
+        buyerId: userId
+      });
+      
+      const review = await storage.createReview(reviewData);
+      res.json(review);
+    } catch (error) {
+      console.error("Error creating review:", error);
+      res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Payment routes
+  if (stripe) {
+    app.post("/api/create-payment-intent", isAuthenticated, async (req, res) => {
+      try {
+        const { amount } = req.body;
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount: Math.round(amount * 100), // Convert to cents
+          currency: "usd",
+        });
+        res.json({ clientSecret: paymentIntent.client_secret });
+      } catch (error: any) {
+        res.status(500).json({ message: "Error creating payment intent: " + error.message });
+      }
+    });
+  }
+
+  // Serve uploaded files
+  app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

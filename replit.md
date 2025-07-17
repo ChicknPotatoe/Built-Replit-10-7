@@ -1,0 +1,130 @@
+# CraftConnect - Furniture Marketplace Platform
+
+## Overview
+
+CraftConnect is a full-stack web application that connects customers with local furniture builders and craftspeople. The platform allows users to browse builders, request custom furniture, track orders, and manage communications between buyers and sellers.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React with TypeScript
+- **Routing**: Wouter for lightweight client-side routing
+- **Styling**: Tailwind CSS with custom design system
+- **UI Components**: Radix UI primitives with shadcn/ui components
+- **State Management**: TanStack React Query for server state
+- **Forms**: React Hook Form with Zod validation
+- **Payments**: Stripe integration for payment processing
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript with ES modules
+- **Database**: PostgreSQL with Drizzle ORM
+- **Database Provider**: Neon serverless PostgreSQL
+- **Authentication**: OpenID Connect with Replit Auth
+- **Session Management**: Express sessions with PostgreSQL storage
+- **File Uploads**: Multer for handling image uploads
+
+### Build System
+- **Frontend Build**: Vite for fast development and optimized production builds
+- **Backend Build**: esbuild for server-side bundling
+- **Development**: tsx for TypeScript execution in development
+
+## Key Components
+
+### Authentication System
+- **Provider**: Replit OpenID Connect authentication
+- **Session Storage**: PostgreSQL-backed sessions using connect-pg-simple
+- **User Management**: Automatic user creation/updates on login
+- **Authorization**: Role-based access (buyers vs builders)
+
+### Database Schema
+- **Users**: Core user information with Stripe customer integration
+- **Builders**: Extended profiles for furniture makers
+- **Orders**: Customer requests and project tracking
+- **Portfolio Items**: Builder work showcase
+- **Messages**: Order-specific communication
+- **Order Updates**: Progress tracking and status updates
+- **Reviews**: Customer feedback system
+
+### Payment Processing
+- **Stripe Integration**: Full payment flow with webhooks
+- **Customer Management**: Automatic Stripe customer creation
+- **Order Processing**: Secure checkout with payment confirmation
+
+### File Management
+- **Upload Handler**: Multer with disk storage
+- **Image Processing**: Support for JPEG, PNG, GIF, WebP
+- **File Organization**: Uploads stored in dedicated directory structure
+
+## Data Flow
+
+### User Journey - Buyer
+1. **Discovery**: Browse builders by location, specialty, or search
+2. **Selection**: View builder profiles and portfolio
+3. **Request**: Submit furniture request with specifications
+4. **Communication**: Message thread for project discussion
+5. **Payment**: Stripe checkout for accepted quotes
+6. **Tracking**: Real-time order status updates
+7. **Completion**: Review and rating system
+
+### User Journey - Builder
+1. **Profile Setup**: Create business profile with portfolio
+2. **Order Management**: View and respond to customer requests
+3. **Quoting**: Provide estimates and project timelines
+4. **Progress Updates**: Update order status throughout build
+5. **Communication**: Direct messaging with customers
+6. **Completion**: Mark orders complete and receive payment
+
+### API Architecture
+- **RESTful Design**: Standard HTTP methods and status codes
+- **Route Organization**: Logical grouping of endpoints
+- **Error Handling**: Centralized error middleware
+- **Logging**: Request/response logging for API calls
+
+## External Dependencies
+
+### Core Dependencies
+- **Database**: @neondatabase/serverless for PostgreSQL connection
+- **ORM**: drizzle-orm with PostgreSQL dialect
+- **Authentication**: openid-client for OIDC flows
+- **Payments**: @stripe/stripe-js and @stripe/react-stripe-js
+- **Forms**: @hookform/resolvers with zod validation
+- **State Management**: @tanstack/react-query
+- **UI Framework**: Multiple @radix-ui components
+
+### Development Dependencies
+- **Build Tools**: vite, esbuild, tsx
+- **Type Checking**: TypeScript with strict configuration
+- **Styling**: tailwindcss, autoprefixer, postcss
+- **Code Quality**: ESLint configuration (implied)
+
+## Deployment Strategy
+
+### Development Environment
+- **Local Development**: tsx for TypeScript execution
+- **Hot Reloading**: Vite dev server with HMR
+- **Database**: Environment variable for DATABASE_URL
+- **Authentication**: Replit-specific OIDC configuration
+
+### Production Build
+- **Frontend**: Vite build with static asset optimization
+- **Backend**: esbuild bundling for Node.js deployment
+- **Database Migrations**: Drizzle push for schema updates
+- **Environment**: NODE_ENV-based configuration
+
+### Environment Configuration
+- **Required Variables**: DATABASE_URL, STRIPE_SECRET_KEY, SESSION_SECRET
+- **Optional Variables**: REPLIT_DOMAINS, ISSUER_URL, REPL_ID
+- **Security**: Secure cookies and HTTPS enforcement
+
+### Scalability Considerations
+- **Database**: Serverless PostgreSQL for automatic scaling
+- **Sessions**: Database-backed sessions for horizontal scaling
+- **File Storage**: Local disk storage (could be upgraded to cloud storage)
+- **Authentication**: Stateless OIDC tokens with database sessions
+
+The application follows a monorepo structure with shared TypeScript definitions, making it easy to maintain consistency between frontend and backend while enabling rapid development and deployment.
