@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { MapPin, Star, DollarSign, Search, Navigation } from 'lucide-react';
+import { Wrapper, Status } from '@googlemaps/react-wrapper';
 
 interface Builder {
   id: string;
@@ -288,23 +289,101 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
     }
   ];
 
+  const mapRef = useRef<HTMLDivElement>(null);
+
+  // Google Maps component
+  const MapComponent = useCallback(({ center, zoom }: { center: google.maps.LatLngLiteral; zoom: number }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    
+    useEffect(() => {
+      if (ref.current) {
+        const map = new window.google.maps.Map(ref.current, {
+          center,
+          zoom,
+          styles: [
+            {
+              featureType: "poi",
+              elementType: "labels",
+              stylers: [{ visibility: "off" }]
+            }
+          ]
+        });
+
+        // Add markers for builders
+        builders.forEach(builder => {
+          const marker = new window.google.maps.Marker({
+            position: { lat: builder.latitude, lng: builder.longitude },
+            map: map,
+            title: builder.name,
+            icon: {
+              url: builder.verified ? 
+                "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
+                  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="16" cy="16" r="12" fill="#10b981" stroke="white" stroke-width="2"/>
+                    <path d="M11 16l3 3 7-7" stroke="white" stroke-width="2" fill="none"/>
+                  </svg>
+                `) :
+                "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
+                  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="16" cy="16" r="12" fill="#3b82f6" stroke="white" stroke-width="2"/>
+                    <circle cx="16" cy="16" r="4" fill="white"/>
+                  </svg>
+                `),
+              scaledSize: new window.google.maps.Size(32, 32)
+            }
+          });
+
+          marker.addListener('click', () => {
+            setSelectedBuilder(builder);
+          });
+        });
+      }
+    }, [center, zoom]);
+
+    return <div ref={ref} className="w-full h-full" />;
+  }, [builders]);
+
+  const renderMap = (status: Status) => {
+    switch (status) {
+      case Status.LOADING:
+        return <div className="flex items-center justify-center h-full">Loading Google Maps...</div>;
+      case Status.FAILURE:
+        return <div className="flex items-center justify-center h-full text-red-500">Error loading maps</div>;
+      case Status.SUCCESS:
+        return <MapComponent center={mapCenter} zoom={11} />;
+      default:
+        return null;
+    }
+  };
+
   const handleSearch = async () => {
     if (!searchZip) return;
     
     setIsLoading(true);
-    // Simulate API call to geocode zip code
-    await new Promise(resolve => setTimeout(resolve, 1000));
     
-    // Update map center based on zip code (simplified)
-    const zipCodes: { [key: string]: { lat: number; lng: number } } = {
-      '10001': { lat: 40.7128, lng: -74.0060 }, // NYC
-      '11201': { lat: 40.6892, lng: -73.9900 }, // Brooklyn
-      '07030': { lat: 40.7439, lng: -74.0324 }, // Hoboken
-      '06902': { lat: 41.0534, lng: -73.5387 }, // Stamford
-    };
+    try {
+      // Use Google Maps Geocoding API
+      const geocoder = new window.google.maps.Geocoder();
+      const result = await new Promise<google.maps.GeocoderResult[]>((resolve, reject) => {
+        geocoder.geocode({ address: searchZip }, (results, status) => {
+          if (status === 'OK' && results) {
+            resolve(results);
+          } else {
+            reject(new Error('Geocoding failed'));
+          }
+        });
+      });
+      
+      if (result && result[0]) {
+        const location = result[0].geometry.location;
+        setMapCenter({ lat: location.lat(), lng: location.lng() });
+      }
+    } catch (error) {
+      console.error('Geocoding error:', error);
+      // Fallback to default location
+      setMapCenter({ lat: 40.7128, lng: -74.0060 });
+    }
     
-    const newCenter = zipCodes[searchZip] || { lat: 40.7128, lng: -74.0060 };
-    setMapCenter(newCenter);
     setIsLoading(false);
   };
 
@@ -352,104 +431,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         <div className="lg:col-span-2">
           <Card className="h-[600px] relative overflow-hidden">
             <CardContent className="p-0 h-full">
-              {/* Simulated Map Background */}
-              <div 
-                className="w-full h-full bg-gradient-to-br from-blue-50 to-green-50 relative"
-                style={{
-                  backgroundImage: `radial-gradient(circle at ${mapCenter.lng * 10 + 500}px ${mapCenter.lat * 10 + 300}px, rgba(59, 130, 246, 0.1) 0%, transparent 50%)`
-                }}
-              >
-                {/* Map Grid Lines */}
-                <div className="absolute inset-0 opacity-10">
-                  {[...Array(20)].map((_, i) => (
-                    <div key={i} className="absolute border-t border-gray-300" style={{ top: `${i * 5}%`, width: '100%' }} />
-                  ))}
-                  {[...Array(20)].map((_, i) => (
-                    <div key={i} className="absolute border-l border-gray-300" style={{ left: `${i * 5}%`, height: '100%' }} />
-                  ))}
-                </div>
-
-                {/* Center Point */}
-                <div 
-                  className="absolute w-6 h-6 bg-blue-500 rounded-full border-2 border-white shadow-lg transform -translate-x-1/2 -translate-y-1/2 z-10"
-                  style={{ 
-                    left: '50%', 
-                    top: '50%'
-                  }}
-                >
-                  <div className="absolute inset-0 rounded-full bg-blue-500 animate-ping opacity-75"></div>
-                </div>
-
-                {/* Radius Circle */}
-                <div 
-                  className="absolute border-2 border-blue-300 border-dashed rounded-full opacity-50 transform -translate-x-1/2 -translate-y-1/2"
-                  style={{ 
-                    left: '50%', 
-                    top: '50%',
-                    width: '400px',
-                    height: '400px'
-                  }}
-                ></div>
-
-                {/* Builder Pins */}
-                {builders.map((builder) => {
-                  const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
-                  if (distance > radius) return null;
-
-                  // Calculate position relative to center
-                  const offsetX = (builder.longitude - mapCenter.lng) * 1000;
-                  const offsetY = (mapCenter.lat - builder.latitude) * 1000;
-
-                  return (
-                    <div
-                      key={builder.id}
-                      className={`absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-all duration-200 hover:scale-110 z-20 ${
-                        selectedBuilder?.id === builder.id ? 'scale-125' : ''
-                      }`}
-                      style={{
-                        left: `${50 + offsetX/10}%`,
-                        top: `${50 + offsetY/10}%`,
-                      }}
-                      onClick={() => handleBuilderClick(builder)}
-                    >
-                      <div className={`relative ${selectedBuilder?.id === builder.id ? 'z-30' : ''}`}>
-                        <div className={`w-10 h-10 rounded-full border-2 border-white shadow-lg overflow-hidden ${
-                          selectedBuilder?.id === builder.id ? 'ring-2 ring-blue-500' : ''
-                        }`}>
-                          <img
-                            src={builder.image}
-                            alt={builder.name}
-                            className="w-full h-full object-cover"
-                          />
-                          {builder.verified && (
-                            <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border border-white flex items-center justify-center">
-                              <div className="w-2 h-2 bg-white rounded-full"></div>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Price Badge */}
-                        <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 bg-white px-2 py-1 rounded-full text-xs font-medium border shadow-sm">
-                          ${builder.startingPrice}+
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {/* Map Controls */}
-                <div className="absolute top-4 right-4 flex flex-col gap-2">
-                  <Button variant="outline" size="sm" className="bg-white">
-                    <Navigation className="h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" size="sm" className="bg-white">
-                    +
-                  </Button>
-                  <Button variant="outline" size="sm" className="bg-white">
-                    -
-                  </Button>
-                </div>
-              </div>
+              <Wrapper apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} render={renderMap} />
             </CardContent>
           </Card>
         </div>
