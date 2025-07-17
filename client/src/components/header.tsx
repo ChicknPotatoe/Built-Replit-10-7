@@ -22,7 +22,7 @@ export function Header() {
           <Link href="/">
             <div className="flex items-center cursor-pointer">
               <Hammer className="h-8 w-8 text-wood mr-2" />
-              <span className="text-xl font-bold text-neutral">CraftConnect</span>
+              <span className="text-xl font-bold text-neutral">Built In By For</span>
             </div>
           </Link>
           
@@ -30,6 +30,9 @@ export function Header() {
           <nav className="hidden md:flex items-center space-x-8">
             <Link href="/builders">
               <a className="text-neutral-light hover:text-neutral transition-colors">Find Builders</a>
+            </Link>
+            <Link href="/create-order">
+              <a className="text-neutral-light hover:text-neutral transition-colors">Create Order</a>
             </Link>
             <Link href="/orders">
               <a className="text-neutral-light hover:text-neutral transition-colors">My Orders</a>
@@ -101,6 +104,9 @@ export function Header() {
             <nav className="flex flex-col space-y-2">
               <Link href="/builders">
                 <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Find Builders</a>
+              </Link>
+              <Link href="/create-order">
+                <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Create Order</a>
               </Link>
               <Link href="/orders">
                 <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">My Orders</a>

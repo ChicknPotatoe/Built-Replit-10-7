@@ -12,6 +12,9 @@ import BuilderProfile from "@/pages/builder-profile";
 import OrderTracking from "@/pages/order-tracking";
 import Checkout from "@/pages/checkout";
 import BuilderDashboard from "@/pages/builder-dashboard";
+import CreateOrder from "@/pages/create-order";
+import PortfolioManagement from "@/pages/portfolio-management";
+import PaymentMilestones from "@/pages/payment-milestones";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -25,7 +28,10 @@ function Router() {
           <Route path="/" component={Home} />
           <Route path="/builders" component={Builders} />
           <Route path="/builder/:id" component={BuilderProfile} />
+          <Route path="/create-order" component={CreateOrder} />
           <Route path="/orders/:id" component={OrderTracking} />
+          <Route path="/orders/:id/payments" component={PaymentMilestones} />
+          <Route path="/portfolio" component={PortfolioManagement} />
           <Route path="/checkout" component={Checkout} />
           <Route path="/dashboard" component={BuilderDashboard} />
         </>

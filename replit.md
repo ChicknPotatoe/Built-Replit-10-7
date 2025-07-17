@@ -1,12 +1,15 @@
-# CraftConnect - Furniture Marketplace Platform
+# Built In By For - Furniture Marketplace Platform
 
 ## Overview
 
-CraftConnect is a full-stack web application that connects customers with local furniture builders and craftspeople. The platform allows users to browse builders, request custom furniture, track orders, and manage communications between buyers and sellers.
+Built In By For is a full-stack web application that connects customers with local furniture builders and craftspeople. The platform allows users to browse builders, request custom furniture, track orders, and manage communications between buyers and sellers.
 
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
+Company name: Built In By For (updated from original)
+Design preference: Airbnb/Peloton-inspired modern, clean interface design
+Request: Continue implementing all features systematically before review
 
 ## System Architecture
 
