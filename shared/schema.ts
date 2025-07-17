@@ -53,6 +53,8 @@ export const builders = pgTable("builders", {
   hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
   rating: decimal("rating", { precision: 3, scale: 2 }).default("0"),
   reviewCount: integer("review_count").default(0),
+  maturity: varchar("maturity").notNull().default("Professional"), // Expert, Professional, Amateur, Hobbyist
+  verified: boolean("verified").default(false),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
