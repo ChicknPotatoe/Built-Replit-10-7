@@ -77,9 +77,9 @@ export default function Landing() {
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-neutral mb-2">Location</label>
+                      <label className="block text-sm font-medium text-neutral mb-2">Find builders near you</label>
                       <Input
-                        placeholder="Enter zip code"
+                        placeholder="Enter City or ZIP code"
                         value={location}
                         onChange={(e) => setLocation(e.target.value)}
                       />

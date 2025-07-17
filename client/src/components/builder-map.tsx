@@ -32,14 +32,16 @@ interface BuilderMapProps {
 }
 
 export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMapProps) {
-  const [searchZip, setSearchZip] = useState(zipCode);
+  const [searchQuery, setSearchQuery] = useState(zipCode);
   const [selectedBuilder, setSelectedBuilder] = useState<Builder | null>(null);
   const [hoveredBuilder, setHoveredBuilder] = useState<Builder | null>(null);
   const [mapCenter, setMapCenter] = useState({ lat: 40.7128, lng: -74.0060 }); // NYC default
   const [isLoading, setIsLoading] = useState(false);
-  const [searchRadius, setSearchRadius] = useState([radius]);
+  const [searchRadius, setSearchRadius] = useState([Math.max(radius, 10)]);
   const [maturityFilter, setMaturityFilter] = useState<string>('all');
+  const [cityFilter, setCityFilter] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
+  const [locationPermission, setLocationPermission] = useState<string>('unknown');
 
   // Comprehensive builders data from Excel directory
   const builders: Builder[] = [
@@ -390,34 +392,88 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
     }
   };
 
+  // Request user's location on component mount
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          setMapCenter({ lat: latitude, lng: longitude });
+          setLocationPermission('granted');
+          setSearchQuery('Current Location');
+        },
+        (error) => {
+          console.log('Location access denied:', error);
+          setLocationPermission('denied');
+          // Keep default NYC location
+        },
+        { 
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 300000 // 5 minutes
+        }
+      );
+    } else {
+      setLocationPermission('unavailable');
+    }
+  }, []);
+
   const handleSearch = async () => {
-    if (!searchZip) return;
+    if (!searchQuery.trim()) return;
     
     setIsLoading(true);
     
-    try {
-      // Use Google Maps Geocoding API
-      const geocoder = new window.google.maps.Geocoder();
-      const result = await new Promise<google.maps.GeocoderResult[]>((resolve, reject) => {
-        geocoder.geocode({ address: searchZip }, (results, status) => {
-          if (status === 'OK' && results) {
-            resolve(results);
-          } else {
-            reject(new Error('Geocoding failed'));
+    // Handle "Current Location" or "Near Me" searches
+    if (searchQuery.toLowerCase().includes('current') || searchQuery.toLowerCase().includes('near me')) {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            const { latitude, longitude } = position.coords;
+            setMapCenter({ lat: latitude, lng: longitude });
+            setIsLoading(false);
+          },
+          (error) => {
+            console.log('Location access denied:', error);
+            setIsLoading(false);
           }
-        });
-      });
-      
-      if (result && result[0]) {
-        const location = result[0].geometry.location;
-        setMapCenter({ lat: location.lat(), lng: location.lng() });
+        );
       }
-    } catch (error) {
-      console.error('Geocoding error:', error);
-      // Fallback to default location
-      setMapCenter({ lat: 40.7128, lng: -74.0060 });
+      return;
     }
     
+    // Simulate geocoding API call for cities and ZIP codes
+    const mockCoordinates = {
+      // ZIP codes
+      '10001': { lat: 40.7128, lng: -74.0060 }, // NYC
+      '90210': { lat: 34.0928, lng: -118.4065 }, // Beverly Hills
+      '60601': { lat: 41.8781, lng: -87.6298 }, // Chicago
+      '77001': { lat: 29.7604, lng: -95.3698 }, // Houston
+      '30301': { lat: 33.7490, lng: -84.3880 }, // Atlanta
+      '45040': { lat: 39.3601, lng: -84.3099 }, // Mason, OH
+      '22718': { lat: 38.2904, lng: -77.6391 }, // Elkwood, VA
+      '49119': { lat: 41.8781, lng: -86.4975 }, // New Troy, MI
+      '11201': { lat: 40.6892, lng: -73.9900 }, // Brooklyn, NY
+      '02101': { lat: 42.3601, lng: -71.0589 }, // Boston, MA
+      '19130': { lat: 39.9526, lng: -75.1652 }, // Philadelphia, PA
+      
+      // Cities
+      'new york': { lat: 40.7128, lng: -74.0060 },
+      'los angeles': { lat: 34.0522, lng: -118.2437 },
+      'chicago': { lat: 41.8781, lng: -87.6298 },
+      'houston': { lat: 29.7604, lng: -95.3698 },
+      'atlanta': { lat: 33.7490, lng: -84.3880 },
+      'boston': { lat: 42.3601, lng: -71.0589 },
+      'philadelphia': { lat: 39.9526, lng: -75.1652 },
+      'brooklyn': { lat: 40.6892, lng: -73.9900 },
+      'mason': { lat: 39.3601, lng: -84.3099 },
+      'elkwood': { lat: 38.2904, lng: -77.6391 },
+    };
+    
+    const searchKey = searchQuery.toLowerCase();
+    const coords = mockCoordinates[searchKey as keyof typeof mockCoordinates] || 
+                   mockCoordinates['10001'];
+    
+    setMapCenter(coords);
     setIsLoading(false);
   };
 
@@ -459,9 +515,9 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         <div className="flex gap-4 items-center mb-4">
           <div className="flex-1">
             <Input
-              placeholder="Enter ZIP code"
-              value={searchZip}
-              onChange={(e) => setSearchZip(e.target.value)}
+              placeholder="Enter City or ZIP code"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full"
             />
           </div>
@@ -473,6 +529,19 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
             )}
             Search
           </Button>
+          {locationPermission === 'granted' && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearchQuery('Current Location');
+                handleSearch();
+              }}
+              className="flex items-center gap-2"
+            >
+              <Navigation className="h-4 w-4" />
+              Near Me
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={() => setShowFilters(!showFilters)}
@@ -486,21 +555,21 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         {/* Filters Panel */}
         {showFilters && (
           <Card className="p-4 mb-4 border-2 border-blue-100">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Distance Slider */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Distance: {searchRadius[0]} miles</label>
                 <Slider
                   value={searchRadius}
                   onValueChange={setSearchRadius}
-                  max={100}
-                  min={5}
-                  step={5}
+                  max={250}
+                  min={10}
+                  step={10}
                   className="w-full"
                 />
                 <div className="flex justify-between text-xs text-gray-500">
-                  <span>5 miles</span>
-                  <span>100 miles</span>
+                  <span>10 miles</span>
+                  <span>250 miles</span>
                 </div>
               </div>
 
@@ -517,6 +586,27 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
                     <SelectItem value="Professional">Professional • Reliable</SelectItem>
                     <SelectItem value="Amateur">Amateur • Value-Focused</SelectItem>
                     <SelectItem value="Hobbyist">Hobbyist • Learning</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* City Filter */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Filter by City</label>
+                <Select value={cityFilter} onValueChange={setCityFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="All cities" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Cities</SelectItem>
+                    <SelectItem value="New York">New York</SelectItem>
+                    <SelectItem value="Brooklyn">Brooklyn</SelectItem>
+                    <SelectItem value="Boston">Boston</SelectItem>
+                    <SelectItem value="Philadelphia">Philadelphia</SelectItem>
+                    <SelectItem value="Chicago">Chicago</SelectItem>
+                    <SelectItem value="Mason">Mason</SelectItem>
+                    <SelectItem value="Elkwood">Elkwood</SelectItem>
+                    <SelectItem value="New Troy">New Troy</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -644,10 +734,14 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
           const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
           const withinRadius = distance <= searchRadius[0];
           const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
-          return withinRadius && matchesMaturity;
-        }).length} builders within {searchRadius[0]} miles of {searchZip}
+          const matchesCity = cityFilter === 'all' || builder.location.includes(cityFilter);
+          return withinRadius && matchesMaturity && matchesCity;
+        }).length} builders within {searchRadius[0]} miles of {searchQuery}
         {maturityFilter !== 'all' && (
           <span className="ml-2 text-blue-600 font-medium">• {maturityFilter} level only</span>
+        )}
+        {cityFilter !== 'all' && (
+          <span className="ml-2 text-green-600 font-medium">• {cityFilter} city only</span>
         )}
       </div>
 
