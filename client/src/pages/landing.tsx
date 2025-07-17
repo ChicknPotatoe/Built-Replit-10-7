@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import BuilderMap from "@/components/builder-map";
 import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard } from "lucide-react";
 
 export default function Landing() {
@@ -131,76 +132,17 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Featured Builders */}
+      {/* Builder Map */}
       <section id="builders" className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center mb-12">
-            <div>
-              <h2 className="text-3xl md:text-4xl font-bold text-neutral mb-4">Featured Builders</h2>
-              <p className="text-lg text-neutral-light">Discover talented craftspeople in your area</p>
-            </div>
-            <Button variant="outline" onClick={() => window.location.href = '/builders'}>
-              View all builders <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold text-neutral mb-4">Find Builders Near You</h2>
+            <p className="text-lg text-neutral-light max-w-2xl mx-auto">
+              Discover talented craftspeople within a 50-mile radius. Click on any pin to view their profile and start your project.
+            </p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              {
-                name: "Mike Johnson",
-                image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=300",
-                specialties: "Custom Tables • Cabinets • Shelving",
-                location: "Brooklyn, NY",
-                distance: "2.3 miles",
-                rating: 4.9,
-                startingPrice: 200
-              },
-              {
-                name: "Sarah Chen",
-                image: "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=300",
-                specialties: "Modern Furniture • Chairs • Desks",
-                location: "Manhattan, NY",
-                distance: "5.1 miles",
-                rating: 4.8,
-                startingPrice: 350
-              },
-              {
-                name: "David Rodriguez",
-                image: "https://images.unsplash.com/photo-1518987048-93e29699e79a?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=300",
-                specialties: "Custom Cabinetry • Built-ins • Restoration",
-                location: "Queens, NY",
-                distance: "8.7 miles",
-                rating: 5.0,
-                startingPrice: 500
-              }
-            ].map((builder, index) => (
-              <Card key={index} className="hover:shadow-lg transition-shadow cursor-pointer">
-                <img src={builder.image} alt={builder.name} className="w-full h-48 object-cover rounded-t-lg" />
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xl font-semibold text-neutral">{builder.name}</h3>
-                    <div className="flex items-center">
-                      <Star className="h-4 w-4 text-yellow-400 fill-current" />
-                      <span className="ml-1 text-sm text-neutral-light">{builder.rating}</span>
-                    </div>
-                  </div>
-                  <p className="text-neutral-light mb-3">{builder.specialties}</p>
-                  <div className="flex items-center text-sm text-neutral-light mb-4">
-                    <MapPin className="h-4 w-4 mr-1" />
-                    <span>{builder.location}</span>
-                    <span className="mx-2">•</span>
-                    <span>{builder.distance}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-lg font-semibold text-neutral">From ${builder.startingPrice}</span>
-                    <Button className="bg-primary hover:bg-primary/90">
-                      Contact
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <BuilderMap zipCode="10001" radius={50} />
         </div>
       </section>
 
