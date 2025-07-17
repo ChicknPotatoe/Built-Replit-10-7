@@ -27,7 +27,7 @@ export default function Landing() {
             <div className="flex items-center">
               <div className="flex-shrink-0 flex items-center">
                 <Hammer className="h-8 w-8 text-wood mr-2" />
-                <span className="text-xl font-bold text-neutral">CraftConnect</span>
+                <span className="text-xl font-bold text-neutral">Built In By For</span>
               </div>
             </div>
             
@@ -39,12 +39,9 @@ export default function Landing() {
             </nav>
             
             <div className="flex items-center space-x-4">
-              <Button variant="ghost" onClick={handleLogin}>
-                <Users className="h-4 w-4 mr-2" />
-                Sign In
-              </Button>
               <Button onClick={handleLogin} className="bg-primary hover:bg-primary/90">
-                Get Started
+                <Users className="h-4 w-4 mr-2" />
+                Sign In / Get Started
               </Button>
             </div>
           </div>
@@ -102,7 +99,7 @@ export default function Landing() {
       <section id="how-it-works" className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-neutral mb-4">How CraftConnect Works</h2>
+            <h2 className="text-3xl md:text-4xl font-bold text-neutral mb-4">How Built In By For Works</h2>
             <p className="text-lg text-neutral-light max-w-2xl mx-auto">From concept to completion, we make custom furniture accessible and transparent</p>
           </div>
           
@@ -111,16 +108,16 @@ export default function Landing() {
               <div className="bg-primary/10 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-6">
                 <Search className="h-8 w-8 text-primary" />
               </div>
-              <h3 className="text-xl font-semibold text-neutral mb-4">1. Find Your Builder</h3>
-              <p className="text-neutral-light">Browse skilled furniture makers in your area. View portfolios, read reviews, and compare prices.</p>
+              <h3 className="text-xl font-semibold text-neutral mb-4">1. Tell Us What You Want</h3>
+              <p className="text-neutral-light">Describe your vision using AI, upload photos, or fill out a detailed form. We'll help you find the perfect builder.</p>
             </div>
             
             <div className="text-center">
               <div className="bg-secondary/10 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-6">
                 <Calendar className="h-8 w-8 text-secondary" />
               </div>
-              <h3 className="text-xl font-semibold text-neutral mb-4">2. Design Together</h3>
-              <p className="text-neutral-light">Collaborate on your vision. Upload inspiration photos, discuss materials, and finalize your custom design.</p>
+              <h3 className="text-xl font-semibold text-neutral mb-4">2. Partner With Your Builder</h3>
+              <p className="text-neutral-light">Work directly with skilled local craftspeople. Collaborate on design, materials, and pricing through our platform.</p>
             </div>
             
             <div className="text-center">
@@ -282,7 +279,7 @@ export default function Landing() {
             <div>
               <div className="flex items-center mb-4">
                 <Hammer className="h-8 w-8 text-wood-light mr-2" />
-                <span className="text-xl font-bold">CraftConnect</span>
+                <span className="text-xl font-bold">Built In By For</span>
               </div>
               <p className="text-gray-400 mb-6">Connecting furniture makers with customers who value quality craftsmanship.</p>
             </div>
@@ -319,7 +316,7 @@ export default function Landing() {
           </div>
           
           <div className="border-t border-gray-600 mt-8 pt-8 text-center text-gray-400">
-            <p>&copy; 2024 CraftConnect. All rights reserved.</p>
+            <p>&copy; 2024 Built In By For. All rights reserved.</p>
           </div>
         </div>
       </footer>
