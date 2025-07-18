@@ -36,7 +36,7 @@ export default function Landing() {
               <a href="#how-it-works" className="text-neutral-light hover:text-neutral transition-colors">How It Works</a>
               <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors">Find Builders</a>
               <a href="#categories" className="text-neutral-light hover:text-neutral transition-colors">Browse Furniture</a>
-              <a href="#join" className="text-neutral-light hover:text-neutral transition-colors">Become a Builder</a>
+              <a href="/become-builder" className="text-neutral-light hover:text-neutral transition-colors">Become a Builder</a>
             </nav>
             
             <div className="flex items-center space-x-4">

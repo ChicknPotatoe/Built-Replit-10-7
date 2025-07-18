@@ -37,6 +37,9 @@ export function Header() {
             <Link href="/orders">
               <a className="text-neutral-light hover:text-neutral transition-colors">My Orders</a>
             </Link>
+            <Link href="/become-builder">
+              <a className="text-neutral-light hover:text-neutral transition-colors">Become a Builder</a>
+            </Link>
             <Link href="/dashboard">
               <a className="text-neutral-light hover:text-neutral transition-colors">Dashboard</a>
             </Link>
@@ -110,6 +113,9 @@ export function Header() {
               </Link>
               <Link href="/orders">
                 <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">My Orders</a>
+              </Link>
+              <Link href="/become-builder">
+                <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Become a Builder</a>
               </Link>
               <Link href="/dashboard">
                 <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Dashboard</a>
