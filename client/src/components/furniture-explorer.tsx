@@ -254,12 +254,7 @@ export function FurnitureExplorer() {
         ))}
       </div>
 
-      {/* Call to Action */}
-      <div className="text-center pt-8">
-        <Button className="bg-primary hover:bg-primary/90 text-white px-8 py-3 rounded-lg font-medium">
-          Request Custom Quote
-        </Button>
-      </div>
+
     </div>
   );
 }
