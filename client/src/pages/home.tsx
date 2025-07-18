@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
 import { BuilderCard } from "@/components/builder-card";
-import { BuilderMap } from "@/components/builder-map";
+import BuilderMap from "@/components/builder-map-new";
 import { useAuth } from "@/hooks/useAuth";
 import { Search, MapPin, Star, Hammer, Plus, Clock, DollarSign } from "lucide-react";
 import { Link } from "wouter";

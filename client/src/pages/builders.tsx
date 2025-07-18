@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Header } from "@/components/header";
 import { BuilderCard } from "@/components/builder-card";
-import BuilderMap from "@/components/builder-map";
+import BuilderMap from "@/components/builder-map-new";
 import { Search, Map, List, Filter, SlidersHorizontal } from "lucide-react";
 import { useLocation } from "wouter";
 
