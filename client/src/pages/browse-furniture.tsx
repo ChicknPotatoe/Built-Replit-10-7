@@ -7,6 +7,20 @@ export default function BrowseFurniture() {
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
 
+  // Handle URL parameters for context from landing page
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const method = urlParams.get('method');
+    const zipCode = urlParams.get('zipCode');
+    
+    if (method === 'browse' && zipCode) {
+      toast({
+        title: "Welcome to Browse & Like",
+        description: `Continuing from your ${zipCode} area search. Like pieces that match your style!`,
+      });
+    }
+  }, [toast]);
+
   // Redirect to login if not authenticated
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -41,8 +55,8 @@ export default function BrowseFurniture() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-4xl font-display text-neutral mb-2">Browse Built Furniture</h1>
-              <p className="text-xl text-neutral-light">Discover and like pieces to build your style profile</p>
+              <h1 className="text-4xl font-display text-neutral mb-2">Browse & Like Furniture</h1>
+              <p className="text-xl text-neutral-light">Continuing from landing page - discover pieces to build your style profile</p>
             </div>
             <div className="flex items-center space-x-4">
               <a href="/" className="text-neutral hover:text-primary transition-colors">

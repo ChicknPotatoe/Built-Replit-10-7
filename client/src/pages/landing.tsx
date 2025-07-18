@@ -51,6 +51,7 @@ export default function Landing() {
     const params = new URLSearchParams({
       type: selectedFurniture,
       zipCode: zipCode,
+      method: 'form'
     });
     window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
   };
@@ -118,6 +119,7 @@ export default function Landing() {
         const params = new URLSearchParams({
           ...data.furnitureDetails,
           zipCode: zipCode,
+          method: 'voice'
         });
         window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
       }
@@ -166,6 +168,7 @@ export default function Landing() {
     const params = new URLSearchParams({
       type: "photo_upload",
       zipCode: zipCode,
+      method: 'upload'
     });
     window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
   };
@@ -181,7 +184,7 @@ export default function Landing() {
     }
     
     // Navigate to furniture browse page with zip code
-    window.location.href = `/api/login?redirect=/browse-furniture?zipCode=${browseZipCode}`;
+    window.location.href = `/api/login?redirect=/browse-furniture?zipCode=${browseZipCode}&method=browse`;
   };
 
   return (

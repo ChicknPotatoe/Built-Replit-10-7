@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -55,6 +55,41 @@ export default function CreateOrder() {
     materials: string[];
     dimensions: string;
   } | null>(null);
+
+  // Extract URL parameters to pre-populate form
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const method = urlParams.get('method');
+    const zipCode = urlParams.get('zipCode');
+    const furnitureType = urlParams.get('type');
+    const transcription = urlParams.get('transcription');
+    
+    // Pre-populate based on the method used on landing page
+    if (method === 'form' && furnitureType) {
+      form.setValue('category', furnitureType);
+      form.setValue('title', `Custom ${furnitureType}`);
+      setActiveTab('form');
+    } else if (method === 'voice' && transcription) {
+      setAiPrompt(transcription);
+      setActiveTab('ai');
+      // Auto-generate content from voice transcription
+      setTimeout(() => generateOrderFromAI(), 100);
+    } else if (method === 'upload') {
+      setActiveTab('photos');
+      toast({
+        title: "Upload Your Images",
+        description: "Please upload the images you selected on the previous page.",
+      });
+    }
+    
+    // Show welcome message with context
+    if (method && zipCode) {
+      toast({
+        title: "Order Creation Started",
+        description: `Continuing your order for ${zipCode}. Fill in the details below.`,
+      });
+    }
+  }, [form]);
 
   const form = useForm<OrderFormData>({
     resolver: zodResolver(orderFormSchema),
@@ -221,9 +256,9 @@ export default function CreateOrder() {
   return (
     <div className="max-w-4xl mx-auto p-6">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Create Furniture Order</h1>
+        <h1 className="text-3xl font-bold mb-2">Complete Your Furniture Order</h1>
         <p className="text-muted-foreground">
-          Tell us what you need and we'll connect you with skilled builders
+          Finishing your request from the landing page. Add any additional details below.
         </p>
       </div>
 
