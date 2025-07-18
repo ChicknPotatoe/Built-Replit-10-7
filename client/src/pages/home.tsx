@@ -1,35 +1,21 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
-import { BuilderCard } from "@/components/builder-card";
-import BuilderMap from "@/components/builder-map-new";
 import { useAuth } from "@/hooks/useAuth";
-import { Search, MapPin, Star, Hammer, Plus, Clock, DollarSign } from "lucide-react";
+import { Search, Hammer, Plus, Clock, DollarSign } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Home() {
   const { user } = useAuth();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [location, setLocation] = useState("");
 
-  const { data: builders, isLoading: buildersLoading } = useQuery({
-    queryKey: ["/api/builders"],
-  });
 
   const { data: orders, isLoading: ordersLoading } = useQuery({
     queryKey: ["/api/orders"],
   });
 
-  const handleSearch = () => {
-    window.location.href = `/builders?search=${searchQuery}&location=${location}`;
-  };
-
   const recentOrders = orders?.slice(0, 3) || [];
-  const featuredBuilders = builders?.slice(0, 6) || [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -46,33 +32,7 @@ export default function Home() {
           </p>
         </div>
 
-        {/* Quick Search */}
-        <Card className="mb-8">
-          <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1">
-                <Input
-                  placeholder="Search for furniture makers or projects..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full"
-                />
-              </div>
-              <div className="flex-1">
-                <Input
-                  placeholder="Enter location or zip code"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full"
-                />
-              </div>
-              <Button onClick={handleSearch} className="bg-primary hover:bg-primary/90">
-                <Search className="h-4 w-4 mr-2" />
-                Search
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Content */}
@@ -155,36 +115,7 @@ export default function Home() {
               )}
             </div>
 
-            {/* Featured Builders */}
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold text-neutral">Featured Builders</h2>
-                <Link href="/builders">
-                  <Button variant="outline" size="sm">
-                    View All
-                  </Button>
-                </Link>
-              </div>
-              
-              {buildersLoading ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {[1, 2, 3, 4].map((i) => (
-                    <Card key={i} className="animate-pulse">
-                      <CardContent className="p-4">
-                        <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-                        <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {featuredBuilders.map((builder) => (
-                    <BuilderCard key={builder.id} builder={builder} />
-                  ))}
-                </div>
-              )}
-            </div>
+
           </div>
 
           {/* Sidebar */}
