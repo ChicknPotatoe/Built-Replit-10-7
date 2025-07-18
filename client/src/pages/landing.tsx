@@ -142,26 +142,41 @@ export default function Landing() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+      <header className="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
+          <div className="flex justify-between items-center h-20">
             <div className="flex items-center">
               <div className="flex-shrink-0 flex items-center">
-                <Hammer className="h-8 w-8 text-wood mr-2" />
-                <span className="text-xl font-bold text-neutral">Built In By For</span>
+                <div className="flex items-center space-x-2">
+                  <div className="flex flex-col">
+                    <div className="flex items-center">
+                      <span className="text-2xl font-display text-neutral">Built</span>
+                      <div className="ml-2 flex flex-col space-y-0.5">
+                        <div className="w-8 h-4 bg-primary rounded-sm flex items-center justify-center">
+                          <span className="text-xs font-medium text-white">in</span>
+                        </div>
+                        <div className="w-8 h-4 bg-secondary rounded-sm flex items-center justify-center">
+                          <span className="text-xs font-medium text-white">by</span>
+                        </div>
+                        <div className="w-8 h-4 bg-success rounded-sm flex items-center justify-center">
+                          <span className="text-xs font-medium text-white">for</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
             
             <nav className="hidden md:flex space-x-8">
-              <a href="#how-it-works" className="text-neutral-light hover:text-neutral transition-colors">How It Works</a>
-              <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors">Find Builders</a>
-              <a href="#categories" className="text-neutral-light hover:text-neutral transition-colors">Browse Furniture</a>
-              <a href="/become-builder" className="text-neutral-light hover:text-neutral transition-colors">Become a Builder</a>
+              <a href="#how-it-works" className="text-neutral-light hover:text-neutral transition-colors font-medium">How It Works</a>
+              <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Find Builders</a>
+              <a href="#categories" className="text-neutral-light hover:text-neutral transition-colors font-medium">Browse Furniture</a>
+              <a href="/become-builder" className="text-neutral-light hover:text-neutral transition-colors font-medium">Become a Builder</a>
             </nav>
             
             <div className="flex items-center space-x-4">
-              <Button onClick={handleLogin} className="bg-primary hover:bg-primary/90">
-                <Users className="h-4 w-4 mr-2" />
+              <Button onClick={handleLogin} className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-medium">
                 Sign In / Get Started
               </Button>
             </div>
@@ -171,42 +186,42 @@ export default function Landing() {
 
       {/* Hero Section */}
       <section className="relative">
-        <div className="h-96 bg-cover bg-center relative" style={{
+        <div className="h-[500px] bg-cover bg-center relative" style={{
           backgroundImage: "url('https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1920&h=1080')"
         }}>
-          <div className="absolute inset-0 bg-black bg-opacity-40"></div>
+          <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-black/30"></div>
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center">
-            <div className="text-white max-w-2xl">
-              <h1 className="text-4xl md:text-6xl font-bold mb-6 leading-tight">
+            <div className="text-white max-w-3xl">
+              <h1 className="text-5xl md:text-7xl font-display mb-6 leading-tight">
                 Custom Furniture
               </h1>
-              <p className="text-xl mb-8 text-gray-200">
+              <p className="text-xl md:text-2xl mb-12 text-gray-100 font-light leading-relaxed">
                 Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
               </p>
               
-              <Card className="max-w-2xl">
-                <CardContent className="p-6">
-                  <h3 className="text-lg font-semibold text-neutral mb-6">What do you need?</h3>
+              <Card className="max-w-2xl bg-white/95 backdrop-blur-sm shadow-2xl border-0">
+                <CardContent className="p-8">
+                  <h3 className="text-xl font-display text-neutral mb-8">What do you need?</h3>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     {/* Spell it out section */}
-                    <div className="space-y-4">
-                      <h4 className="font-medium text-neutral mb-3">Spell it out</h4>
-                      <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-5">
+                      <h4 className="font-display text-lg text-neutral mb-4">Spell it out</h4>
+                      <div className="grid grid-cols-3 gap-3">
                         {furnitureOptions.map((option) => {
                           const IconComponent = option.icon;
                           return (
                             <button
                               key={option.id}
                               onClick={() => handleFurnitureSelect(option.id)}
-                              className={`p-3 rounded-lg border-2 transition-all ${
+                              className={`p-4 rounded-lg border-2 transition-all hover:shadow-md ${
                                 selectedFurniture === option.id
-                                  ? 'border-primary bg-primary/10 text-primary'
-                                  : 'border-gray-200 hover:border-gray-300'
+                                  ? 'border-primary bg-primary/10 text-primary shadow-lg'
+                                  : 'border-gray-200 hover:border-primary/50 text-gray-600 hover:text-primary'
                               }`}
                             >
-                              <IconComponent className="h-6 w-6 mx-auto mb-1" />
-                              <span className="text-xs">{option.label}</span>
+                              <IconComponent className="h-7 w-7 mx-auto mb-2" />
+                              <span className="text-sm font-medium">{option.label}</span>
                             </button>
                           );
                         })}
@@ -215,35 +230,35 @@ export default function Landing() {
                         placeholder="Enter ZIP code"
                         value={zipCode}
                         onChange={(e) => setZipCode(e.target.value)}
-                        className="mt-3"
+                        className="mt-4 h-12 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
                       />
                       <Button 
                         onClick={handleSpellItOutContinue}
-                        className="w-full bg-primary hover:bg-primary/90"
+                        className="w-full bg-primary hover:bg-primary/90 h-12 rounded-lg font-medium"
                       >
                         Continue
                       </Button>
                     </div>
                     
                     {/* Just tell us section */}
-                    <div className="space-y-4">
-                      <h4 className="font-medium text-neutral mb-3">Just tell us</h4>
+                    <div className="space-y-5">
+                      <h4 className="font-display text-lg text-neutral mb-4">Just tell us</h4>
                       <div className="text-center space-y-4">
                         <button
                           onClick={isRecording ? stopRecording : startRecording}
-                          className={`w-16 h-16 rounded-full border-2 flex items-center justify-center transition-all ${
+                          className={`w-20 h-20 rounded-full border-2 flex items-center justify-center transition-all shadow-lg ${
                             isRecording 
-                              ? 'bg-red-500 border-red-500 text-white animate-pulse' 
-                              : 'border-gray-300 hover:border-primary text-gray-600 hover:text-primary'
+                              ? 'bg-red-500 border-red-500 text-white animate-pulse shadow-red-200' 
+                              : 'border-gray-300 hover:border-primary text-gray-600 hover:text-primary hover:shadow-xl'
                           }`}
                         >
-                          {isRecording ? <MicOff className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
+                          {isRecording ? <MicOff className="h-9 w-9" /> : <Mic className="h-9 w-9" />}
                         </button>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm text-gray-600 font-medium">
                           {isRecording ? "Recording... Click to stop" : "Click to record"}
                         </p>
                         {transcription && (
-                          <p className="text-sm text-gray-800 p-2 bg-gray-100 rounded">
+                          <p className="text-sm text-gray-800 p-3 bg-gray-50 rounded-lg border">
                             {transcription}
                           </p>
                         )}
@@ -252,15 +267,16 @@ export default function Landing() {
                         placeholder="Enter ZIP code"
                         value={zipCode}
                         onChange={(e) => setZipCode(e.target.value)}
+                        className="h-12 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
                       />
                       <Button 
                         onClick={handleJustTellUsContinue}
                         disabled={speechAnalysisMutation.isPending}
-                        className="w-full bg-primary hover:bg-primary/90"
+                        className="w-full bg-primary hover:bg-primary/90 h-12 rounded-lg font-medium"
                       >
                         {speechAnalysisMutation.isPending ? (
                           <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            <Loader2 className="h-5 w-5 mr-2 animate-spin" />
                             Analyzing...
                           </>
                         ) : (
@@ -277,52 +293,54 @@ export default function Landing() {
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="py-16 bg-gray-50">
+      <section id="how-it-works" className="py-20 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-neutral mb-4">How Built In By For Works</h2>
-            <p className="text-lg text-neutral-light max-w-2xl mx-auto">From concept to completion, we make custom furniture accessible and transparent</p>
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">How Built In By For Works</h2>
+            <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">From concept to completion, we make custom furniture accessible and transparent</p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="text-center">
-              <div className="bg-primary/10 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-6">
-                <Search className="h-8 w-8 text-primary" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+            <div className="text-center group">
+              <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
+                <Search className="h-10 w-10 text-primary" />
               </div>
-              <h3 className="text-xl font-semibold text-neutral mb-4">1. Tell Us What You Want</h3>
-              <p className="text-neutral-light">Describe your vision using AI, upload photos, or fill out a detailed form. We'll help you find the perfect builder.</p>
+              <h3 className="text-2xl font-display text-neutral mb-4">1. Tell Us What You Want</h3>
+              <p className="text-neutral-light leading-relaxed">Describe your vision using AI, upload photos, or fill out a detailed form. We'll help you find the perfect builder.</p>
             </div>
             
-            <div className="text-center">
-              <div className="bg-secondary/10 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-6">
-                <Calendar className="h-8 w-8 text-secondary" />
+            <div className="text-center group">
+              <div className="bg-gradient-to-br from-secondary/10 to-secondary/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
+                <Calendar className="h-10 w-10 text-secondary" />
               </div>
-              <h3 className="text-xl font-semibold text-neutral mb-4">2. Partner With Your Builder</h3>
-              <p className="text-neutral-light">Work directly with skilled local craftspeople. Collaborate on design, materials, and pricing through our platform.</p>
+              <h3 className="text-2xl font-display text-neutral mb-4">2. Partner With Your Builder</h3>
+              <p className="text-neutral-light leading-relaxed">Work directly with skilled local craftspeople. Collaborate on design, materials, and pricing through our platform.</p>
             </div>
             
-            <div className="text-center">
-              <div className="bg-wood/10 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-6">
-                <Hammer className="h-8 w-8 text-wood" />
+            <div className="text-center group">
+              <div className="bg-gradient-to-br from-wood/10 to-wood/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
+                <Hammer className="h-10 w-10 text-wood" />
               </div>
-              <h3 className="text-xl font-semibold text-neutral mb-4">3. Track & Receive</h3>
-              <p className="text-neutral-light">Monitor progress with real-time updates. Make secure payments at milestones and schedule delivery.</p>
+              <h3 className="text-2xl font-display text-neutral mb-4">3. Track & Receive</h3>
+              <p className="text-neutral-light leading-relaxed">Monitor progress with real-time updates. Make secure payments at milestones and schedule delivery.</p>
             </div>
           </div>
         </div>
       </section>
 
       {/* Builder Map */}
-      <section id="builders" className="py-16 bg-white">
+      <section id="builders" className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-neutral mb-4">Find Builders Near You</h2>
-            <p className="text-lg text-neutral-light max-w-2xl mx-auto">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Find Builders Near You</h2>
+            <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">
               Discover talented craftspeople within a 50-mile radius. Click on any pin to view their profile and start your project.
             </p>
           </div>
           
-          <BuilderMap zipCode="10001" radius={50} />
+          <div className="bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-100">
+            <BuilderMap zipCode="10001" radius={50} />
+          </div>
         </div>
       </section>
 
@@ -395,15 +413,31 @@ export default function Landing() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-neutral text-white py-12">
+      <footer className="bg-neutral text-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-12">
             <div>
-              <div className="flex items-center mb-4">
-                <Hammer className="h-8 w-8 text-wood-light mr-2" />
-                <span className="text-xl font-bold">Built In By For</span>
+              <div className="flex items-center mb-6">
+                <div className="flex items-center space-x-2">
+                  <div className="flex flex-col">
+                    <div className="flex items-center">
+                      <span className="text-xl font-display text-white">Built</span>
+                      <div className="ml-2 flex flex-col space-y-0.5">
+                        <div className="w-6 h-3 bg-primary rounded-sm flex items-center justify-center">
+                          <span className="text-xs font-medium text-white">in</span>
+                        </div>
+                        <div className="w-6 h-3 bg-secondary rounded-sm flex items-center justify-center">
+                          <span className="text-xs font-medium text-white">by</span>
+                        </div>
+                        <div className="w-6 h-3 bg-success rounded-sm flex items-center justify-center">
+                          <span className="text-xs font-medium text-white">for</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <p className="text-gray-400 mb-6">Connecting furniture makers with customers who value quality craftsmanship.</p>
+              <p className="text-gray-300 mb-6 leading-relaxed">Connecting furniture makers with customers who value quality craftsmanship.</p>
             </div>
             
             <div>
