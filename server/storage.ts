@@ -6,6 +6,7 @@ import {
   messages,
   orderUpdates,
   reviews,
+  builderApplications,
   type User,
   type UpsertUser,
   type Builder,
@@ -20,6 +21,8 @@ import {
   type InsertOrderUpdate,
   type Review,
   type InsertReview,
+  type BuilderApplication,
+  type InsertBuilderApplication,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, sql, like, or } from "drizzle-orm";
@@ -66,7 +69,12 @@ export interface IStorage {
   
   // Profile claiming operations
   getAvailableProfiles(): Promise<Builder[]>;
-  claimBuilderProfile(builderId: number, userId: string): Promise<Builder | null>;
+  submitBuilderApplication(application: InsertBuilderApplication): Promise<BuilderApplication>;
+  
+  // Admin operations
+  getPendingApplications(): Promise<BuilderApplication[]>;
+  approveApplication(applicationId: number, adminId: string): Promise<BuilderApplication | null>;
+  rejectApplication(applicationId: number, adminId: string, notes: string): Promise<BuilderApplication | null>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -290,33 +298,139 @@ export class DatabaseStorage implements IStorage {
     return profiles;
   }
 
-  async claimBuilderProfile(builderId: number, userId: string): Promise<Builder | null> {
+  async submitBuilderApplication(application: InsertBuilderApplication): Promise<BuilderApplication> {
+    // If it's a claim application, update the builder status to pending_claim
+    if (application.builderId) {
+      await db
+        .update(builders)
+        .set({ status: "pending_claim" })
+        .where(eq(builders.id, application.builderId));
+    }
+    
+    const [newApplication] = await db
+      .insert(builderApplications)
+      .values(application)
+      .returning();
+    
+    return newApplication;
+  }
+
+  // Admin operations
+  async getPendingApplications(): Promise<BuilderApplication[]> {
+    const applications = await db
+      .select({
+        application: builderApplications,
+        user: users,
+        builder: builders,
+      })
+      .from(builderApplications)
+      .leftJoin(users, eq(builderApplications.userId, users.id))
+      .leftJoin(builders, eq(builderApplications.builderId, builders.id))
+      .where(eq(builderApplications.status, "pending"))
+      .orderBy(desc(builderApplications.createdAt));
+    
+    return applications.map(row => ({
+      ...row.application,
+      user: row.user,
+      builder: row.builder,
+    })) as any;
+  }
+
+  async approveApplication(applicationId: number, adminId: string): Promise<BuilderApplication | null> {
     try {
-      // First check if profile is available
-      const [existingProfile] = await db.select().from(builders).where(
-        and(eq(builders.id, builderId), eq(builders.status, "identified"))
-      );
+      const [application] = await db
+        .select()
+        .from(builderApplications)
+        .where(eq(builderApplications.id, applicationId));
       
-      if (!existingProfile) {
+      if (!application || application.status !== "pending") {
         return null;
       }
       
-      // Update builder profile to claimed status
-      const [updatedProfile] = await db
-        .update(builders)
+      // Update application status
+      const [updatedApp] = await db
+        .update(builderApplications)
         .set({
-          userId,
-          status: "verified",
-          verified: true,
-          claimedAt: new Date(),
-          updatedAt: new Date()
+          status: "approved",
+          reviewedAt: new Date(),
+          reviewedBy: adminId,
         })
-        .where(eq(builders.id, builderId))
+        .where(eq(builderApplications.id, applicationId))
         .returning();
       
-      return updatedProfile;
+      if (application.applicationType === "claim" && application.builderId) {
+        // Approve profile claim
+        await db
+          .update(builders)
+          .set({
+            userId: application.userId,
+            status: "verified",
+            verified: true,
+            claimedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(eq(builders.id, application.builderId));
+      } else if (application.applicationType === "new") {
+        // Create new builder profile
+        await db
+          .insert(builders)
+          .values({
+            userId: application.userId,
+            businessName: application.businessName,
+            bio: "Professional furniture maker", // Default bio
+            specialties: ["Custom Furniture"], // Default specialties
+            location: application.businessAddress,
+            zipCode: "00000", // Will be updated by builder
+            hourlyRate: "75.00", // Default rate
+            maturity: "Professional",
+            verified: true,
+            status: "verified",
+            claimedAt: new Date(),
+            instagramUrl: application.instagramHandle,
+          });
+      }
+      
+      return updatedApp;
     } catch (error) {
-      console.error("Error claiming profile:", error);
+      console.error("Error approving application:", error);
+      return null;
+    }
+  }
+
+  async rejectApplication(applicationId: number, adminId: string, notes: string): Promise<BuilderApplication | null> {
+    try {
+      const [application] = await db
+        .select()
+        .from(builderApplications)
+        .where(eq(builderApplications.id, applicationId));
+      
+      if (!application || application.status !== "pending") {
+        return null;
+      }
+      
+      // Update application status
+      const [updatedApp] = await db
+        .update(builderApplications)
+        .set({
+          status: "rejected",
+          adminNotes: notes,
+          reviewedAt: new Date(),
+          reviewedBy: adminId,
+        })
+        .where(eq(builderApplications.id, applicationId))
+        .returning();
+      
+      // If it was a claim application, reset builder status
+      if (application.applicationType === "claim" && application.builderId) {
+        await db
+          .update(builders)
+          .set({ status: "identified" })
+          .where(eq(builders.id, application.builderId));
+      }
+      
+      return updatedApp;
+    } catch (error) {
+      console.error("Error rejecting application:", error);
       return null;
     }
   }

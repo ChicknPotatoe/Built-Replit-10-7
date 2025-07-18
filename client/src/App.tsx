@@ -17,6 +17,7 @@ import PortfolioManagement from "@/pages/portfolio-management";
 import PaymentMilestones from "@/pages/payment-milestones";
 import BuilderSignup from "@/pages/builder-signup";
 import TestLogin from "@/pages/test-login";
+import AdminDashboard from "@/pages/admin-dashboard";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -41,6 +42,7 @@ function Router() {
           <Route path="/checkout" component={Checkout} />
           <Route path="/dashboard" component={BuilderDashboard} />
           <Route path="/become-builder" component={BuilderSignup} />
+          <Route path="/admin" component={AdminDashboard} />
         </>
       )}
       <Route component={NotFound} />

@@ -56,7 +56,7 @@ export const builders = pgTable("builders", {
   maturity: varchar("maturity").notNull().default("Professional"), // Expert, Professional, Amateur, Hobbyist
   verified: boolean("verified").default(false),
   isActive: boolean("is_active").default(true),
-  status: varchar("status").notNull().default("identified"), // "identified" (pre-built), "verified" (claimed by real builder), "pending" (claim in process)
+  status: varchar("status").notNull().default("identified"), // "identified" (pre-built), "verified" (approved), "pending_claim" (claim submitted), "pending_new" (new application)
   claimedAt: timestamp("claimed_at"),
   instagramUrl: varchar("instagram_url"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -228,4 +228,33 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type OrderUpdate = typeof orderUpdates.$inferSelect;
 export type InsertOrderUpdate = z.infer<typeof insertOrderUpdateSchema>;
 export type Review = typeof reviews.$inferSelect;
+
+// Builder applications/claims awaiting admin approval
+export const builderApplications = pgTable("builder_applications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }), // null for new applications
+  applicationType: varchar("application_type").notNull(), // "claim" or "new"
+  
+  // Verification data provided by applicant
+  businessName: varchar("business_name").notNull(),
+  businessAddress: varchar("business_address").notNull(),
+  businessPhone: varchar("business_phone").notNull(),
+  instagramHandle: varchar("instagram_handle"),
+  websiteUrl: varchar("website_url"),
+  additionalInfo: text("additional_info").notNull(),
+  
+  // Application status
+  status: varchar("status").notNull().default("pending"), // "pending", "approved", "rejected"
+  adminNotes: text("admin_notes"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBuilderApplicationSchema = createInsertSchema(builderApplications);
+export type BuilderApplication = typeof builderApplications.$inferSelect;
+export type InsertBuilderApplication = typeof builderApplications.$inferInsert;
 export type InsertReview = z.infer<typeof insertReviewSchema>;

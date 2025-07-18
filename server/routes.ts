@@ -124,25 +124,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Claim a builder profile
+  // Submit builder application (claim or new)
   app.post('/api/builders/:id/claim', isAuthenticated, async (req: any, res) => {
     try {
       const builderId = parseInt(req.params.id);
       const userId = req.user.claims.sub;
       
-      const claimedProfile = await storage.claimBuilderProfile(builderId, userId);
+      const application = await storage.submitBuilderApplication({
+        userId,
+        builderId,
+        applicationType: "claim",
+        businessName: req.body.businessName,
+        businessAddress: req.body.businessAddress,
+        businessPhone: req.body.businessPhone,
+        instagramHandle: req.body.instagramHandle,
+        websiteUrl: req.body.websiteUrl,
+        additionalInfo: req.body.additionalInfo,
+      });
       
-      if (!claimedProfile) {
-        return res.status(404).json({ message: "Profile not found or already claimed" });
+      res.json({ 
+        message: "Profile claim submitted for review", 
+        application 
+      });
+    } catch (error) {
+      console.error("Error submitting claim:", error);
+      res.status(500).json({ message: "Failed to submit claim" });
+    }
+  });
+
+  // Submit new builder application
+  app.post('/api/builders/apply', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const application = await storage.submitBuilderApplication({
+        userId,
+        builderId: null,
+        applicationType: "new",
+        businessName: req.body.businessName,
+        businessAddress: req.body.businessAddress,
+        businessPhone: req.body.businessPhone,
+        instagramHandle: req.body.instagramHandle,
+        websiteUrl: req.body.websiteUrl,
+        additionalInfo: req.body.additionalInfo,
+      });
+      
+      res.json({ 
+        message: "Builder application submitted for review", 
+        application 
+      });
+    } catch (error) {
+      console.error("Error submitting application:", error);
+      res.status(500).json({ message: "Failed to submit application" });
+    }
+  });
+
+  // Admin: Get pending applications
+  app.get('/api/admin/applications', isAuthenticated, async (req: any, res) => {
+    try {
+      const applications = await storage.getPendingApplications();
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching applications:", error);
+      res.status(500).json({ message: "Failed to fetch applications" });
+    }
+  });
+
+  // Admin: Approve application
+  app.post('/api/admin/applications/:id/approve', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const adminId = req.user.claims.sub;
+      
+      const application = await storage.approveApplication(applicationId, adminId);
+      
+      if (!application) {
+        return res.status(404).json({ message: "Application not found" });
       }
       
       res.json({ 
-        message: "Profile claimed successfully", 
-        profile: claimedProfile 
+        message: "Application approved successfully", 
+        application 
       });
     } catch (error) {
-      console.error("Error claiming profile:", error);
-      res.status(500).json({ message: "Failed to claim profile" });
+      console.error("Error approving application:", error);
+      res.status(500).json({ message: "Failed to approve application" });
+    }
+  });
+
+  // Admin: Reject application
+  app.post('/api/admin/applications/:id/reject', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const adminId = req.user.claims.sub;
+      const notes = req.body.notes || "Application rejected";
+      
+      const application = await storage.rejectApplication(applicationId, adminId, notes);
+      
+      if (!application) {
+        return res.status(404).json({ message: "Application not found" });
+      }
+      
+      res.json({ 
+        message: "Application rejected successfully", 
+        application 
+      });
+    } catch (error) {
+      console.error("Error rejecting application:", error);
+      res.status(500).json({ message: "Failed to reject application" });
     }
   });
 
