@@ -99,6 +99,18 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async updateUser(id: string, updates: Partial<UpsertUser>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, id))
+      .returning();
+    return user;
+  }
+
   // Builder operations
   async getBuilders(zipCode?: string, radius?: number, maturity?: string): Promise<Builder[]> {
     let query = db.select().from(builders).where(eq(builders.isActive, true));
@@ -190,6 +202,33 @@ export class DatabaseStorage implements IStorage {
       .from(orders)
       .where(eq(orders.builderId, builderId))
       .orderBy(desc(orders.createdAt));
+  }
+
+  async getOrdersByUser(userId: string): Promise<Order[]> {
+    const result = await db
+      .select({
+        id: orders.id,
+        userId: orders.buyerId,
+        builderId: orders.builderId,
+        title: orders.title,
+        description: orders.description,
+        category: orders.category,
+        budget: orders.budget,
+        timeline: orders.timeline,
+        status: orders.status,
+        createdAt: orders.createdAt,
+        updatedAt: orders.updatedAt,
+        builder: {
+          id: builders.id,
+          businessName: builders.businessName,
+          location: builders.location,
+        }
+      })
+      .from(orders)
+      .leftJoin(builders, eq(orders.builderId, builders.id))
+      .where(eq(orders.buyerId, userId))
+      .orderBy(desc(orders.createdAt));
+    return result as any[];
   }
 
   // Message operations

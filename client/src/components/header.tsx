@@ -20,28 +20,28 @@ export function Header() {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link href="/">
-            <div className="flex items-center cursor-pointer">
+            <span className="flex items-center cursor-pointer">
               <Hammer className="h-8 w-8 text-wood mr-2" />
               <span className="text-xl font-bold text-neutral">Built In By For</span>
-            </div>
+            </span>
           </Link>
           
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center space-x-8">
             <Link href="/builders">
-              <a className="text-neutral-light hover:text-neutral transition-colors">Find Builders</a>
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">Find Builders</span>
             </Link>
             <Link href="/create-order">
-              <a className="text-neutral-light hover:text-neutral transition-colors">Create Order</a>
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">Create Order</span>
             </Link>
             <Link href="/orders">
-              <a className="text-neutral-light hover:text-neutral transition-colors">My Orders</a>
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">My Orders</span>
             </Link>
             <Link href="/become-builder">
-              <a className="text-neutral-light hover:text-neutral transition-colors">Become a Builder</a>
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">Become a Builder</span>
             </Link>
             <Link href="/dashboard">
-              <a className="text-neutral-light hover:text-neutral transition-colors">Dashboard</a>
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">Dashboard</span>
             </Link>
           </nav>
           
@@ -75,12 +75,20 @@ export function Header() {
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem>
-                  <User className="mr-2 h-4 w-4" />
-                  <span>Profile</span>
+                  <Link href="/profile">
+                    <div className="flex items-center w-full">
+                      <User className="mr-2 h-4 w-4" />
+                      <span>Profile</span>
+                    </div>
+                  </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem>
-                  <Settings className="mr-2 h-4 w-4" />
-                  <span>Settings</span>
+                  <Link href="/settings">
+                    <div className="flex items-center w-full">
+                      <Settings className="mr-2 h-4 w-4" />
+                      <span>Settings</span>
+                    </div>
+                  </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout}>
@@ -106,19 +114,19 @@ export function Header() {
           <div className="md:hidden border-t border-gray-200 py-4">
             <nav className="flex flex-col space-y-2">
               <Link href="/builders">
-                <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Find Builders</a>
+                <span className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors cursor-pointer">Find Builders</span>
               </Link>
               <Link href="/create-order">
-                <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Create Order</a>
+                <span className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors cursor-pointer">Create Order</span>
               </Link>
               <Link href="/orders">
-                <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">My Orders</a>
+                <span className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors cursor-pointer">My Orders</span>
               </Link>
               <Link href="/become-builder">
-                <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Become a Builder</a>
+                <span className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors cursor-pointer">Become a Builder</span>
               </Link>
               <Link href="/dashboard">
-                <a className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors">Dashboard</a>
+                <span className="block px-3 py-2 text-neutral-light hover:text-neutral transition-colors cursor-pointer">Dashboard</span>
               </Link>
             </nav>
           </div>

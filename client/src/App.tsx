@@ -18,6 +18,9 @@ import PaymentMilestones from "@/pages/payment-milestones";
 import BuilderSignup from "@/pages/builder-signup";
 import TestLogin from "@/pages/test-login";
 import AdminDashboard from "@/pages/admin-dashboard";
+import Orders from "@/pages/orders";
+import Profile from "@/pages/profile";
+import Settings from "@/pages/settings";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -36,6 +39,7 @@ function Router() {
           <Route path="/builders" component={Builders} />
           <Route path="/builder/:id" component={BuilderProfile} />
           <Route path="/create-order" component={CreateOrder} />
+          <Route path="/orders" component={Orders} />
           <Route path="/orders/:id" component={OrderTracking} />
           <Route path="/orders/:id/payments" component={PaymentMilestones} />
           <Route path="/portfolio" component={PortfolioManagement} />
@@ -43,6 +47,8 @@ function Router() {
           <Route path="/dashboard" component={BuilderDashboard} />
           <Route path="/become-builder" component={BuilderSignup} />
           <Route path="/admin" component={AdminDashboard} />
+          <Route path="/profile" component={Profile} />
+          <Route path="/settings" component={Settings} />
         </>
       )}
       <Route component={NotFound} />
