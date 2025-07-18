@@ -147,23 +147,9 @@ export default function Landing() {
           <div className="flex justify-between items-center h-20">
             <div className="flex items-center">
               <div className="flex-shrink-0 flex items-center">
-                <div className="flex items-center space-x-2">
-                  <div className="flex flex-col">
-                    <div className="flex items-center">
-                      <span className="text-2xl font-display text-neutral">Built</span>
-                      <div className="ml-2 flex flex-col space-y-0.5">
-                        <div className="w-8 h-4 bg-primary rounded-sm flex items-center justify-center">
-                          <span className="text-xs font-medium text-white">in</span>
-                        </div>
-                        <div className="w-8 h-4 bg-secondary rounded-sm flex items-center justify-center">
-                          <span className="text-xs font-medium text-white">by</span>
-                        </div>
-                        <div className="w-8 h-4 bg-success rounded-sm flex items-center justify-center">
-                          <span className="text-xs font-medium text-white">for</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div className="flex items-center space-x-1">
+                  <span className="text-2xl font-display text-neutral">Built</span>
+                  <span className="text-xl font-cursive text-primary ml-1">in by for</span>
                 </div>
               </div>
             </div>
@@ -418,23 +404,9 @@ export default function Landing() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-12">
             <div>
               <div className="flex items-center mb-6">
-                <div className="flex items-center space-x-2">
-                  <div className="flex flex-col">
-                    <div className="flex items-center">
-                      <span className="text-xl font-display text-white">Built</span>
-                      <div className="ml-2 flex flex-col space-y-0.5">
-                        <div className="w-6 h-3 bg-primary rounded-sm flex items-center justify-center">
-                          <span className="text-xs font-medium text-white">in</span>
-                        </div>
-                        <div className="w-6 h-3 bg-secondary rounded-sm flex items-center justify-center">
-                          <span className="text-xs font-medium text-white">by</span>
-                        </div>
-                        <div className="w-6 h-3 bg-success rounded-sm flex items-center justify-center">
-                          <span className="text-xs font-medium text-white">for</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div className="flex items-center space-x-1">
+                  <span className="text-xl font-display text-white">Built</span>
+                  <span className="text-lg font-cursive text-sage-green ml-1">in by for</span>
                 </div>
               </div>
               <p className="text-gray-300 mb-6 leading-relaxed">Connecting furniture makers with customers who value quality craftsmanship.</p>
