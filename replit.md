@@ -17,6 +17,7 @@ Built In By For is a full-stack web application that connects customers with loc
 - **Peloton-Style Browse**: Replaced basic categories with advanced filtering system (type, style, price) and image collage display
 - **Photo Upload Option**: Added third option "Show me photos" allowing users to upload images of furniture they want replicated or room photos for recommendations
 - **Google Maps Integration**: Full Google Maps integration with zoom-based clustering and color-coded builder markers
+- **Comprehensive Builder Database**: Populated database with 184+ furniture makers across all US states including Instagram profiles, maturity levels, and regional coverage
 
 ## User Preferences
 
