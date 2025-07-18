@@ -65,29 +65,10 @@ export default function BuilderSignup() {
       if (!response.ok) throw new Error("Failed to fetch available profiles");
       return response.json();
     },
-    enabled: isAuthenticated,
+    // Allow fetching profiles even when not authenticated
   });
 
-  // If user is not authenticated, prompt them to log in
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="max-w-md mx-auto text-center">
-          <Hammer className="h-16 w-16 text-wood mx-auto mb-6" />
-          <h1 className="text-2xl font-bold text-neutral mb-4">Join Our Builder Community</h1>
-          <p className="text-neutral-light mb-6">
-            Sign in to create your builder profile and start connecting with customers looking for custom furniture.
-          </p>
-          <Button
-            onClick={() => window.location.href = "/api/login"}
-            className="bg-primary hover:bg-primary/90"
-          >
-            Sign In to Get Started
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // Remove the authentication wall - let users see profiles first
 
   const form = useForm<BuilderSignupData>({
     resolver: zodResolver(builderSignupSchema),
@@ -195,12 +176,18 @@ export default function BuilderSignup() {
               </div>
             </div>
             <Button
-              onClick={() => setShowCreateNew(true)}
+              onClick={() => {
+                if (!isAuthenticated) {
+                  window.location.href = "/api/login";
+                } else {
+                  setShowCreateNew(true);
+                }
+              }}
               variant="outline"
               className="flex items-center gap-2"
             >
               <User className="h-4 w-4" />
-              Create New Profile
+              {isAuthenticated ? "Create New Profile" : "Sign In to Create Profile"}
             </Button>
           </div>
 
@@ -248,7 +235,13 @@ export default function BuilderSignup() {
                     )}
                   </div>
                   <Button
-                    onClick={() => claimProfileMutation.mutate(profile.id)}
+                    onClick={() => {
+                      if (!isAuthenticated) {
+                        window.location.href = "/api/login";
+                      } else {
+                        claimProfileMutation.mutate(profile.id);
+                      }
+                    }}
                     disabled={claimProfileMutation.isPending}
                     className="w-full bg-primary hover:bg-primary/90"
                   >
@@ -257,7 +250,7 @@ export default function BuilderSignup() {
                     ) : (
                       <>
                         <CheckCircle className="h-4 w-4 mr-2" />
-                        Claim This Profile
+                        {isAuthenticated ? "Claim This Profile" : "Sign In to Claim"}
                       </>
                     )}
                   </Button>
@@ -272,10 +265,16 @@ export default function BuilderSignup() {
                 No profiles found matching your search. Try different keywords or create a new profile.
               </p>
               <Button
-                onClick={() => setShowCreateNew(true)}
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    window.location.href = "/api/login";
+                  } else {
+                    setShowCreateNew(true);
+                  }
+                }}
                 className="bg-primary hover:bg-primary/90"
               >
-                Create New Profile
+                {isAuthenticated ? "Create New Profile" : "Sign In to Create Profile"}
               </Button>
             </div>
           )}
