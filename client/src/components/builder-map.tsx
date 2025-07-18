@@ -8,6 +8,7 @@ import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MapPin, Star, DollarSign, Search, Navigation, Settings, Filter } from 'lucide-react';
 import { Wrapper, Status } from '@googlemaps/react-wrapper';
+import { useQuery } from '@tanstack/react-query';
 
 interface Builder {
   id: string;
@@ -44,8 +45,13 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
   const [locationPermission, setLocationPermission] = useState<string>('unknown');
   const [currentZoom, setCurrentZoom] = useState(11);
 
-  // Comprehensive builders data from Excel directory
-  const builders: Builder[] = [
+  // Load builders from API
+  const { data: builders = [], isLoading: buildersLoading } = useQuery({
+    queryKey: ['/api/builders'],
+  });
+
+  // Mock builders data for fallback (remove this when API is working)
+  const mockBuilders: Builder[] = [
     {
       id: 'woodcraft-furniture',
       name: 'Woodcraft Furniture Co.',
@@ -397,8 +403,11 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
     }));
   };
 
+  // Use API data if available, otherwise use mock data
+  const allBuilders = builders.length > 0 ? builders : mockBuilders;
+  
   // Filter builders based on current filters
-  const filteredBuilders = builders.filter(builder => {
+  const filteredBuilders = allBuilders.filter(builder => {
     const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
     const withinRadius = distance <= searchRadius[0];
     const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
