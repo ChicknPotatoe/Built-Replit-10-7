@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import BuilderMap from "@/components/builder-map";
+import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package } from "lucide-react";
 
 export default function Landing() {
@@ -369,73 +370,21 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Furniture Categories */}
-      <section id="categories" className="py-16 bg-gray-50">
+      {/* Browse Furniture - Peloton Style */}
+      <section id="categories" className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-neutral mb-4">Browse by Category</h2>
-            <p className="text-lg text-neutral-light max-w-2xl mx-auto">Discover the perfect custom furniture for every room</p>
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Browse Furniture</h2>
+            <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">
+              Explore custom furniture by type, style, and price range
+            </p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                title: "Dining Tables",
-                subtitle: "Custom dining solutions",
-                image: "https://images.unsplash.com/photo-1449247709967-d4461a6a6103?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=300"
-              },
-              {
-                title: "Shelving & Storage",
-                subtitle: "Built-ins & bookcases",
-                image: "https://images.unsplash.com/photo-1554995207-c18c203602cb?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=300"
-              },
-              {
-                title: "Desks & Workspaces",
-                subtitle: "Home office solutions",
-                image: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=300"
-              },
-              {
-                title: "Bedroom Furniture",
-                subtitle: "Beds & nightstands",
-                image: "https://images.unsplash.com/photo-1556020685-ae41abfc9365?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=400&h=300"
-              }
-            ].map((category, index) => (
-              <div key={index} className="group cursor-pointer">
-                <div className="relative overflow-hidden rounded-xl">
-                  <img
-                    src={category.image}
-                    alt={category.title}
-                    className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-black bg-opacity-30 group-hover:bg-opacity-20 transition-opacity"></div>
-                  <div className="absolute bottom-4 left-4 text-white">
-                    <h3 className="text-xl font-semibold">{category.title}</h3>
-                    <p className="text-sm opacity-90">{category.subtitle}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <FurnitureExplorer />
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="py-16 bg-gradient-to-r from-primary to-red-600 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Create Your Dream Furniture?</h2>
-          <p className="text-xl mb-8 text-red-100 max-w-2xl mx-auto">
-            Join thousands of satisfied customers who have found their perfect furniture maker
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button onClick={handleLogin} className="bg-white text-primary hover:bg-gray-100">
-              Start Your Project
-            </Button>
-            <Button onClick={handleLogin} variant="outline" className="border-white text-white hover:bg-white hover:text-primary">
-              Join as a Builder
-            </Button>
-          </div>
-        </div>
-      </section>
+
 
       {/* Footer */}
       <footer className="bg-neutral text-white py-16">

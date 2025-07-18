@@ -13,6 +13,8 @@ Built In By For is a full-stack web application that connects customers with loc
 - **Sophisticated Design Language**: Removed heavy color blocks, improved contrast balance, and enhanced overall visual refinement
 - **Condensed UI Layout**: Made "What do you need?" section more compact and subtle with centered alignment and outline buttons
 - **Repositioned Order Flow**: Moved "What do you need?" section to its own page section below "How it works" with expanded card layouts
+- **Removed Dream Furniture Section**: Eliminated the aggressive CTA section as requested
+- **Peloton-Style Browse**: Replaced basic categories with advanced filtering system (type, style, price) and image collage display
 - **Google Maps Integration**: Full Google Maps integration with zoom-based clustering and color-coded builder markers
 
 ## User Preferences
