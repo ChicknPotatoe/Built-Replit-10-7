@@ -8,7 +8,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import BuilderMap from "@/components/builder-map";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
-import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package } from "lucide-react";
+import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload } from "lucide-react";
 
 export default function Landing() {
   const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
@@ -16,7 +16,9 @@ export default function Landing() {
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [transcription, setTranscription] = useState("");
+  const [uploadedImages, setUploadedImages] = useState<File[]>([]);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
 
   const handleLogin = () => {
@@ -140,6 +142,32 @@ export default function Landing() {
     speechAnalysisMutation.mutate(audioBlob);
   };
 
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files) {
+      const fileArray = Array.from(files).slice(0, 3); // Limit to 3 images
+      setUploadedImages(fileArray);
+    }
+  };
+
+  const handleShowMePhotosContinue = () => {
+    if (uploadedImages.length === 0 || !zipCode) {
+      toast({
+        title: "Missing Information",
+        description: "Please upload at least one photo and enter your zip code.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Navigate to create order page with uploaded images
+    const params = new URLSearchParams({
+      type: "photo_upload",
+      zipCode: zipCode,
+    });
+    window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -245,7 +273,7 @@ export default function Landing() {
             </p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             {/* Spell it out section */}
             <Card className="bg-white shadow-lg border border-gray-100">
               <CardContent className="p-8">
@@ -345,6 +373,74 @@ export default function Landing() {
                       ) : (
                         "Continue"
                       )}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            {/* Show me photos section */}
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-8">
+                <div className="text-center space-y-6">
+                  <h3 className="text-xl font-display text-neutral">Show me photos</h3>
+                  <p className="text-neutral-light">Upload photos of furniture you like or your room</p>
+                  
+                  <div className="space-y-4">
+                    <div className="flex justify-center">
+                      <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-20 h-20 rounded-full border-2 border-dashed border-gray-300 hover:border-primary flex items-center justify-center transition-all shadow-sm hover:shadow-md text-gray-600 hover:text-primary"
+                      >
+                        <Upload className="h-8 w-8" />
+                      </button>
+                    </div>
+                    
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleImageUpload}
+                      className="hidden"
+                    />
+                    
+                    <p className="text-sm text-gray-600">
+                      Click to upload photos (up to 3 images)
+                    </p>
+                    
+                    {uploadedImages.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-sm text-gray-800 font-medium">
+                          {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} uploaded
+                        </p>
+                        <div className="grid grid-cols-3 gap-2 max-w-xs mx-auto">
+                          {uploadedImages.map((file, index) => (
+                            <div key={index} className="relative">
+                              <img
+                                src={URL.createObjectURL(file)}
+                                alt={`Upload ${index + 1}`}
+                                className="w-full h-16 object-cover rounded border"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    
+                    <Input
+                      placeholder="Enter ZIP code"
+                      value={zipCode}
+                      onChange={(e) => setZipCode(e.target.value)}
+                      className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                    />
+                    
+                    <Button 
+                      onClick={handleShowMePhotosContinue}
+                      variant="outline"
+                      className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                    >
+                      Continue
                     </Button>
                   </div>
                 </div>
