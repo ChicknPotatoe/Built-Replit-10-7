@@ -59,18 +59,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Builder routes
   app.get('/api/builders', async (req, res) => {
     try {
-      const { zipCode, radius, search, location } = req.query;
+      const { zipCode, radius, search, location, maturity } = req.query;
       
       let builders;
       if (search) {
         builders = await storage.searchBuilders(
           search as string,
-          location as string
+          location as string,
+          maturity as string
         );
       } else {
         builders = await storage.getBuilders(
           zipCode as string,
-          radius ? parseInt(radius as string) : undefined
+          radius ? parseInt(radius as string) : undefined,
+          maturity as string
         );
       }
       

@@ -17,6 +17,7 @@ export default function Builders() {
   const [sortBy, setSortBy] = useState("rating");
   const [showMap, setShowMap] = useState(false);
   const [radius, setRadius] = useState("25");
+  const [maturityFilter, setMaturityFilter] = useState("all");
 
   // Get URL parameters
   useEffect(() => {
@@ -26,12 +27,13 @@ export default function Builders() {
   }, []);
 
   const { data: builders, isLoading, refetch } = useQuery({
-    queryKey: ["/api/builders", searchQuery, locationFilter, radius],
+    queryKey: ["/api/builders", searchQuery, locationFilter, radius, maturityFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (searchQuery) params.append('search', searchQuery);
       if (locationFilter) params.append('location', locationFilter);
       if (radius) params.append('radius', radius);
+      if (maturityFilter && maturityFilter !== 'all') params.append('maturity', maturityFilter);
       
       const response = await fetch(`/api/builders?${params}`);
       return response.json();
@@ -47,6 +49,7 @@ export default function Builders() {
     setLocationFilter("");
     setSortBy("rating");
     setRadius("25");
+    setMaturityFilter("all");
   };
 
   const sortedBuilders = builders ? [...builders].sort((a, b) => {
@@ -125,6 +128,18 @@ export default function Builders() {
                       <SelectItem value="rating">Top Rated</SelectItem>
                       <SelectItem value="price">Price: Low to High</SelectItem>
                       <SelectItem value="name">Name A-Z</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  
+                  <Select value={maturityFilter} onValueChange={setMaturityFilter}>
+                    <SelectTrigger className="w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Levels</SelectItem>
+                      <SelectItem value="Expert">Expert</SelectItem>
+                      <SelectItem value="Professional">Professional</SelectItem>
+                      <SelectItem value="Amateur">Amateur</SelectItem>
                     </SelectContent>
                   </Select>
                   

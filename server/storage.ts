@@ -30,7 +30,7 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Builder operations
-  getBuilders(zipCode?: string, radius?: number): Promise<Builder[]>;
+  getBuilders(zipCode?: string, radius?: number, maturity?: string): Promise<Builder[]>;
   getBuilder(id: number): Promise<Builder | undefined>;
   getBuilderByUserId(userId: string): Promise<Builder | undefined>;
   createBuilder(builder: InsertBuilder): Promise<Builder>;
@@ -62,7 +62,7 @@ export interface IStorage {
   createReview(review: InsertReview): Promise<Review>;
   
   // Search operations
-  searchBuilders(query: string, location?: string): Promise<Builder[]>;
+  searchBuilders(query: string, location?: string, maturity?: string): Promise<Builder[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -88,11 +88,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Builder operations
-  async getBuilders(zipCode?: string, radius?: number): Promise<Builder[]> {
+  async getBuilders(zipCode?: string, radius?: number, maturity?: string): Promise<Builder[]> {
     let query = db.select().from(builders).where(eq(builders.isActive, true));
     
     if (zipCode) {
       query = query.where(eq(builders.zipCode, zipCode));
+    }
+    
+    if (maturity) {
+      query = query.where(eq(builders.maturity, maturity));
     }
     
     return await query.orderBy(desc(builders.rating));
@@ -251,7 +255,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Search operations
-  async searchBuilders(query: string, location?: string): Promise<Builder[]> {
+  async searchBuilders(query: string, location?: string, maturity?: string): Promise<Builder[]> {
     let searchQuery = db
       .select()
       .from(builders)
@@ -267,6 +271,10 @@ export class DatabaseStorage implements IStorage {
 
     if (location) {
       searchQuery = searchQuery.where(like(builders.location, `%${location}%`));
+    }
+
+    if (maturity) {
+      searchQuery = searchQuery.where(eq(builders.maturity, maturity));
     }
 
     return await searchQuery.orderBy(desc(builders.rating));

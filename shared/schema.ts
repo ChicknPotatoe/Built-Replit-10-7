@@ -56,6 +56,7 @@ export const builders = pgTable("builders", {
   maturity: varchar("maturity").notNull().default("Professional"), // Expert, Professional, Amateur, Hobbyist
   verified: boolean("verified").default(false),
   isActive: boolean("is_active").default(true),
+  instagramUrl: varchar("instagram_url"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
