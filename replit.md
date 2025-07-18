@@ -11,6 +11,7 @@ Built In By For is a full-stack web application that connects customers with loc
 - **Refined Logo Design**: Simplified "Built in by for" logo with elegant cursive treatment for "in by for"
 - **Natural Color Palette**: Softened colors to more natural tones - elegant teal, sage green, warm charcoal, and natural bronze
 - **Sophisticated Design Language**: Removed heavy color blocks, improved contrast balance, and enhanced overall visual refinement
+- **Condensed UI Layout**: Made "What do you need?" section more compact and subtle with centered alignment and outline buttons
 - **Google Maps Integration**: Full Google Maps integration with zoom-based clustering and color-coded builder markers
 
 ## User Preferences
@@ -21,6 +22,7 @@ Design preference: Restoration Hardware-inspired sophisticated design with elega
 Logo style: "Built in by for" with cursive treatment for "in by for", avoiding heavy color blocks
 Typography preference: Classy, refined fonts (Playfair Display + Source Sans Pro)
 Color preference: Natural, subtle tones with less bold contrast
+UI preference: Condensed, subtle interfaces - not too big or aggressive, centered layouts, accessible but understated buttons
 Request: Continue implementing all features systematically before review
 
 ## System Architecture

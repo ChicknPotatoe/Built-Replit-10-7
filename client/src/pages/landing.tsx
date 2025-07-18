@@ -185,66 +185,75 @@ export default function Landing() {
                 Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
               </p>
               
-              <Card className="max-w-2xl bg-white/95 backdrop-blur-sm shadow-2xl border-0">
-                <CardContent className="p-8">
-                  <h3 className="text-xl font-display text-neutral mb-8">What do you need?</h3>
+              <Card className="max-w-xl bg-white/95 backdrop-blur-sm shadow-lg border-0">
+                <CardContent className="p-6">
+                  <h3 className="text-lg font-display text-neutral mb-6 text-center">What do you need?</h3>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-6">
                     {/* Spell it out section */}
-                    <div className="space-y-5">
-                      <h4 className="font-display text-lg text-neutral mb-4">Spell it out</h4>
-                      <div className="grid grid-cols-3 gap-3">
-                        {furnitureOptions.map((option) => {
-                          const IconComponent = option.icon;
-                          return (
-                            <button
-                              key={option.id}
-                              onClick={() => handleFurnitureSelect(option.id)}
-                              className={`p-4 rounded-lg border-2 transition-all hover:shadow-md ${
-                                selectedFurniture === option.id
-                                  ? 'border-primary bg-primary/10 text-primary shadow-lg'
-                                  : 'border-gray-200 hover:border-primary/50 text-gray-600 hover:text-primary'
-                              }`}
-                            >
-                              <IconComponent className="h-7 w-7 mx-auto mb-2" />
-                              <span className="text-sm font-medium">{option.label}</span>
-                            </button>
-                          );
-                        })}
+                    <div className="text-center space-y-4">
+                      <h4 className="font-display text-base text-neutral-light">Spell it out</h4>
+                      <div className="flex justify-center">
+                        <div className="grid grid-cols-3 gap-2 max-w-xs">
+                          {furnitureOptions.map((option) => {
+                            const IconComponent = option.icon;
+                            return (
+                              <button
+                                key={option.id}
+                                onClick={() => handleFurnitureSelect(option.id)}
+                                className={`p-3 rounded-lg border transition-all hover:shadow-sm ${
+                                  selectedFurniture === option.id
+                                    ? 'border-primary/50 bg-primary/5 text-primary'
+                                    : 'border-gray-200 hover:border-primary/30 text-gray-600 hover:text-primary'
+                                }`}
+                              >
+                                <IconComponent className="h-5 w-5 mx-auto mb-1" />
+                                <span className="text-xs font-medium">{option.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                       <Input
                         placeholder="Enter ZIP code"
                         value={zipCode}
                         onChange={(e) => setZipCode(e.target.value)}
-                        className="mt-4 h-12 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                        className="max-w-xs mx-auto h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
                       />
                       <Button 
                         onClick={handleSpellItOutContinue}
-                        className="w-full bg-primary hover:bg-primary/90 h-12 rounded-lg font-medium"
+                        variant="outline"
+                        className="max-w-xs w-full mx-auto h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
                       >
                         Continue
                       </Button>
                     </div>
                     
+                    <div className="flex items-center justify-center">
+                      <div className="flex-grow h-px bg-gray-200"></div>
+                      <span className="px-4 text-sm text-gray-500">or</span>
+                      <div className="flex-grow h-px bg-gray-200"></div>
+                    </div>
+                    
                     {/* Just tell us section */}
-                    <div className="space-y-5">
-                      <h4 className="font-display text-lg text-neutral mb-4">Just tell us</h4>
-                      <div className="text-center space-y-4">
+                    <div className="text-center space-y-4">
+                      <h4 className="font-display text-base text-neutral-light">Just tell us</h4>
+                      <div className="space-y-3">
                         <button
                           onClick={isRecording ? stopRecording : startRecording}
-                          className={`w-20 h-20 rounded-full border-2 flex items-center justify-center transition-all shadow-lg ${
+                          className={`w-16 h-16 rounded-full border-2 flex items-center justify-center transition-all shadow-sm ${
                             isRecording 
-                              ? 'bg-red-500 border-red-500 text-white animate-pulse shadow-red-200' 
-                              : 'border-gray-300 hover:border-primary text-gray-600 hover:text-primary hover:shadow-xl'
+                              ? 'bg-red-500 border-red-500 text-white animate-pulse' 
+                              : 'border-gray-300 hover:border-primary text-gray-600 hover:text-primary hover:shadow-md'
                           }`}
                         >
-                          {isRecording ? <MicOff className="h-9 w-9" /> : <Mic className="h-9 w-9" />}
+                          {isRecording ? <MicOff className="h-7 w-7" /> : <Mic className="h-7 w-7" />}
                         </button>
-                        <p className="text-sm text-gray-600 font-medium">
+                        <p className="text-sm text-gray-600">
                           {isRecording ? "Recording... Click to stop" : "Click to record"}
                         </p>
                         {transcription && (
-                          <p className="text-sm text-gray-800 p-3 bg-gray-50 rounded-lg border">
+                          <p className="text-sm text-gray-800 p-3 bg-gray-50 rounded-lg border max-w-xs mx-auto">
                             {transcription}
                           </p>
                         )}
@@ -253,16 +262,17 @@ export default function Landing() {
                         placeholder="Enter ZIP code"
                         value={zipCode}
                         onChange={(e) => setZipCode(e.target.value)}
-                        className="h-12 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                        className="max-w-xs mx-auto h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
                       />
                       <Button 
                         onClick={handleJustTellUsContinue}
                         disabled={speechAnalysisMutation.isPending}
-                        className="w-full bg-primary hover:bg-primary/90 h-12 rounded-lg font-medium"
+                        variant="outline"
+                        className="max-w-xs w-full mx-auto h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
                       >
                         {speechAnalysisMutation.isPending ? (
                           <>
-                            <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                             Analyzing...
                           </>
                         ) : (
