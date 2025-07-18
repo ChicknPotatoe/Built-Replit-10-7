@@ -180,9 +180,9 @@ export default function Landing() {
       return;
     }
     
-    // Navigate to furniture explorer with zip code
-    window.location.href = `#categories`;
-  };;
+    // Navigate to furniture browse page with zip code
+    window.location.href = `/api/login?redirect=/browse-furniture?zipCode=${browseZipCode}`;
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -253,24 +253,162 @@ export default function Landing() {
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
             <div className="text-center group">
-              <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
-                <Search className="h-10 w-10 text-primary" />
+              <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-2xl w-32 h-32 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300 overflow-hidden">
+                <svg viewBox="0 0 200 200" className="w-24 h-24">
+                  {/* Workshop consultation scene */}
+                  <defs>
+                    <linearGradient id="skin" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#E8B896"/>
+                      <stop offset="100%" stopColor="#D4A574"/>
+                    </linearGradient>
+                    <linearGradient id="wood" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#D2691E"/>
+                      <stop offset="100%" stopColor="#A0522D"/>
+                    </linearGradient>
+                  </defs>
+                  
+                  {/* Workshop table */}
+                  <rect x="20" y="120" width="160" height="60" fill="url(#wood)" rx="4"/>
+                  <rect x="25" y="125" width="150" height="50" fill="#F4E4BC" rx="2"/>
+                  
+                  {/* Papers/sketches on table */}
+                  <rect x="40" y="135" width="40" height="30" fill="white" stroke="#ccc" strokeWidth="1"/>
+                  <rect x="90" y="140" width="35" height="25" fill="white" stroke="#ccc" strokeWidth="1"/>
+                  <line x1="45" y1="145" x2="75" y2="145" stroke="#666" strokeWidth="1"/>
+                  <line x1="45" y1="150" x2="70" y2="150" stroke="#666" strokeWidth="1"/>
+                  
+                  {/* Customer (left person) */}
+                  <circle cx="60" cy="80" r="15" fill="url(#skin)"/>
+                  <rect x="50" y="95" width="20" height="30" fill="#4A90E2" rx="3"/>
+                  <rect x="45" y="105" width="30" height="8" fill="#2C5282"/>
+                  
+                  {/* Builder (right person) */}
+                  <circle cx="130" cy="75" r="15" fill="url(#skin)"/>
+                  <rect x="120" y="90" width="20" height="35" fill="#8B4513" rx="3"/>
+                  <rect x="115" y="100" width="30" height="8" fill="#654321"/>
+                  
+                  {/* Hair */}
+                  <path d="M 45 75 Q 60 65 75 75" fill="#654321"/>
+                  <path d="M 115 70 Q 130 60 145 70" fill="#8B4513"/>
+                  
+                  {/* Arms pointing to table */}
+                  <line x1="65" y1="105" x2="85" y2="125" stroke="url(#skin)" strokeWidth="4" strokeLinecap="round"/>
+                  <line x1="125" y1="100" x2="105" y2="120" stroke="url(#skin)" strokeWidth="4" strokeLinecap="round"/>
+                  
+                  {/* Tools on wall */}
+                  <rect x="170" y="30" width="25" height="80" fill="#8B7355"/>
+                  <circle cx="177" cy="45" r="3" fill="#C0392B"/>
+                  <rect x="179" y="55" width="6" height="15" fill="#2C3E50"/>
+                  <circle cx="185" cy="75" r="4" fill="#F39C12"/>
+                </svg>
               </div>
               <h3 className="text-2xl font-display text-neutral mb-4">1. Design what you are looking for</h3>
               <p className="text-neutral-light leading-relaxed">Describe your vision using AI, upload photos, or fill out a detailed form. We'll help you find the perfect builder.</p>
             </div>
             
             <div className="text-center group">
-              <div className="bg-gradient-to-br from-secondary/10 to-secondary/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
-                <Users className="h-10 w-10 text-secondary" />
+              <div className="bg-gradient-to-br from-secondary/10 to-secondary/5 rounded-2xl w-32 h-32 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300 overflow-hidden">
+                <svg viewBox="0 0 200 200" className="w-24 h-24">
+                  {/* Handshake scene */}
+                  <defs>
+                    <linearGradient id="skin1" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#E8B896"/>
+                      <stop offset="100%" stopColor="#D4A574"/>
+                    </linearGradient>
+                    <linearGradient id="skin2" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#C4915C"/>
+                      <stop offset="100%" stopColor="#A67C4A"/>
+                    </linearGradient>
+                  </defs>
+                  
+                  {/* Workshop background */}
+                  <rect x="0" y="120" width="200" height="80" fill="#F5F5F5"/>
+                  <rect x="10" y="140" width="180" height="40" fill="#E8E8E8"/>
+                  
+                  {/* Left person (customer) */}
+                  <ellipse cx="70" cy="60" rx="12" ry="15" fill="url(#skin1)"/>
+                  <rect x="58" y="75" width="24" height="40" fill="#2C5282" rx="4"/>
+                  <path d="M 58 85 Q 70 80 82 85" fill="#1A365D"/>
+                  
+                  {/* Right person (builder) */}
+                  <ellipse cx="130" cy="60" rx="12" ry="15" fill="url(#skin2)"/>
+                  <rect x="118" y="75" width="24" height="40" fill="#8B4513" rx="4"/>
+                  <path d="M 118 85 Q 130 80 142 85" fill="#654321"/>
+                  
+                  {/* Hair */}
+                  <path d="M 58 50 Q 70 45 82 50 Q 76 55 70 55 Q 64 55 58 50" fill="#654321"/>
+                  <path d="M 118 50 Q 130 45 142 50 Q 136 55 130 55 Q 124 55 118 50" fill="#4A4A4A"/>
+                  
+                  {/* Handshake */}
+                  <ellipse cx="100" cy="95" rx="18" ry="12" fill="url(#skin1)" transform="rotate(10 100 95)"/>
+                  <ellipse cx="100" cy="95" rx="18" ry="12" fill="url(#skin2)" transform="rotate(-10 100 95)" opacity="0.8"/>
+                  
+                  {/* Arms */}
+                  <rect x="82" y="85" width="18" height="8" fill="url(#skin1)" transform="rotate(10 91 89)"/>
+                  <rect x="100" y="85" width="18" height="8" fill="url(#skin2)" transform="rotate(-10 109 89)"/>
+                  
+                  {/* Workshop tools in background */}
+                  <rect x="20" y="130" width="4" height="20" fill="#8B4513"/>
+                  <circle cx="22" cy="128" r="2" fill="#C0392B"/>
+                  <rect x="175" y="125" width="20" height="25" fill="#D2691E"/>
+                </svg>
               </div>
               <h3 className="text-2xl font-display text-neutral mb-4">2. Connect with a builder</h3>
               <p className="text-neutral-light leading-relaxed">Work directly with skilled local craftspeople. Collaborate on design, materials, and pricing through our platform.</p>
             </div>
             
             <div className="text-center group">
-              <div className="bg-gradient-to-br from-wood/10 to-wood/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
-                <Hammer className="h-10 w-10 text-wood" />
+              <div className="bg-gradient-to-br from-wood/10 to-wood/5 rounded-2xl w-32 h-32 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300 overflow-hidden">
+                <svg viewBox="0 0 200 200" className="w-24 h-24">
+                  {/* Builder working scene */}
+                  <defs>
+                    <linearGradient id="woodGrain" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#DEB887"/>
+                      <stop offset="50%" stopColor="#D2691E"/>
+                      <stop offset="100%" stopColor="#A0522D"/>
+                    </linearGradient>
+                  </defs>
+                  
+                  {/* Workshop floor */}
+                  <rect x="0" y="140" width="200" height="60" fill="#E8E8E8"/>
+                  
+                  {/* Workbench */}
+                  <rect x="30" y="120" width="140" height="20" fill="url(#woodGrain)"/>
+                  <rect x="35" y="140" width="10" height="40" fill="#8B4513"/>
+                  <rect x="155" y="140" width="10" height="40" fill="#8B4513"/>
+                  
+                  {/* Furniture piece being built */}
+                  <rect x="80" y="100" width="40" height="20" fill="url(#woodGrain)" rx="2"/>
+                  <rect x="85" y="80" width="30" height="20" fill="#D2691E" rx="1"/>
+                  <rect x="85" y="75" width="30" height="5" fill="#8B4513"/>
+                  
+                  {/* Builder person */}
+                  <circle cx="120" cy="50" r="12" fill="#E8B896"/>
+                  <rect x="110" y="62" width="20" height="35" fill="#654321" rx="3"/>
+                  <rect x="105" y="72" width="30" height="6" fill="#4A4A4A"/>
+                  
+                  {/* Hair and cap */}
+                  <path d="M 108 45 Q 120 40 132 45 Q 126 50 120 50 Q 114 50 108 45" fill="#8B4513"/>
+                  <ellipse cx="120" cy="45" rx="15" ry="8" fill="#2C5282"/>
+                  
+                  {/* Arms working */}
+                  <ellipse cx="105" cy="75" rx="4" ry="12" fill="#E8B896" transform="rotate(-20 105 75)"/>
+                  <ellipse cx="135" cy="75" rx="4" ry="12" fill="#E8B896" transform="rotate(20 135 75)"/>
+                  
+                  {/* Tool in hand */}
+                  <rect x="95" y="85" width="15" height="3" fill="#8B4513" transform="rotate(-15 102 86)"/>
+                  <rect x="92" y="83" width="6" height="7" fill="#C0392B" transform="rotate(-15 95 86)"/>
+                  
+                  {/* Wood shavings */}
+                  <circle cx="70" cy="130" r="1.5" fill="#DEB887"/>
+                  <circle cx="145" cy="135" r="1" fill="#D2691E"/>
+                  <circle cx="90" cy="125" r="1" fill="#F4A460"/>
+                  
+                  {/* Wall-mounted tools */}
+                  <rect x="10" y="40" width="3" height="20" fill="#8B4513"/>
+                  <rect x="15" y="45" width="3" height="15" fill="#2C3E50"/>
+                  <circle cx="20" cy="50" r="2" fill="#F39C12"/>
+                </svg>
               </div>
               <h3 className="text-2xl font-display text-neutral mb-4">3. Get it built and delivered</h3>
               <p className="text-neutral-light leading-relaxed">Monitor progress with real-time updates. Make secure payments at milestones and schedule delivery.</p>
@@ -586,19 +724,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Browse Furniture - Peloton Style */}
-      <section id="categories" className="py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Browse Furniture</h2>
-            <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">
-              Explore custom furniture by type, style, and price range
-            </p>
-          </div>
-          
-          <FurnitureExplorer />
-        </div>
-      </section>
+
 
 
 

@@ -21,6 +21,7 @@ import AdminDashboard from "@/pages/admin-dashboard";
 import Orders from "@/pages/orders";
 import Profile from "@/pages/profile";
 import Settings from "@/pages/settings";
+import BrowseFurniture from "@/pages/browse-furniture";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -49,6 +50,7 @@ function Router() {
           <Route path="/admin" component={AdminDashboard} />
           <Route path="/profile" component={Profile} />
           <Route path="/settings" component={Settings} />
+          <Route path="/browse-furniture" component={BrowseFurniture} />
         </>
       )}
       <Route component={NotFound} />
