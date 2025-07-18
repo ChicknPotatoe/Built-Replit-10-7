@@ -42,6 +42,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [locationPermission, setLocationPermission] = useState<string>('unknown');
+  const [currentZoom, setCurrentZoom] = useState(11);
 
   // Comprehensive builders data from Excel directory
   const builders: Builder[] = [
@@ -318,6 +319,91 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
 
   const mapRef = useRef<HTMLDivElement>(null);
 
+  // Helper function to calculate distance between two points in miles
+  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+    const R = 3959; // Earth's radius in miles
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLng/2) * Math.sin(dLng/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  };
+
+  // Helper function to get maturity color
+  const getMaturityColor = (maturity: string) => {
+    switch (maturity) {
+      case 'Expert': return '#10b981'; // green
+      case 'Professional': return '#3b82f6'; // blue  
+      case 'Amateur': return '#f59e0b'; // amber
+      case 'Hobbyist': return '#8b5cf6'; // purple
+      default: return '#6b7280'; // gray
+    }
+  };
+
+  // Clustering function for heat map display
+  const createClusters = (builders: Builder[], clusterRadius: number) => {
+    const clusters: { lat: number; lng: number; count: number; builders: Builder[] }[] = [];
+    
+    builders.forEach(builder => {
+      let addedToCluster = false;
+      
+      for (let cluster of clusters) {
+        const distance = calculateDistance(cluster.lat, cluster.lng, builder.latitude, builder.longitude);
+        if (distance <= clusterRadius * 69) { // Convert degrees to miles roughly
+          cluster.lat = (cluster.lat * cluster.count + builder.latitude) / (cluster.count + 1);
+          cluster.lng = (cluster.lng * cluster.count + builder.longitude) / (cluster.count + 1);
+          cluster.count++;
+          cluster.builders.push(builder);
+          addedToCluster = true;
+          break;
+        }
+      }
+      
+      if (!addedToCluster) {
+        clusters.push({
+          lat: builder.latitude,
+          lng: builder.longitude,
+          count: 1,
+          builders: [builder]
+        });
+      }
+    });
+    
+    return clusters;
+  };
+
+  // ZIP code area clustering
+  const createZipClusters = (builders: Builder[]) => {
+    const zipGroups: { [key: string]: Builder[] } = {};
+    
+    builders.forEach(builder => {
+      const city = builder.location.split(',')[0].trim();
+      if (!zipGroups[city]) {
+        zipGroups[city] = [];
+      }
+      zipGroups[city].push(builder);
+    });
+    
+    return Object.entries(zipGroups).map(([area, builders]) => ({
+      area,
+      lat: builders.reduce((sum, b) => sum + b.latitude, 0) / builders.length,
+      lng: builders.reduce((sum, b) => sum + b.longitude, 0) / builders.length,
+      count: builders.length,
+      builders
+    }));
+  };
+
+  // Filter builders based on current filters
+  const filteredBuilders = builders.filter(builder => {
+    const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
+    const withinRadius = distance <= searchRadius[0];
+    const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
+    const matchesCity = cityFilter === 'all' || builder.location.includes(cityFilter);
+    return withinRadius && matchesMaturity && matchesCity;
+  });
+
   // Google Maps component
   const MapComponent = useCallback(({ center, zoom }: { center: google.maps.LatLngLiteral; zoom: number }) => {
     const ref = useRef<HTMLDivElement>(null);
@@ -336,48 +422,92 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
           ]
         });
 
-        // Add markers for filtered builders
-        filteredBuilders.forEach(builder => {
-          const marker = new window.google.maps.Marker({
-            position: { lat: builder.latitude, lng: builder.longitude },
-            map: map,
-            title: builder.name,
-            icon: {
-              url: builder.verified ? 
-                "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
-                  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="16" cy="16" r="12" fill="#10b981" stroke="white" stroke-width="2"/>
-                    <path d="M11 16l3 3 7-7" stroke="white" stroke-width="2" fill="none"/>
-                  </svg>
-                `) :
-                "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
-                  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="16" cy="16" r="12" fill="#3b82f6" stroke="white" stroke-width="2"/>
-                    <circle cx="16" cy="16" r="4" fill="white"/>
+        // Show all builders with different marker styles based on zoom
+        const currentZoom = map.getZoom() || zoom;
+        
+        if (currentZoom < 8) {
+          // Very zoomed out - show larger cluster-style markers
+          const clusters = createClusters(filteredBuilders, 1.0);
+          clusters.forEach(cluster => {
+            const marker = new window.google.maps.Marker({
+              position: { lat: cluster.lat, lng: cluster.lng },
+              map: map,
+              title: `${cluster.count} builders in this area`,
+              icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                  <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="20" cy="20" r="18" fill="#8B4513" fill-opacity="0.7" stroke="#8B4513" stroke-width="2"/>
+                    <text x="20" y="25" text-anchor="middle" fill="white" font-size="12" font-weight="bold">${cluster.count}</text>
                   </svg>
                 `),
-              scaledSize: new window.google.maps.Size(32, 32)
-            }
+                scaledSize: new window.google.maps.Size(40, 40),
+              },
+            });
           });
+          
+        } else if (currentZoom < 12) {
+          // Medium zoom - show area clusters
+          const zipClusters = createZipClusters(filteredBuilders);
+          zipClusters.forEach(cluster => {
+            const marker = new window.google.maps.Marker({
+              position: { lat: cluster.lat, lng: cluster.lng },
+              map: map,
+              title: `${cluster.count} builders in ${cluster.area}`,
+              icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="16" cy="16" r="14" fill="#8B4513" fill-opacity="0.8" stroke="#8B4513" stroke-width="2"/>
+                    <text x="16" y="20" text-anchor="middle" fill="white" font-size="10" font-weight="bold">${cluster.count}</text>
+                  </svg>
+                `),
+                scaledSize: new window.google.maps.Size(32, 32),
+              },
+            });
+          });
+          
+        } else {
+          // Close zoom - show individual builder markers
+          filteredBuilders.forEach(builder => {
+            const marker = new window.google.maps.Marker({
+              position: { lat: builder.latitude, lng: builder.longitude },
+              map: map,
+              title: builder.name,
+              icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="${getMaturityColor(builder.maturity)}"/>
+                  </svg>
+                `),
+                scaledSize: new window.google.maps.Size(24, 24),
+              },
+            });
 
-          marker.addListener('click', () => {
-            setSelectedBuilder(builder);
-          });
+            marker.addListener('click', () => {
+              setSelectedBuilder(builder);
+            });
 
-          // Add hover listeners
-          marker.addListener('mouseover', () => {
-            handleBuilderHover(builder);
-          });
+            marker.addListener('mouseover', () => {
+              handleBuilderHover(builder);
+            });
 
-          marker.addListener('mouseout', () => {
-            handleBuilderLeave();
+            marker.addListener('mouseout', () => {
+              handleBuilderLeave();
+            });
           });
+        }
+
+        // Listen for zoom changes and refresh markers
+        map.addListener('zoom_changed', () => {
+          // Clear existing markers by recreating the map component
+          setTimeout(() => {
+            setCurrentZoom(map.getZoom() || zoom);
+          }, 100);
         });
       }
-    }, [center, zoom]);
+    }, [center, zoom, filteredBuilders]);
 
     return <div ref={ref} className="w-full h-full" />;
-  }, [searchRadius, maturityFilter, mapCenter]);
+  }, [searchRadius, maturityFilter, cityFilter, mapCenter]);
 
   const renderMap = (status: Status) => {
     switch (status) {
@@ -489,24 +619,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
     setHoveredBuilder(null);
   };
 
-  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
-    const R = 3959; // Earth's radius in miles
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLng = (lng2 - lng1) * Math.PI / 180;
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-              Math.sin(dLng/2) * Math.sin(dLng/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
-  };
 
-  // Filter builders based on distance and maturity
-  const filteredBuilders = builders.filter(builder => {
-    const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
-    const withinRadius = distance <= searchRadius[0];
-    const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
-    return withinRadius && matchesMaturity;
-  });
 
   return (
     <div className="w-full">
