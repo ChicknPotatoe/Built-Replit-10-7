@@ -56,6 +56,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test login route for development
+  app.get('/api/test-login/:userId', async (req, res) => {
+    try {
+      const userId = req.params.userId;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Create a mock session for testing
+      (req as any).session = {
+        user: {
+          claims: {
+            sub: userId,
+            email: user.email,
+            first_name: user.firstName,
+            last_name: user.lastName,
+            profile_image_url: user.profileImageUrl
+          }
+        }
+      };
+      
+      res.json({ message: "Test login successful", user });
+    } catch (error) {
+      console.error("Error in test login:", error);
+      res.status(500).json({ message: "Test login failed" });
+    }
+  });
+
   // Builder routes
   app.get('/api/builders', async (req, res) => {
     try {
