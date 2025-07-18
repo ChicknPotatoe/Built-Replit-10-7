@@ -4,6 +4,14 @@
 
 Built In By For is a full-stack web application that connects customers with local furniture builders and craftspeople. The platform allows users to browse builders, request custom furniture, track orders, and manage communications between buyers and sellers.
 
+## Recent Changes
+
+### January 18, 2025
+- **Google Maps Integration Restored**: Removed all fallback workarounds after Google Cloud billing was enabled
+- **Map Functionality**: Full Google Maps integration now working with zoom-based clustering
+- **Clustering Logic**: Heat map display when zoomed out, individual markers when zoomed in
+- **Builder Visualization**: Color-coded markers by experience level (Expert=green, Professional=blue, Amateur=amber, Hobbyist=purple)
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.

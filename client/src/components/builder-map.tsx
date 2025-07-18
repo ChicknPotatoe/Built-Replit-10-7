@@ -516,130 +516,15 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
       case Status.LOADING:
         return <div className="flex items-center justify-center h-full">Loading Google Maps...</div>;
       case Status.FAILURE:
-        return <FallbackMap />;
+        return <div className="flex items-center justify-center h-full text-red-500">Failed to load Google Maps</div>;
       case Status.SUCCESS:
         return <MapComponent center={mapCenter} zoom={11} />;
       default:
-        return <FallbackMap />;
+        return <div className="flex items-center justify-center h-full">Initializing map...</div>;
     }
   };
 
-  // Enhanced fallback map with coordinate-based visualization
-  const FallbackMap = () => {
-    const [selectedFallbackBuilder, setSelectedFallbackBuilder] = useState<Builder | null>(null);
-    
-    // Debug: log filtered builders
-    console.log('Filtered builders:', filteredBuilders.length, filteredBuilders);
-    
-    // Create a simple coordinate grid visualization
-    const getRelativePosition = (builder: Builder) => {
-      if (filteredBuilders.length === 0) return { x: 50, y: 50 };
-      
-      const minLat = Math.min(...filteredBuilders.map(b => b.latitude));
-      const maxLat = Math.max(...filteredBuilders.map(b => b.latitude));
-      const minLng = Math.min(...filteredBuilders.map(b => b.longitude));
-      const maxLng = Math.max(...filteredBuilders.map(b => b.longitude));
-      
-      // Handle case where all builders are at the same location
-      const latRange = maxLat - minLat || 1;
-      const lngRange = maxLng - minLng || 1;
-      
-      const x = ((builder.longitude - minLng) / lngRange) * 80 + 10; // 10-90% range
-      const y = ((maxLat - builder.latitude) / latRange) * 80 + 10; // 10-90% range
-      
-      return { 
-        x: Math.max(10, Math.min(90, x)), 
-        y: Math.max(10, Math.min(90, y)) 
-      };
-    };
 
-    return (
-      <div className="w-full h-full bg-gradient-to-br from-blue-50 to-indigo-100 rounded-lg flex flex-col">
-        {/* Header */}
-        <div className="p-4 border-b bg-white/80 backdrop-blur-sm">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-gray-800">Builder Locations</h3>
-            <div className="text-sm text-gray-600">
-              {filteredBuilders.length} builders within {searchRadius[0]} miles
-            </div>
-          </div>
-          <div className="mt-2 flex items-center justify-between">
-            <div className="text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded flex-1">
-              Map requires Google Cloud billing activation
-            </div>
-            <button
-              onClick={() => window.open('https://console.cloud.google.com/billing', '_blank')}
-              className="ml-2 text-xs bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded transition-colors"
-            >
-              Enable Billing
-            </button>
-          </div>
-        </div>
-        
-        {/* Coordinate Visualization */}
-        <div className="flex-1 relative p-4">
-          <div className="relative w-full h-full bg-white/50 rounded-lg border-2 border-dashed border-gray-300">
-            {filteredBuilders.length > 0 && filteredBuilders.map((builder) => {
-              const position = getRelativePosition(builder);
-              return (
-                <div
-                  key={builder.id}
-                  className="absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 hover:scale-110 transition-transform"
-                  style={{ left: `${position.x}%`, top: `${position.y}%` }}
-                  onClick={() => {
-                    setSelectedFallbackBuilder(builder);
-                    setSelectedBuilder(builder);
-                  }}
-                >
-                  <div 
-                    className="w-4 h-4 rounded-full border-2 border-white shadow-lg flex items-center justify-center"
-                    style={{ backgroundColor: getMaturityColor(builder.maturity) }}
-                  >
-                    <div className="w-2 h-2 bg-white rounded-full opacity-80"></div>
-                  </div>
-                  {selectedFallbackBuilder?.id === builder.id && (
-                    <div className="absolute top-6 left-1/2 transform -translate-x-1/2 bg-white p-2 rounded shadow-lg border text-xs whitespace-nowrap z-10">
-                      <div className="font-medium">{builder.name}</div>
-                      <div className="text-gray-500">{builder.location}</div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            
-            {filteredBuilders.length === 0 && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center text-gray-500">
-                  <MapPin className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>No builders found in selected area</p>
-                </div>
-              </div>
-            )}
-          </div>
-          
-          {/* Legend */}
-          <div className="mt-4 flex flex-wrap gap-4 text-xs">
-            <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-full bg-green-500"></div>
-              <span>Expert</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-              <span>Professional</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-full bg-amber-500"></div>
-              <span>Amateur</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-full bg-purple-500"></div>
-              <span>Hobbyist</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   // Request user's location on component mount
   useEffect(() => {
@@ -852,7 +737,11 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         <div className="lg:col-span-2">
           <Card className="h-[600px] relative overflow-hidden">
             <CardContent className="p-0 h-full">
-              <FallbackMap />
+              <Wrapper 
+                apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
+                render={renderMap}
+                libraries={['places']}
+              />
             </CardContent>
           </Card>
         </div>
