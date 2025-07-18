@@ -8,10 +8,16 @@ import Stripe from "stripe";
 import multer from "multer";
 import path from "path";
 import { promises as fs } from "fs";
+import OpenAI from "openai";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
   ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2023-10-16" })
+  : null;
+
+// Initialize OpenAI
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
   : null;
 
 // Configure multer for file uploads
@@ -36,6 +42,22 @@ const upload = multer({
       cb(null, true);
     } else {
       cb(new Error('Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.'));
+    }
+  }
+});
+
+// Configure multer for audio uploads
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 25 * 1024 * 1024, // 25MB limit for audio
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['audio/wav', 'audio/mp3', 'audio/mpeg', 'audio/webm'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid audio type. Only WAV, MP3, and WebM are allowed.'));
     }
   }
 });
@@ -527,6 +549,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating review:", error);
       res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Speech analysis route
+  app.post('/api/analyze-speech', audioUpload.single('audio'), async (req, res) => {
+    try {
+      if (!openai) {
+        return res.status(500).json({ error: "OpenAI API not configured" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ error: "No audio file provided" });
+      }
+
+      // Convert audio to text using OpenAI Whisper
+      const audioBuffer = req.file.buffer;
+      const audioFile = new File([audioBuffer], 'audio.wav', { type: 'audio/wav' });
+      
+      const transcription = await openai.audio.transcriptions.create({
+        file: audioFile,
+        model: 'whisper-1',
+      });
+
+      // Analyze the transcription to extract furniture details
+      const analysisPrompt = `
+        Analyze the following text to determine if it describes furniture or furniture-related items. 
+        If it does, extract the key details and return them in JSON format.
+        If it doesn't describe furniture, return {"error": "not_furniture"}.
+        
+        Text: "${transcription.text}"
+        
+        Extract these fields if possible:
+        - type: (table, chair, sofa, bed, cabinet, bookshelf, desk, etc.)
+        - material: (wood, metal, fabric, leather, etc.)
+        - color: (if mentioned)
+        - size: (dimensions or size description)
+        - style: (modern, traditional, rustic, etc.)
+        - description: (brief description)
+        
+        Return JSON only.
+      `;
+
+      const analysis = await openai.chat.completions.create({
+        model: 'gpt-4o', // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+        messages: [
+          { 
+            role: 'system', 
+            content: 'You are a furniture analysis expert. Analyze text to extract furniture details or determine if it\'s not furniture-related. Respond with JSON only.' 
+          },
+          { role: 'user', content: analysisPrompt }
+        ],
+        response_format: { type: "json_object" },
+      });
+
+      const analysisResult = JSON.parse(analysis.choices[0].message.content || '{}');
+      
+      if (analysisResult.error === 'not_furniture') {
+        return res.json({ 
+          error: "Try spelling it out for us",
+          transcription: transcription.text 
+        });
+      }
+
+      // Return successful analysis
+      res.json({
+        transcription: transcription.text,
+        furnitureDetails: analysisResult
+      });
+
+    } catch (error) {
+      console.error("Error analyzing speech:", error);
+      res.status(500).json({ error: "Failed to analyze speech" });
     }
   });
 

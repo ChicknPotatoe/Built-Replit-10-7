@@ -1,22 +1,142 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import BuilderMap from "@/components/builder-map";
-import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard } from "lucide-react";
+import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package } from "lucide-react";
 
 export default function Landing() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [location, setLocation] = useState("");
-
-  const handleSearch = () => {
-    // Redirect to builders page with search params
-    window.location.href = `/builders?search=${searchQuery}&location=${location}`;
-  };
+  const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
+  const [zipCode, setZipCode] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [transcription, setTranscription] = useState("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const { toast } = useToast();
 
   const handleLogin = () => {
     window.location.href = "/api/login";
+  };
+
+  const furnitureOptions = [
+    { id: "table", label: "Table", icon: Table },
+    { id: "chair", label: "Chair", icon: Home },
+    { id: "multiple", label: "Multiple Pieces", icon: Package },
+  ];
+
+  const handleFurnitureSelect = (furnitureType: string) => {
+    setSelectedFurniture(furnitureType);
+  };
+
+  const handleSpellItOutContinue = () => {
+    if (!selectedFurniture || !zipCode) {
+      toast({
+        title: "Missing Information",
+        description: "Please select a furniture type and enter your zip code.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Navigate to create order page with pre-filled data
+    const params = new URLSearchParams({
+      type: selectedFurniture,
+      zipCode: zipCode,
+    });
+    window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      
+      const chunks: BlobPart[] = [];
+      mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'audio/wav' });
+        setAudioBlob(blob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+      
+      mediaRecorder.start();
+      setIsRecording(true);
+    } catch (error) {
+      toast({
+        title: "Recording Error",
+        description: "Unable to access microphone. Please check permissions.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const speechAnalysisMutation = useMutation({
+    mutationFn: async (audioBlob: Blob) => {
+      const formData = new FormData();
+      formData.append('audio', audioBlob, 'recording.wav');
+      
+      const response = await fetch('/api/analyze-speech', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        throw new Error(`${response.status}: ${response.statusText}`);
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.error) {
+        setTranscription("Try spelling it out for us");
+        toast({
+          title: "Speech Analysis",
+          description: "We couldn't identify furniture in your description. Please try the 'Spell it out' option.",
+          variant: "destructive",
+        });
+      } else {
+        setTranscription(data.transcription);
+        // Navigate to create order page with parsed data
+        const params = new URLSearchParams({
+          ...data.furnitureDetails,
+          zipCode: zipCode,
+        });
+        window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
+      }
+    },
+    onError: () => {
+      toast({
+        title: "Analysis Error",
+        description: "Failed to analyze speech. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleJustTellUsContinue = () => {
+    if (!audioBlob || !zipCode) {
+      toast({
+        title: "Missing Information",
+        description: "Please record your furniture description and enter your zip code.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    speechAnalysisMutation.mutate(audioBlob);
   };
 
   return (
@@ -64,29 +184,90 @@ export default function Landing() {
                 Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
               </p>
               
-              <Card className="max-w-md">
+              <Card className="max-w-2xl">
                 <CardContent className="p-6">
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-neutral mb-2">What are you looking for?</label>
+                  <h3 className="text-lg font-semibold text-neutral mb-6">What do you need?</h3>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Spell it out section */}
+                    <div className="space-y-4">
+                      <h4 className="font-medium text-neutral mb-3">Spell it out</h4>
+                      <div className="grid grid-cols-3 gap-2">
+                        {furnitureOptions.map((option) => {
+                          const IconComponent = option.icon;
+                          return (
+                            <button
+                              key={option.id}
+                              onClick={() => handleFurnitureSelect(option.id)}
+                              className={`p-3 rounded-lg border-2 transition-all ${
+                                selectedFurniture === option.id
+                                  ? 'border-primary bg-primary/10 text-primary'
+                                  : 'border-gray-200 hover:border-gray-300'
+                              }`}
+                            >
+                              <IconComponent className="h-6 w-6 mx-auto mb-1" />
+                              <span className="text-xs">{option.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                       <Input
-                        placeholder="Dining table, bookshelf, custom cabinet..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Enter ZIP code"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        className="mt-3"
                       />
+                      <Button 
+                        onClick={handleSpellItOutContinue}
+                        className="w-full bg-primary hover:bg-primary/90"
+                      >
+                        Continue
+                      </Button>
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-neutral mb-2">Find builders near you</label>
+                    
+                    {/* Just tell us section */}
+                    <div className="space-y-4">
+                      <h4 className="font-medium text-neutral mb-3">Just tell us</h4>
+                      <div className="text-center space-y-4">
+                        <button
+                          onClick={isRecording ? stopRecording : startRecording}
+                          className={`w-16 h-16 rounded-full border-2 flex items-center justify-center transition-all ${
+                            isRecording 
+                              ? 'bg-red-500 border-red-500 text-white animate-pulse' 
+                              : 'border-gray-300 hover:border-primary text-gray-600 hover:text-primary'
+                          }`}
+                        >
+                          {isRecording ? <MicOff className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
+                        </button>
+                        <p className="text-sm text-gray-600">
+                          {isRecording ? "Recording... Click to stop" : "Click to record"}
+                        </p>
+                        {transcription && (
+                          <p className="text-sm text-gray-800 p-2 bg-gray-100 rounded">
+                            {transcription}
+                          </p>
+                        )}
+                      </div>
                       <Input
-                        placeholder="Enter City or ZIP code"
-                        value={location}
-                        onChange={(e) => setLocation(e.target.value)}
+                        placeholder="Enter ZIP code"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
                       />
+                      <Button 
+                        onClick={handleJustTellUsContinue}
+                        disabled={speechAnalysisMutation.isPending}
+                        className="w-full bg-primary hover:bg-primary/90"
+                      >
+                        {speechAnalysisMutation.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Analyzing...
+                          </>
+                        ) : (
+                          "Continue"
+                        )}
+                      </Button>
                     </div>
-                    <Button onClick={handleSearch} className="w-full bg-primary hover:bg-primary/90">
-                      <Search className="h-4 w-4 mr-2" />
-                      Find Builders
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
