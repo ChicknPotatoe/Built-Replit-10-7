@@ -143,9 +143,9 @@ export function FurnitureExplorer() {
     },
     onError: (error) => {
       toast({
-        title: "Error",
-        description: "Please sign in to rate furniture pieces.",
-        variant: "destructive",
+        title: "Sign in to tell us your preferences or save your list",
+        description: "We'll use your likes and dislikes to create better custom designs for you.",
+        variant: "default",
       });
     },
   });
@@ -153,9 +153,9 @@ export function FurnitureExplorer() {
   const handleRating = (item: any, rating: "like" | "dislike") => {
     if (!isAuthenticated) {
       toast({
-        title: "Sign in required",
-        description: "Please sign in to rate furniture pieces.",
-        variant: "destructive",
+        title: "Sign in to tell us your preferences or save your list",
+        description: "We'll use your likes and dislikes to create better custom designs for you.",
+        variant: "default",
       });
       return;
     }
