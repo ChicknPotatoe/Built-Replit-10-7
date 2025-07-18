@@ -7,6 +7,7 @@ import {
   orderUpdates,
   reviews,
   builderApplications,
+  furnitureRatings,
   type User,
   type UpsertUser,
   type Builder,
@@ -75,6 +76,10 @@ export interface IStorage {
   getPendingApplications(): Promise<BuilderApplication[]>;
   approveApplication(applicationId: number, adminId: string): Promise<BuilderApplication | null>;
   rejectApplication(applicationId: number, adminId: string, notes: string): Promise<BuilderApplication | null>;
+  
+  // Furniture rating operations
+  createFurnitureRating(rating: any): Promise<any>;
+  getFurnitureRatings(userId: string): Promise<any[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -472,6 +477,49 @@ export class DatabaseStorage implements IStorage {
       console.error("Error rejecting application:", error);
       return null;
     }
+  }
+
+  // Furniture rating operations
+  async createFurnitureRating(rating: any): Promise<any> {
+    // First check if the user has already rated this furniture
+    const existingRating = await db
+      .select()
+      .from(furnitureRatings)
+      .where(
+        and(
+          eq(furnitureRatings.userId, rating.userId),
+          eq(furnitureRatings.furnitureId, rating.furnitureId)
+        )
+      );
+
+    if (existingRating.length > 0) {
+      // Update existing rating
+      const [updated] = await db
+        .update(furnitureRatings)
+        .set({
+          rating: rating.rating,
+          furnitureData: rating.furnitureData,
+        })
+        .where(eq(furnitureRatings.id, existingRating[0].id))
+        .returning();
+      return updated;
+    } else {
+      // Create new rating
+      const [newRating] = await db
+        .insert(furnitureRatings)
+        .values(rating)
+        .returning();
+      return newRating;
+    }
+  }
+
+  async getFurnitureRatings(userId: string): Promise<any[]> {
+    const ratings = await db
+      .select()
+      .from(furnitureRatings)
+      .where(eq(furnitureRatings.userId, userId))
+      .orderBy(desc(furnitureRatings.createdAt));
+    return ratings;
   }
 }
 

@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, Table, Armchair, Bed, Sofa, Lamp, Bookmark, Home, DollarSign } from "lucide-react";
+import { ChevronDown, Table, Armchair, Bed, Sofa, Lamp, Bookmark, Home, DollarSign, Heart, ThumbsDown } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface FilterState {
   type: string;
@@ -116,6 +120,60 @@ export function FurnitureExplorer() {
   });
 
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const ratingMutation = useMutation({
+    mutationFn: async ({ furnitureId, rating, furnitureData }: { furnitureId: string; rating: string; furnitureData: any }) => {
+      return await apiRequest("POST", "/api/furniture-ratings", {
+        furnitureId,
+        furnitureType: "sample",
+        rating,
+        furnitureData
+      });
+    },
+    onSuccess: (data, variables) => {
+      toast({
+        title: variables.rating === "like" ? "Liked!" : "Disliked",
+        description: `We've noted your ${variables.rating} for this piece.`,
+      });
+      // Invalidate and refetch user preferences
+      queryClient.invalidateQueries({ queryKey: ["/api/furniture-ratings"] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Please sign in to rate furniture pieces.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleRating = (item: any, rating: "like" | "dislike") => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to rate furniture pieces.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    ratingMutation.mutate({
+      furnitureId: item.id.toString(),
+      rating,
+      furnitureData: {
+        title: item.title,
+        builder: item.builder,
+        location: item.location,
+        price: item.price,
+        image: item.image,
+        style: item.style,
+        type: item.type,
+      }
+    });
+  };
 
   const filteredFurniture = sampleFurniture.filter(item => {
     return (
@@ -243,6 +301,33 @@ export function FurnitureExplorer() {
                 <Badge variant="secondary" className="bg-white/90 text-neutral">
                   {item.price}
                 </Badge>
+              </div>
+              {/* Like/Dislike buttons */}
+              <div className="absolute bottom-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="bg-white/90 hover:bg-white text-red-500 hover:text-red-600 p-2"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRating(item, "like");
+                  }}
+                  disabled={ratingMutation.isPending}
+                >
+                  <Heart className="h-4 w-4" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="bg-white/90 hover:bg-white text-gray-500 hover:text-gray-600 p-2"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRating(item, "dislike");
+                  }}
+                  disabled={ratingMutation.isPending}
+                >
+                  <ThumbsDown className="h-4 w-4" />
+                </Button>
               </div>
             </div>
             <CardContent className="p-4">

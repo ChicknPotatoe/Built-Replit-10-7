@@ -643,6 +643,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve uploaded files
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
+  // Furniture rating routes
+  app.post("/api/furniture-ratings", isAuthenticated, async (req, res) => {
+    try {
+      const { furnitureId, furnitureType, rating, furnitureData } = req.body;
+      const userId = req.user?.claims?.sub;
+      
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+
+      const furnitureRating = await storage.createFurnitureRating({
+        userId,
+        furnitureId,
+        furnitureType,
+        rating,
+        furnitureData
+      });
+
+      res.json(furnitureRating);
+    } catch (error) {
+      console.error("Error creating furniture rating:", error);
+      res.status(500).json({ error: "Failed to create furniture rating" });
+    }
+  });
+
+  app.get("/api/furniture-ratings", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+
+      const ratings = await storage.getFurnitureRatings(userId);
+      res.json(ratings);
+    } catch (error) {
+      console.error("Error fetching furniture ratings:", error);
+      res.status(500).json({ error: "Failed to fetch furniture ratings" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

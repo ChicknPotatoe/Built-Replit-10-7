@@ -131,6 +131,17 @@ export const reviews = pgTable("reviews", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// User furniture preferences/ratings
+export const furnitureRatings = pgTable("furniture_ratings", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  furnitureId: varchar("furniture_id").notNull(), // Can be portfolio item ID or external furniture ID
+  furnitureType: varchar("furniture_type").notNull(), // "portfolio" or "sample"
+  rating: varchar("rating").notNull(), // "like" or "dislike"
+  furnitureData: jsonb("furniture_data"), // Store furniture details for reference
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   builderProfile: many(builders),
@@ -138,6 +149,7 @@ export const usersRelations = relations(users, ({ many }) => ({
   sentMessages: many(messages, { relationName: "sentMessages" }),
   receivedMessages: many(messages, { relationName: "receivedMessages" }),
   reviews: many(reviews),
+  furnitureRatings: many(furnitureRatings),
 }));
 
 export const buildersRelations = relations(builders, ({ one, many }) => ({
@@ -174,6 +186,10 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
   order: one(orders, { fields: [reviews.orderId], references: [orders.id] }),
   builder: one(builders, { fields: [reviews.builderId], references: [builders.id] }),
   buyer: one(users, { fields: [reviews.buyerId], references: [users.id] }),
+}));
+
+export const furnitureRatingsRelations = relations(furnitureRatings, ({ one }) => ({
+  user: one(users, { fields: [furnitureRatings.userId], references: [users.id] }),
 }));
 
 // Schemas
@@ -228,6 +244,15 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type OrderUpdate = typeof orderUpdates.$inferSelect;
 export type InsertOrderUpdate = z.infer<typeof insertOrderUpdateSchema>;
 export type Review = typeof reviews.$inferSelect;
+export type InsertReview = z.infer<typeof insertReviewSchema>;
+
+export const insertFurnitureRatingSchema = createInsertSchema(furnitureRatings).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertFurnitureRating = z.infer<typeof insertFurnitureRatingSchema>;
+export type FurnitureRating = typeof furnitureRatings.$inferSelect;
 
 // Builder applications/claims awaiting admin approval
 export const builderApplications = pgTable("builder_applications", {
