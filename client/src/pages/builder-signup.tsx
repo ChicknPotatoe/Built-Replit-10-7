@@ -49,10 +49,31 @@ const specialtyOptions = [
 ];
 
 export default function BuilderSignup() {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
+
+  // If user is not authenticated, prompt them to log in
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="max-w-md mx-auto text-center">
+          <Hammer className="h-16 w-16 text-wood mx-auto mb-6" />
+          <h1 className="text-2xl font-bold text-neutral mb-4">Join Our Builder Community</h1>
+          <p className="text-neutral-light mb-6">
+            Sign in to create your builder profile and start connecting with customers looking for custom furniture.
+          </p>
+          <Button
+            onClick={() => window.location.href = "/api/login"}
+            className="bg-primary hover:bg-primary/90"
+          >
+            Sign In to Get Started
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const form = useForm<BuilderSignupData>({
     resolver: zodResolver(builderSignupSchema),
