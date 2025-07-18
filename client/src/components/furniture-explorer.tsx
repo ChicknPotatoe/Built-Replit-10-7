@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, Table, Armchair, Bed, Sofa, Lamp, Bookmark, Home, DollarSign, Heart, ThumbsDown } from "lucide-react";
+import { ChevronDown, Table, Armchair, Bed, Sofa, Lamp, Bookmark, Home, DollarSign, Heart, ThumbsDown, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -175,6 +175,27 @@ export function FurnitureExplorer() {
     });
   };
 
+  const handleStartOrder = (item: any) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in to tell us your preferences or save your list",
+        description: "We'll use your likes and dislikes to create better custom designs for you.",
+        variant: "default",
+      });
+      return;
+    }
+
+    // Navigate to order creation with pre-filled data
+    window.location.href = `/create-order?reference=${encodeURIComponent(JSON.stringify({
+      title: item.title,
+      builder: item.builder,
+      image: item.image,
+      style: item.style,
+      type: item.type,
+      description: `I'd like something similar to this ${item.title} from ${item.builder}.`
+    }))}`;
+  };
+
   const filteredFurniture = sampleFurniture.filter(item => {
     return (
       (filters.type === "all" || item.type === filters.type) &&
@@ -297,13 +318,20 @@ export function FurnitureExplorer() {
                 alt={item.title}
                 className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
               />
-              <div className="absolute top-3 right-3">
-                <Badge variant="secondary" className="bg-white/90 text-neutral">
-                  {item.price}
-                </Badge>
-              </div>
-              {/* Like/Dislike buttons */}
+              {/* Action buttons */}
               <div className="absolute bottom-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="bg-white/90 hover:bg-white text-primary hover:text-primary/80 p-2"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleStartOrder(item);
+                  }}
+                  title="Start Order"
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                </Button>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -313,6 +341,7 @@ export function FurnitureExplorer() {
                     handleRating(item, "like");
                   }}
                   disabled={ratingMutation.isPending}
+                  title="Like"
                 >
                   <Heart className="h-4 w-4" />
                 </Button>
@@ -325,6 +354,7 @@ export function FurnitureExplorer() {
                     handleRating(item, "dislike");
                   }}
                   disabled={ratingMutation.isPending}
+                  title="Dislike"
                 >
                   <ThumbsDown className="h-4 w-4" />
                 </Button>
@@ -333,7 +363,8 @@ export function FurnitureExplorer() {
             <CardContent className="p-4">
               <h3 className="font-display text-lg text-neutral mb-2">{item.title}</h3>
               <p className="text-neutral-light text-sm mb-1">{item.builder}</p>
-              <p className="text-neutral-light text-sm">{item.location}</p>
+              <p className="text-neutral-light text-sm mb-1">{item.location}</p>
+              <p className="text-neutral font-medium text-sm">{item.price}</p>
             </CardContent>
           </Card>
         ))}
