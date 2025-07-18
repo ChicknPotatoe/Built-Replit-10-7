@@ -344,6 +344,8 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
 
   // Clustering function for heat map display
   const createClusters = (builders: Builder[], clusterRadius: number) => {
+    if (builders.length === 0) return [];
+    
     const clusters: { lat: number; lng: number; count: number; builders: Builder[] }[] = [];
     
     builders.forEach(builder => {
@@ -351,7 +353,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
       
       for (let cluster of clusters) {
         const distance = calculateDistance(cluster.lat, cluster.lng, builder.latitude, builder.longitude);
-        if (distance <= clusterRadius * 69) { // Convert degrees to miles roughly
+        if (distance <= clusterRadius * 50) { // Adjusted clustering distance
           cluster.lat = (cluster.lat * cluster.count + builder.latitude) / (cluster.count + 1);
           cluster.lng = (cluster.lng * cluster.count + builder.longitude) / (cluster.count + 1);
           cluster.count++;
@@ -514,13 +516,60 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
       case Status.LOADING:
         return <div className="flex items-center justify-center h-full">Loading Google Maps...</div>;
       case Status.FAILURE:
-        return <div className="flex items-center justify-center h-full text-red-500">Error loading maps</div>;
+        return <FallbackMap />;
       case Status.SUCCESS:
         return <MapComponent center={mapCenter} zoom={11} />;
       default:
-        return null;
+        return <FallbackMap />;
     }
   };
+
+  // Fallback map component when Google Maps API is not available
+  const FallbackMap = () => (
+    <div className="w-full h-full bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center">
+      <div className="text-center p-8">
+        <MapPin className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+        <h3 className="text-lg font-semibold text-gray-600 mb-2">Map View Unavailable</h3>
+        <p className="text-gray-500 mb-4">Google Maps API key required for map display</p>
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+          <p className="text-sm text-yellow-800">
+            <strong>Google Maps API Issue:</strong> The API key exists but billing is not enabled. 
+            <br />Enable billing in your Google Cloud Console to activate maps.
+          </p>
+        </div>
+        <div className="text-sm text-gray-600">
+          <p><strong>Found {filteredBuilders.length} builders</strong> within {searchRadius[0]} miles</p>
+          <p className="mt-2">Use the list below to explore builders in your area</p>
+        </div>
+        
+        {/* Simple Geographic Visualization */}
+        <div className="mt-6 w-full max-w-md">
+          <div className="bg-white rounded-lg border p-4">
+            <h4 className="font-medium mb-3">Builder Locations</h4>
+            <div className="space-y-2">
+              {filteredBuilders.slice(0, 5).map((builder, index) => (
+                <div key={builder.id} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: getMaturityColor(builder.maturity) }}
+                    />
+                    <span className="font-medium">{builder.name}</span>
+                  </div>
+                  <span className="text-gray-500">{builder.location}</span>
+                </div>
+              ))}
+              {filteredBuilders.length > 5 && (
+                <div className="text-center text-gray-500 text-xs mt-2">
+                  +{filteredBuilders.length - 5} more builders
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   // Request user's location on component mount
   useEffect(() => {
@@ -733,7 +782,15 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         <div className="lg:col-span-2">
           <Card className="h-[600px] relative overflow-hidden">
             <CardContent className="p-0 h-full">
-              <Wrapper apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} render={renderMap} />
+              {import.meta.env.VITE_GOOGLE_MAPS_API_KEY ? (
+                <Wrapper 
+                  apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
+                  render={renderMap}
+                  libraries={['places']}
+                />
+              ) : (
+                <FallbackMap />
+              )}
             </CardContent>
           </Card>
         </div>
