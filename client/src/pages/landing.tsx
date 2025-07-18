@@ -8,7 +8,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import BuilderMap from "@/components/builder-map-new";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
-import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp } from "lucide-react";
+import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart } from "lucide-react";
 
 export default function Landing() {
   const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
@@ -18,6 +18,7 @@ export default function Landing() {
   const [transcription, setTranscription] = useState("");
   const [uploadedImages, setUploadedImages] = useState<File[]>([]);
   const [expandedOption, setExpandedOption] = useState<string | null>(null);
+  const [browseZipCode, setBrowseZipCode] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
@@ -151,7 +152,7 @@ export default function Landing() {
     }
   };
 
-  const handleShowMePhotosContinue = () => {
+  const handleUploadImagesContinue = () => {
     if (uploadedImages.length === 0 || !zipCode) {
       toast({
         title: "Missing Information",
@@ -168,6 +169,20 @@ export default function Landing() {
     });
     window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
   };
+
+  const handleBrowseAndLikeContinue = () => {
+    if (!browseZipCode) {
+      toast({
+        title: "Missing Information",
+        description: "Please enter your zip code to browse furniture.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Navigate to furniture explorer with zip code
+    window.location.href = `#categories`;
+  };;
 
   return (
     <div className="min-h-screen bg-background">
@@ -232,7 +247,7 @@ export default function Landing() {
       <section id="how-it-works" className="py-20 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
-            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">How Built In By For Works</h2>
+            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">How it works</h2>
             <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">From concept to completion, we make custom furniture accessible and transparent</p>
           </div>
           
@@ -241,15 +256,15 @@ export default function Landing() {
               <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
                 <Search className="h-10 w-10 text-primary" />
               </div>
-              <h3 className="text-2xl font-display text-neutral mb-4">1. Tell Us What You Want</h3>
+              <h3 className="text-2xl font-display text-neutral mb-4">1. Design what you are looking for</h3>
               <p className="text-neutral-light leading-relaxed">Describe your vision using AI, upload photos, or fill out a detailed form. We'll help you find the perfect builder.</p>
             </div>
             
             <div className="text-center group">
               <div className="bg-gradient-to-br from-secondary/10 to-secondary/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
-                <Calendar className="h-10 w-10 text-secondary" />
+                <Users className="h-10 w-10 text-secondary" />
               </div>
-              <h3 className="text-2xl font-display text-neutral mb-4">2. Partner With Your Builder</h3>
+              <h3 className="text-2xl font-display text-neutral mb-4">2. Connect with a builder</h3>
               <p className="text-neutral-light leading-relaxed">Work directly with skilled local craftspeople. Collaborate on design, materials, and pricing through our platform.</p>
             </div>
             
@@ -257,7 +272,7 @@ export default function Landing() {
               <div className="bg-gradient-to-br from-wood/10 to-wood/5 rounded-2xl w-24 h-24 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
                 <Hammer className="h-10 w-10 text-wood" />
               </div>
-              <h3 className="text-2xl font-display text-neutral mb-4">3. Track & Receive</h3>
+              <h3 className="text-2xl font-display text-neutral mb-4">3. Get it built and delivered</h3>
               <p className="text-neutral-light leading-relaxed">Monitor progress with real-time updates. Make secure payments at milestones and schedule delivery.</p>
             </div>
           </div>
@@ -279,9 +294,14 @@ export default function Landing() {
                   onClick={() => setExpandedOption(expandedOption === 'spell' ? null : 'spell')}
                   className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
                 >
-                  <div>
-                    <h3 className="text-xl font-display text-neutral">Spell it out</h3>
-                    <p className="text-neutral-light mt-1">Select furniture type and add details</p>
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mr-4">
+                      <PenTool className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Spell it out</h3>
+                      <p className="text-neutral-light mt-1">Select furniture type and add details</p>
+                    </div>
                   </div>
                   {expandedOption === 'spell' ? (
                     <ChevronUp className="h-5 w-5 text-gray-400" />
@@ -340,9 +360,14 @@ export default function Landing() {
                   onClick={() => setExpandedOption(expandedOption === 'voice' ? null : 'voice')}
                   className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
                 >
-                  <div>
-                    <h3 className="text-xl font-display text-neutral">Just tell us</h3>
-                    <p className="text-neutral-light mt-1">Describe what you want using your voice</p>
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-secondary/10 flex items-center justify-center mr-4">
+                      <Mic className="h-6 w-6 text-secondary" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Just tell us</h3>
+                      <p className="text-neutral-light mt-1">Describe what you want using your voice</p>
+                    </div>
                   </div>
                   {expandedOption === 'voice' ? (
                     <ChevronUp className="h-5 w-5 text-gray-400" />
@@ -405,16 +430,21 @@ export default function Landing() {
               </CardContent>
             </Card>
             
-            {/* Show me photos section */}
+            {/* Upload Images section */}
             <Card className="bg-white shadow-lg border border-gray-100">
               <CardContent className="p-0">
                 <button
                   onClick={() => setExpandedOption(expandedOption === 'photos' ? null : 'photos')}
                   className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
                 >
-                  <div>
-                    <h3 className="text-xl font-display text-neutral">Show me photos</h3>
-                    <p className="text-neutral-light mt-1">Upload photos of furniture you like or your room</p>
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-wood/10 flex items-center justify-center mr-4">
+                      <Camera className="h-6 w-6 text-wood" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Upload Images</h3>
+                      <p className="text-neutral-light mt-1">Upload photos of furniture you like or your room</p>
+                    </div>
                   </div>
                   {expandedOption === 'photos' ? (
                     <ChevronUp className="h-5 w-5 text-gray-400" />
@@ -475,11 +505,61 @@ export default function Landing() {
                       />
                       
                       <Button 
-                        onClick={handleShowMePhotosContinue}
+                        onClick={handleUploadImagesContinue}
                         variant="outline"
                         className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
                       >
                         Continue
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            
+            {/* Browse and Like section */}
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-0">
+                <button
+                  onClick={() => setExpandedOption(expandedOption === 'browse' ? null : 'browse')}
+                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center mr-4">
+                      <Heart className="h-6 w-6 text-rose-500" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Browse and Like</h3>
+                      <p className="text-neutral-light mt-1">Discover furniture styles and save your favorites</p>
+                    </div>
+                  </div>
+                  {expandedOption === 'browse' ? (
+                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+                
+                {expandedOption === 'browse' && (
+                  <div className="px-6 pb-6 border-t border-gray-100">
+                    <div className="pt-6 space-y-4">
+                      <p className="text-sm text-gray-600 text-center">
+                        Browse our furniture catalog and like pieces you love to build your style profile
+                      </p>
+                      
+                      <Input
+                        placeholder="Enter ZIP code"
+                        value={browseZipCode}
+                        onChange={(e) => setBrowseZipCode(e.target.value)}
+                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                      />
+                      
+                      <Button 
+                        onClick={handleBrowseAndLikeContinue}
+                        variant="outline"
+                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                      >
+                        Start Browsing
                       </Button>
                     </div>
                   </div>
