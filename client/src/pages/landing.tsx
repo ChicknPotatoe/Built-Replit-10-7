@@ -224,7 +224,7 @@ export default function Landing() {
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center">
             <div className="text-white max-w-3xl">
               <h1 className="text-5xl md:text-7xl font-display mb-6 leading-tight">
-                Custom Furniture
+                Furniture Built for You
               </h1>
               <p className="text-xl md:text-2xl mb-12 text-gray-100 font-light leading-relaxed">
                 Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
@@ -580,10 +580,7 @@ export default function Landing() {
       <section id="builders" className="py-20 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
-            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Find Builders Near You</h2>
-            <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">
-              Discover talented craftspeople within a 50-mile radius. Click on any pin to view their profile and start your project.
-            </p>
+            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Explore Builders Around the Country</h2>
           </div>
           
           <div className="bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-100">
