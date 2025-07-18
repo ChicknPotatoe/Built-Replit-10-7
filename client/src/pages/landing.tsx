@@ -156,8 +156,8 @@ export default function Landing() {
             
             <nav className="hidden md:flex space-x-8">
               <a href="#how-it-works" className="text-neutral-light hover:text-neutral transition-colors font-medium">How It Works</a>
+              <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get Started</a>
               <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Find Builders</a>
-              <a href="#categories" className="text-neutral-light hover:text-neutral transition-colors font-medium">Browse Furniture</a>
               <a href="/become-builder" className="text-neutral-light hover:text-neutral transition-colors font-medium">Become a Builder</a>
             </nav>
             
@@ -185,104 +185,14 @@ export default function Landing() {
                 Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
               </p>
               
-              <Card className="max-w-xl bg-white/95 backdrop-blur-sm shadow-lg border-0">
-                <CardContent className="p-6">
-                  <h3 className="text-lg font-display text-neutral mb-6 text-center">What do you need?</h3>
-                  
-                  <div className="space-y-6">
-                    {/* Spell it out section */}
-                    <div className="text-center space-y-4">
-                      <h4 className="font-display text-base text-neutral-light">Spell it out</h4>
-                      <div className="flex justify-center">
-                        <div className="grid grid-cols-3 gap-2 max-w-xs">
-                          {furnitureOptions.map((option) => {
-                            const IconComponent = option.icon;
-                            return (
-                              <button
-                                key={option.id}
-                                onClick={() => handleFurnitureSelect(option.id)}
-                                className={`p-3 rounded-lg border transition-all hover:shadow-sm ${
-                                  selectedFurniture === option.id
-                                    ? 'border-primary/50 bg-primary/5 text-primary'
-                                    : 'border-gray-200 hover:border-primary/30 text-gray-600 hover:text-primary'
-                                }`}
-                              >
-                                <IconComponent className="h-5 w-5 mx-auto mb-1" />
-                                <span className="text-xs font-medium">{option.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <Input
-                        placeholder="Enter ZIP code"
-                        value={zipCode}
-                        onChange={(e) => setZipCode(e.target.value)}
-                        className="max-w-xs mx-auto h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
-                      />
-                      <Button 
-                        onClick={handleSpellItOutContinue}
-                        variant="outline"
-                        className="max-w-xs w-full mx-auto h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
-                      >
-                        Continue
-                      </Button>
-                    </div>
-                    
-                    <div className="flex items-center justify-center">
-                      <div className="flex-grow h-px bg-gray-200"></div>
-                      <span className="px-4 text-sm text-gray-500">or</span>
-                      <div className="flex-grow h-px bg-gray-200"></div>
-                    </div>
-                    
-                    {/* Just tell us section */}
-                    <div className="text-center space-y-4">
-                      <h4 className="font-display text-base text-neutral-light">Just tell us</h4>
-                      <div className="space-y-3">
-                        <button
-                          onClick={isRecording ? stopRecording : startRecording}
-                          className={`w-16 h-16 rounded-full border-2 flex items-center justify-center transition-all shadow-sm ${
-                            isRecording 
-                              ? 'bg-red-500 border-red-500 text-white animate-pulse' 
-                              : 'border-gray-300 hover:border-primary text-gray-600 hover:text-primary hover:shadow-md'
-                          }`}
-                        >
-                          {isRecording ? <MicOff className="h-7 w-7" /> : <Mic className="h-7 w-7" />}
-                        </button>
-                        <p className="text-sm text-gray-600">
-                          {isRecording ? "Recording... Click to stop" : "Click to record"}
-                        </p>
-                        {transcription && (
-                          <p className="text-sm text-gray-800 p-3 bg-gray-50 rounded-lg border max-w-xs mx-auto">
-                            {transcription}
-                          </p>
-                        )}
-                      </div>
-                      <Input
-                        placeholder="Enter ZIP code"
-                        value={zipCode}
-                        onChange={(e) => setZipCode(e.target.value)}
-                        className="max-w-xs mx-auto h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
-                      />
-                      <Button 
-                        onClick={handleJustTellUsContinue}
-                        disabled={speechAnalysisMutation.isPending}
-                        variant="outline"
-                        className="max-w-xs w-full mx-auto h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
-                      >
-                        {speechAnalysisMutation.isPending ? (
-                          <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            Analyzing...
-                          </>
-                        ) : (
-                          "Continue"
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <div className="text-center">
+                <Button 
+                  onClick={handleLogin}
+                  className="bg-primary hover:bg-primary/90 text-white px-8 py-3 rounded-lg font-medium text-lg"
+                >
+                  Get Started
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -324,8 +234,127 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* What Do You Need */}
+      <section id="what-do-you-need" className="py-20 bg-white">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">What do you need?</h2>
+            <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">
+              Choose how you'd like to describe your custom furniture project
+            </p>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+            {/* Spell it out section */}
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-8">
+                <div className="text-center space-y-6">
+                  <h3 className="text-xl font-display text-neutral">Spell it out</h3>
+                  <p className="text-neutral-light">Select furniture type and add details</p>
+                  
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-3 gap-3">
+                      {furnitureOptions.map((option) => {
+                        const IconComponent = option.icon;
+                        return (
+                          <button
+                            key={option.id}
+                            onClick={() => handleFurnitureSelect(option.id)}
+                            className={`p-4 rounded-lg border transition-all hover:shadow-sm ${
+                              selectedFurniture === option.id
+                                ? 'border-primary/50 bg-primary/5 text-primary'
+                                : 'border-gray-200 hover:border-primary/30 text-gray-600 hover:text-primary'
+                            }`}
+                          >
+                            <IconComponent className="h-6 w-6 mx-auto mb-2" />
+                            <span className="text-sm font-medium">{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    
+                    <Input
+                      placeholder="Enter ZIP code"
+                      value={zipCode}
+                      onChange={(e) => setZipCode(e.target.value)}
+                      className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                    />
+                    
+                    <Button 
+                      onClick={handleSpellItOutContinue}
+                      variant="outline"
+                      className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                    >
+                      Continue
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            {/* Just tell us section */}
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-8">
+                <div className="text-center space-y-6">
+                  <h3 className="text-xl font-display text-neutral">Just tell us</h3>
+                  <p className="text-neutral-light">Describe your project with voice or text</p>
+                  
+                  <div className="space-y-4">
+                    <div className="flex justify-center">
+                      <button
+                        onClick={isRecording ? stopRecording : startRecording}
+                        className={`w-20 h-20 rounded-full border-2 flex items-center justify-center transition-all shadow-sm ${
+                          isRecording 
+                            ? 'bg-red-500 border-red-500 text-white animate-pulse' 
+                            : 'border-gray-300 hover:border-primary text-gray-600 hover:text-primary hover:shadow-md'
+                        }`}
+                      >
+                        {isRecording ? <MicOff className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
+                      </button>
+                    </div>
+                    
+                    <p className="text-sm text-gray-600">
+                      {isRecording ? "Recording... Click to stop" : "Click to record your project description"}
+                    </p>
+                    
+                    {transcription && (
+                      <p className="text-sm text-gray-800 p-3 bg-gray-50 rounded-lg border">
+                        {transcription}
+                      </p>
+                    )}
+                    
+                    <Input
+                      placeholder="Enter ZIP code"
+                      value={zipCode}
+                      onChange={(e) => setZipCode(e.target.value)}
+                      className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                    />
+                    
+                    <Button 
+                      onClick={handleJustTellUsContinue}
+                      disabled={speechAnalysisMutation.isPending}
+                      variant="outline"
+                      className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                    >
+                      {speechAnalysisMutation.isPending ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Analyzing...
+                        </>
+                      ) : (
+                        "Continue"
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
       {/* Builder Map */}
-      <section id="builders" className="py-20 bg-white">
+      <section id="builders" className="py-20 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Find Builders Near You</h2>
