@@ -113,6 +113,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get available profiles for claiming
+  app.get('/api/builders/available-profiles', async (req, res) => {
+    try {
+      const availableProfiles = await storage.getAvailableProfiles();
+      res.json(availableProfiles);
+    } catch (error) {
+      console.error("Error fetching available profiles:", error);
+      res.status(500).json({ message: "Failed to fetch available profiles" });
+    }
+  });
+
+  // Claim a builder profile
+  app.post('/api/builders/:id/claim', isAuthenticated, async (req: any, res) => {
+    try {
+      const builderId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      const claimedProfile = await storage.claimBuilderProfile(builderId, userId);
+      
+      if (!claimedProfile) {
+        return res.status(404).json({ message: "Profile not found or already claimed" });
+      }
+      
+      res.json({ 
+        message: "Profile claimed successfully", 
+        profile: claimedProfile 
+      });
+    } catch (error) {
+      console.error("Error claiming profile:", error);
+      res.status(500).json({ message: "Failed to claim profile" });
+    }
+  });
+
   app.get('/api/builders/:id', async (req, res) => {
     try {
       const builder = await storage.getBuilder(parseInt(req.params.id));

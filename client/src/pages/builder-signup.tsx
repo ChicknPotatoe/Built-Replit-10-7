@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,7 +14,7 @@ import { Header } from "@/components/header";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { Hammer, Star, MapPin, DollarSign, Camera, CheckCircle } from "lucide-react";
+import { Hammer, Star, MapPin, DollarSign, Camera, CheckCircle, Search, User } from "lucide-react";
 import { useLocation } from "wouter";
 
 const builderSignupSchema = z.object({
@@ -53,6 +53,20 @@ export default function BuilderSignup() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateNew, setShowCreateNew] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<any>(null);
+
+  // Get available profiles for claiming
+  const { data: availableProfiles } = useQuery({
+    queryKey: ["/api/builders/available-profiles"],
+    queryFn: async () => {
+      const response = await fetch("/api/builders/available-profiles");
+      if (!response.ok) throw new Error("Failed to fetch available profiles");
+      return response.json();
+    },
+    enabled: isAuthenticated,
+  });
 
   // If user is not authenticated, prompt them to log in
   if (!isAuthenticated) {
@@ -112,6 +126,26 @@ export default function BuilderSignup() {
     },
   });
 
+  const claimProfileMutation = useMutation({
+    mutationFn: async (profileId: number) => {
+      return apiRequest("POST", `/api/builders/${profileId}/claim`, {});
+    },
+    onSuccess: () => {
+      toast({
+        title: "Profile Claimed Successfully!",
+        description: "Welcome to Built In By For. Your profile is now verified and active.",
+      });
+      setLocation("/dashboard");
+    },
+    onError: (error) => {
+      toast({
+        title: "Error Claiming Profile",
+        description: error.message || "Failed to claim profile",
+        variant: "destructive",
+      });
+    },
+  });
+
   const toggleSpecialty = (specialty: string) => {
     setSelectedSpecialties(prev => 
       prev.includes(specialty) 
@@ -124,15 +158,150 @@ export default function BuilderSignup() {
     createBuilderMutation.mutate({ ...data, specialties: selectedSpecialties });
   };
 
+  const filteredProfiles = availableProfiles?.filter((profile: any) => {
+    if (!searchQuery) return true;
+    return (
+      profile.businessName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      profile.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      profile.specialties.some((s: string) => s.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+  });
+
+  // Main profile claiming interface
+  if (!showCreateNew) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center mb-8">
+            <Hammer className="h-16 w-16 text-wood mx-auto mb-4" />
+            <h1 className="text-3xl font-bold text-neutral mb-2">Claim Your Builder Profile</h1>
+            <p className="text-neutral-light max-w-2xl mx-auto">
+              We've created profiles for skilled builders across the country. Find yours and claim it to start 
+              connecting with customers looking for custom furniture.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-4 mb-8">
+            <div className="flex-1">
+              <div className="relative">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-neutral-light" />
+                <Input
+                  placeholder="Search by business name, location, or specialty..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+            <Button
+              onClick={() => setShowCreateNew(true)}
+              variant="outline"
+              className="flex items-center gap-2"
+            >
+              <User className="h-4 w-4" />
+              Create New Profile
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredProfiles?.map((profile: any) => (
+              <Card key={profile.id} className="relative overflow-hidden group hover:shadow-lg transition-shadow">
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg">{profile.businessName}</CardTitle>
+                    <Badge variant={
+                      profile.maturity === 'Expert' ? 'default' :
+                      profile.maturity === 'Professional' ? 'secondary' :
+                      'outline'
+                    }>
+                      {profile.maturity}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center space-x-4 text-sm text-neutral-light">
+                    <span className="flex items-center">
+                      <MapPin className="h-4 w-4 mr-1" />
+                      {profile.location}
+                    </span>
+                    <span className="flex items-center">
+                      <DollarSign className="h-4 w-4 mr-1" />
+                      ${profile.hourlyRate}/hr
+                    </span>
+                    <span className="flex items-center">
+                      <Star className="h-4 w-4 mr-1 text-yellow-500" />
+                      {profile.rating}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-neutral-light mb-4 line-clamp-3">{profile.bio}</p>
+                  <div className="flex flex-wrap gap-1 mb-4">
+                    {profile.specialties.slice(0, 3).map((specialty: string) => (
+                      <Badge key={specialty} variant="outline" className="text-xs">
+                        {specialty}
+                      </Badge>
+                    ))}
+                    {profile.specialties.length > 3 && (
+                      <Badge variant="outline" className="text-xs">
+                        +{profile.specialties.length - 3} more
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    onClick={() => claimProfileMutation.mutate(profile.id)}
+                    disabled={claimProfileMutation.isPending}
+                    className="w-full bg-primary hover:bg-primary/90"
+                  >
+                    {claimProfileMutation.isPending ? (
+                      "Claiming..."
+                    ) : (
+                      <>
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                        Claim This Profile
+                      </>
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {filteredProfiles?.length === 0 && (
+            <div className="text-center py-12">
+              <p className="text-neutral-light mb-4">
+                No profiles found matching your search. Try different keywords or create a new profile.
+              </p>
+              <Button
+                onClick={() => setShowCreateNew(true)}
+                className="bg-primary hover:bg-primary/90"
+              >
+                Create New Profile
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
       
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-neutral mb-2">Become a Builder</h1>
+          <div className="flex items-center justify-between mb-4">
+            <Button 
+              variant="ghost" 
+              onClick={() => setShowCreateNew(false)}
+              className="text-neutral-light hover:text-neutral"
+            >
+              ← Back to Profile Claiming
+            </Button>
+          </div>
+          <h1 className="text-3xl font-bold text-neutral mb-2">Create New Builder Profile</h1>
           <p className="text-lg text-neutral-light">
-            Join our community of skilled furniture makers and connect with customers who value quality craftsmanship
+            Create a fresh profile from scratch if you couldn't find an existing one to claim.
           </p>
         </div>
 

@@ -63,6 +63,10 @@ export interface IStorage {
   
   // Search operations
   searchBuilders(query: string, location?: string, maturity?: string): Promise<Builder[]>;
+  
+  // Profile claiming operations
+  getAvailableProfiles(): Promise<Builder[]>;
+  claimBuilderProfile(builderId: number, userId: string): Promise<Builder | null>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -278,6 +282,43 @@ export class DatabaseStorage implements IStorage {
     }
 
     return await searchQuery.orderBy(desc(builders.rating));
+  }
+
+  // Profile claiming operations
+  async getAvailableProfiles(): Promise<Builder[]> {
+    const profiles = await db.select().from(builders).where(eq(builders.status, "identified"));
+    return profiles;
+  }
+
+  async claimBuilderProfile(builderId: number, userId: string): Promise<Builder | null> {
+    try {
+      // First check if profile is available
+      const [existingProfile] = await db.select().from(builders).where(
+        and(eq(builders.id, builderId), eq(builders.status, "identified"))
+      );
+      
+      if (!existingProfile) {
+        return null;
+      }
+      
+      // Update builder profile to claimed status
+      const [updatedProfile] = await db
+        .update(builders)
+        .set({
+          userId,
+          status: "verified",
+          verified: true,
+          claimedAt: new Date(),
+          updatedAt: new Date()
+        })
+        .where(eq(builders.id, builderId))
+        .returning();
+      
+      return updatedProfile;
+    } catch (error) {
+      console.error("Error claiming profile:", error);
+      return null;
+    }
   }
 }
 
