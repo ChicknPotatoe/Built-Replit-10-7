@@ -58,11 +58,10 @@ export default function Landing() {
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center">
             <div className="text-white max-w-2xl">
               <h1 className="text-4xl md:text-6xl font-bold mb-6 leading-tight">
-                Custom Furniture,<br />
-                <span className="text-wood-light">Built Just for You</span>
+                Custom Furniture
               </h1>
               <p className="text-xl mb-8 text-gray-200">
-                Connect with skilled furniture makers in your area. Design, order, and track your custom pieces from concept to delivery.
+                Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
               </p>
               
               <Card className="max-w-md">
