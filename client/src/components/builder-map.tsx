@@ -528,17 +528,29 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
   const FallbackMap = () => {
     const [selectedFallbackBuilder, setSelectedFallbackBuilder] = useState<Builder | null>(null);
     
+    // Debug: log filtered builders
+    console.log('Filtered builders:', filteredBuilders.length, filteredBuilders);
+    
     // Create a simple coordinate grid visualization
     const getRelativePosition = (builder: Builder) => {
+      if (filteredBuilders.length === 0) return { x: 50, y: 50 };
+      
       const minLat = Math.min(...filteredBuilders.map(b => b.latitude));
       const maxLat = Math.max(...filteredBuilders.map(b => b.latitude));
       const minLng = Math.min(...filteredBuilders.map(b => b.longitude));
       const maxLng = Math.max(...filteredBuilders.map(b => b.longitude));
       
-      const x = ((builder.longitude - minLng) / (maxLng - minLng)) * 100;
-      const y = ((maxLat - builder.latitude) / (maxLat - minLat)) * 100;
+      // Handle case where all builders are at the same location
+      const latRange = maxLat - minLat || 1;
+      const lngRange = maxLng - minLng || 1;
       
-      return { x: Math.max(5, Math.min(95, x)), y: Math.max(5, Math.min(95, y)) };
+      const x = ((builder.longitude - minLng) / lngRange) * 80 + 10; // 10-90% range
+      const y = ((maxLat - builder.latitude) / latRange) * 80 + 10; // 10-90% range
+      
+      return { 
+        x: Math.max(10, Math.min(90, x)), 
+        y: Math.max(10, Math.min(90, y)) 
+      };
     };
 
     return (
@@ -840,15 +852,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         <div className="lg:col-span-2">
           <Card className="h-[600px] relative overflow-hidden">
             <CardContent className="p-0 h-full">
-              {import.meta.env.VITE_GOOGLE_MAPS_API_KEY ? (
-                <Wrapper 
-                  apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
-                  render={renderMap}
-                  libraries={['places']}
-                />
-              ) : (
-                <FallbackMap />
-              )}
+              <FallbackMap />
             </CardContent>
           </Card>
         </div>
