@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Header } from "@/components/header";
+import { UnifiedHeader } from "@/components/unified-header";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { MapPin, Search, Filter, Heart, MessageSquare, Truck, Package } from "lucide-react";
@@ -70,7 +70,7 @@ export default function MarketplaceBrowse() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <UnifiedHeader />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header Section */}

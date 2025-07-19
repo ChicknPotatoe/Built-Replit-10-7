@@ -8,6 +8,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import BuilderMap from "@/components/builder-map-new";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
+import { UnifiedHeader } from "@/components/unified-header";
 import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart } from "lucide-react";
 
 export default function Landing() {
@@ -204,34 +205,7 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 flex items-center">
-                <div className="flex items-center space-x-1">
-                  <span className="text-2xl font-display text-neutral">Built</span>
-                  <span className="text-xl font-cursive text-primary ml-1">in by for</span>
-                </div>
-              </div>
-            </div>
-            
-            <nav className="hidden md:flex space-x-8">
-              <a href="#how-it-works" className="text-neutral-light hover:text-neutral transition-colors font-medium">How It Works</a>
-              <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get Started</a>
-              <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Find Builders</a>
-              <a href="/become-builder" className="text-neutral-light hover:text-neutral transition-colors font-medium">Become a Builder</a>
-            </nav>
-            
-            <div className="flex items-center space-x-4">
-              <Button onClick={handleLogin} className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-medium">
-                Sign In / Get Started
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <UnifiedHeader />
 
       {/* Hero Section */}
       <section className="relative">

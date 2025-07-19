@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { BuyerHeader } from "@/components/buyer-header";
+import { UnifiedHeader } from "@/components/unified-header";
 import { OrderTimeline } from "@/components/order-timeline";
 import { AirbnbStyleDashboard } from "@/components/airbnb-style-dashboard";
 import { ReviewModal } from "@/components/review-system";
@@ -31,7 +31,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background">
-      <BuyerHeader />
+      <UnifiedHeader />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Always Show Airbnb-Style Dashboard */}

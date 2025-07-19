@@ -12,7 +12,7 @@ Built In By For is a full-stack web application that connects customers with loc
 - **"Buy Already Built" Landing Section**: Created marketplace discovery section with zip code filtering for browsing nearby listings
 - **Marketplace Browse Page**: Built comprehensive browsing interface with search, category filtering, and inquiry functionality
 - **Marketplace Listing Creation**: Developed detailed listing forms for users to sell their furniture with pricing and delivery options
-- **Buyer Dashboard Header**: Streamlined header without hammer icon, clickable logo, removed builder/order navigation, focused on marketplace functionality
+- **Unified Header System**: Created consistent header across all pages matching landing page design, adapts navigation based on authentication status, logo always links to home
 - **Updated Builder Database**: Refreshed with 52 comprehensive furniture makers from new data list including business details, maturity levels, and founded dates
 - **Verification-Based Display Logic**: Implemented business name visibility based on claimed/verified status - unverified builders show only maturity attributes
 - **Founded Date Integration**: Added establishment years to builder cards and map displays for credibility indicators

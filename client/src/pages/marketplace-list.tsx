@@ -8,7 +8,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Header } from "@/components/header";
+import { UnifiedHeader } from "@/components/unified-header";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { insertMarketplaceListingSchema, Order } from "@shared/schema";
@@ -138,7 +138,7 @@ export default function MarketplaceList() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <UnifiedHeader />
       
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
