@@ -1,6 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { 
   Clock, 
   DollarSign, 
@@ -99,14 +98,17 @@ const getActionOnIcon = (actionOn: 'buyer' | 'builder' | 'none') => {
 };
 
 export function OrderTimeline({ orders }: OrderTimelineProps) {
-  // Group orders by status and count them
-  const statusCounts = orders.reduce((acc, order) => {
-    acc[order.status] = (acc[order.status] || 0) + 1;
+  // Group orders by status
+  const ordersByStatus = orders.reduce((acc, order) => {
+    if (!acc[order.status]) {
+      acc[order.status] = [];
+    }
+    acc[order.status].push(order);
     return acc;
-  }, {} as Record<string, number>);
+  }, {} as Record<string, any[]>);
 
   // Get unique statuses present in orders
-  const presentStatuses = Object.keys(statusCounts);
+  const presentStatuses = Object.keys(ordersByStatus);
   
   // Define all possible statuses in workflow order
   const allStatuses = ['pending', 'quoted', 'accepted', 'in_progress', 'completed', 'delivered'];
@@ -120,63 +122,89 @@ export function OrderTimeline({ orders }: OrderTimelineProps) {
 
   return (
     <div className="mb-8">
-      <div className="mb-4">
+      <div className="mb-6">
         <h3 className="text-lg font-semibold text-neutral mb-2">Order Pipeline</h3>
         <p className="text-sm text-neutral-light">Track where your orders are in the process</p>
       </div>
       
-      <ScrollArea className="w-full whitespace-nowrap">
-        <div className="flex space-x-4 pb-4">
-          {statusesToShow.map((status) => {
-            const info = getStatusInfo(status);
-            const count = statusCounts[status];
-            const Icon = info.icon;
-            const ActionIcon = getActionOnIcon(info.actionOn);
-            
-            return (
-              <Card key={status} className={`flex-shrink-0 w-64 border ${info.color.includes('border') ? '' : 'border-gray-200'}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center space-x-2">
-                      <div className={`p-2 rounded-lg ${info.color}`}>
-                        <Icon className="h-4 w-4" />
+      <div className="space-y-6">
+        {statusesToShow.map((status, index) => {
+          const info = getStatusInfo(status);
+          const ordersInStatus = ordersByStatus[status];
+          const Icon = info.icon;
+          const ActionIcon = getActionOnIcon(info.actionOn);
+          const isLast = index === statusesToShow.length - 1;
+          
+          return (
+            <div key={status} className="relative">
+              {/* Timeline connector line */}
+              {!isLast && (
+                <div className="absolute left-6 top-16 w-0.5 h-16 bg-gray-200"></div>
+              )}
+              
+              <div className="flex items-start space-x-4">
+                {/* Status icon */}
+                <div className={`p-3 rounded-full ${info.color} flex-shrink-0`}>
+                  <Icon className="h-5 w-5" />
+                </div>
+                
+                {/* Status content */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center space-x-3 mb-2">
+                    <h4 className="text-lg font-semibold text-neutral">{info.label}</h4>
+                    <Badge variant="secondary" className="text-sm">
+                      {ordersInStatus.length} {ordersInStatus.length === 1 ? 'order' : 'orders'}
+                    </Badge>
+                    {ActionIcon && (
+                      <div className="flex items-center space-x-1 text-sm text-neutral-light">
+                        {ActionIcon}
+                        <span>
+                          {info.actionOn === 'buyer' ? 'Your action needed' : 'Builder working'}
+                        </span>
                       </div>
-                      <div className="flex items-center space-x-1">
-                        <Badge variant="secondary" className="text-xs">
-                          {count}
-                        </Badge>
-                        {ActionIcon && (
-                          <div className="flex items-center space-x-1 text-xs text-neutral-light">
-                            {ActionIcon}
-                            <span className="text-xs">
-                              {info.actionOn === 'buyer' ? 'Your action' : 'Builder action'}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                    )}
                   </div>
                   
-                  <h4 className="font-medium text-neutral mb-1">{info.label}</h4>
-                  <p className="text-xs text-neutral-light leading-relaxed">
-                    {info.description}
-                  </p>
+                  <p className="text-sm text-neutral-light mb-4">{info.description}</p>
                   
-                  {info.actionOn === 'buyer' && (
-                    <div className="mt-3 pt-2 border-t border-gray-100">
-                      <div className="flex items-center space-x-1 text-xs text-primary">
-                        <MessageSquare className="h-3 w-3" />
-                        <span>Action needed</span>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
+                  {/* Orders in this status */}
+                  <div className="space-y-2">
+                    {ordersInStatus.map((order) => (
+                      <Card key={order.id} className="bg-gray-50 border-gray-200">
+                        <CardContent className="p-4">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h5 className="font-medium text-neutral">{order.title}</h5>
+                              <div className="flex items-center space-x-4 text-sm text-neutral-light mt-1">
+                                <span>{order.builder?.businessName || "No builder assigned"}</span>
+                                <span>•</span>
+                                <span>${order.budget}</span>
+                                {order.quotedPrice && (
+                                  <>
+                                    <span>•</span>
+                                    <span>Quote: ${order.quotedPrice}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            
+                            {info.actionOn === 'buyer' && (
+                              <div className="flex items-center space-x-1 text-sm text-primary bg-primary/10 px-2 py-1 rounded-md">
+                                <MessageSquare className="h-3 w-3" />
+                                <span>Action needed</span>
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
