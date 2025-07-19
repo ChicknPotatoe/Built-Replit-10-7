@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
+import { useAuth } from '@/hooks/useAuth';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +25,8 @@ import {
   Lightbulb,
   DollarSign,
   Calendar,
-  Package
+  Package,
+  ArrowLeft
 } from 'lucide-react';
 
 // Form validation schema
@@ -43,6 +45,7 @@ export default function CreateOrder() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { isAuthenticated } = useAuth();
   
   const [activeTab, setActiveTab] = useState('ai');
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
@@ -253,9 +256,28 @@ export default function CreateOrder() {
 
   const materialOptions = ['Wood', 'Metal', 'Glass', 'Leather', 'Fabric', 'Stone', 'Plastic'];
 
+  const handleBackNavigation = () => {
+    if (isAuthenticated) {
+      setLocation('/'); // Go to buyer portal/home
+    } else {
+      setLocation('/'); // Go to landing page
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto p-6">
       <div className="mb-8">
+        <div className="flex items-center mb-4">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={handleBackNavigation}
+            className="mr-4"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            {isAuthenticated ? 'Back to Portal' : 'Back to Home'}
+          </Button>
+        </div>
         <h1 className="text-3xl font-bold mb-2">Complete Your Furniture Order</h1>
         <p className="text-muted-foreground">
           Finishing your request from the landing page. Add any additional details below.
