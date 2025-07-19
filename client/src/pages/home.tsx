@@ -14,7 +14,6 @@ export default function Home() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
 
-
   const { data: orders, isLoading: ordersLoading } = useQuery({
     queryKey: ["/api/orders"],
   });
@@ -26,106 +25,32 @@ export default function Home() {
       <Header />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Welcome Section */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-neutral mb-2">
-            Welcome back, {user?.firstName || "there"}!
-          </h1>
-          <p className="text-lg text-neutral-light">
-            Find the perfect furniture maker for your next project
-          </p>
-        </div>
-
-
-
-        <div className="max-w-7xl mx-auto">
-          {/* Airbnb-Style Dashboard */}
+        {/* Always Show Airbnb-Style Dashboard */}
+        <div className="space-y-8">
+          <AirbnbStyleDashboard orders={orders || []} user={user} />
+          
+          {/* Show timeline if orders exist, otherwise show empty state */}
           {orders && orders.length > 0 ? (
-            <div className="space-y-8">
-              <AirbnbStyleDashboard orders={orders} user={user} />
-              <OrderTimeline orders={orders} />
-            </div>
+            <OrderTimeline orders={orders} />
           ) : (
-            /* Empty State */
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold text-neutral">Your Recent Orders</h2>
-                <Link href="/orders">
-                  <Button variant="outline" size="sm">
-                    View All
-                  </Button>
-                </Link>
-              </div>
-              
-              {ordersLoading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <Card key={i} className="animate-pulse">
-                      <CardContent className="p-4">
-                        <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-                        <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              ) : recentOrders.length > 0 ? (
-                <div className="space-y-4">
-                  {recentOrders.map((order) => (
-                    <Card key={order.id} className="hover:shadow-md transition-shadow">
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-neutral mb-1">{order.title}</h3>
-                            <p className="text-sm text-neutral-light mb-2">{order.description}</p>
-                            <div className="flex items-center space-x-4 text-sm text-neutral-light">
-                              <span className="flex items-center">
-                                <Clock className="h-4 w-4 mr-1" />
-                                {new Date(order.createdAt).toLocaleDateString()}
-                              </span>
-                              {order.quotedPrice && (
-                                <span className="flex items-center">
-                                  <DollarSign className="h-4 w-4 mr-1" />
-                                  ${order.quotedPrice}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Badge variant={
-                              order.status === 'completed' ? 'default' :
-                              order.status === 'in_progress' ? 'secondary' :
-                              'outline'
-                            }>
-                              {order.status.replace('_', ' ')}
-                            </Badge>
-                            <Link href={`/orders/${order.id}`}>
-                              <Button variant="outline" size="sm">
-                                View
-                              </Button>
-                            </Link>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              ) : (
-                <Card>
-                  <CardContent className="p-8 text-center">
-                    <Hammer className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-neutral mb-2">No orders yet</h3>
-                    <p className="text-neutral-light mb-4">Start by creating your first furniture request</p>
-                    <Button 
-                      className="bg-primary hover:bg-primary/90"
-                      onClick={() => setLocation("/create-order")}
-                    >
+            /* Empty State for Orders */
+            <Card className="border-0 shadow-sm">
+              <CardContent className="p-12 text-center">
+                <div className="mb-6">
+                  <Hammer className="h-16 w-16 text-neutral-300 mx-auto mb-4" />
+                  <h3 className="text-xl font-semibold text-neutral mb-2">No orders yet</h3>
+                  <p className="text-neutral-light mb-6">
+                    Start by creating your first furniture request
+                  </p>
+                  <Link href="/create-order">
+                    <Button className="bg-primary hover:bg-primary-dark">
                       <Plus className="h-4 w-4 mr-2" />
                       Create New Order
                     </Button>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
           )}
         </div>
       </div>
