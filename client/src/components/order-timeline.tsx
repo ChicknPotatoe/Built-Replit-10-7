@@ -1,5 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { 
   Clock, 
   DollarSign, 
@@ -10,7 +11,8 @@ import {
   User,
   Wrench,
   AlertCircle,
-  Star
+  Star,
+  Camera
 } from "lucide-react";
 
 interface OrderTimelineProps {
@@ -153,7 +155,7 @@ export function OrderTimeline({ orders }: OrderTimelineProps) {
                   <div className="flex items-center space-x-3 mb-2">
                     <h4 className="text-lg font-semibold text-neutral">{info.label}</h4>
                     <Badge variant="secondary" className="text-sm">
-                      {ordersInStatus.length} {ordersInStatus.length === 1 ? 'order' : 'orders'}
+                      {ordersInStatus.length}
                     </Badge>
                     {ActionIcon && (
                       <div className="flex items-center space-x-1 text-sm text-neutral-light">
@@ -168,32 +170,65 @@ export function OrderTimeline({ orders }: OrderTimelineProps) {
                   <p className="text-sm text-neutral-light mb-4">{info.description}</p>
                   
                   {/* Orders in this status */}
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {ordersInStatus.map((order) => (
-                      <Card key={order.id} className="bg-gray-50 border-gray-200">
+                      <Card key={order.id} className="bg-white border-gray-200 hover:shadow-md transition-shadow">
                         <CardContent className="p-4">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h5 className="font-medium text-neutral">{order.title}</h5>
-                              <div className="flex items-center space-x-4 text-sm text-neutral-light mt-1">
-                                <span>{order.builder?.businessName || "No builder assigned"}</span>
-                                <span>•</span>
-                                <span>${order.budget}</span>
-                                {order.quotedPrice && (
-                                  <>
-                                    <span>•</span>
-                                    <span>Quote: ${order.quotedPrice}</span>
-                                  </>
+                          <div className="flex space-x-4">
+                            {/* Order Image */}
+                            <div className="flex-shrink-0">
+                              {order.imageUrls && order.imageUrls.length > 0 ? (
+                                <img 
+                                  src={order.imageUrls[0]} 
+                                  alt={order.title}
+                                  className="w-16 h-16 rounded-lg object-cover bg-gray-100"
+                                />
+                              ) : (
+                                <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center">
+                                  <Camera className="h-6 w-6 text-gray-400" />
+                                </div>
+                              )}
+                            </div>
+                            
+                            {/* Order Content */}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1">
+                                  <h5 className="font-semibold text-neutral mb-1">{order.title}</h5>
+                                  
+                                  {/* Builder Info with Avatar */}
+                                  <div className="flex items-center space-x-2 mb-2">
+                                    <Avatar className="h-6 w-6">
+                                      <AvatarImage src={`https://api.dicebear.com/7.x/initials/svg?seed=${order.builder?.businessName || 'Builder'}`} />
+                                      <AvatarFallback className="text-xs">
+                                        {order.builder?.businessName?.[0] || 'B'}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <span className="text-sm text-neutral-light">
+                                      {order.builder?.businessName || "No builder assigned"}
+                                    </span>
+                                  </div>
+                                  
+                                  {/* Price Info */}
+                                  <div className="flex items-center space-x-3 text-sm text-neutral-light">
+                                    <span>Budget: ${order.budget}</span>
+                                    {order.quotedPrice && (
+                                      <>
+                                        <span>•</span>
+                                        <span className="text-primary font-medium">Quote: ${order.quotedPrice}</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                                
+                                {info.actionOn === 'buyer' && (
+                                  <div className="flex items-center space-x-1 text-xs text-primary bg-primary/10 px-2 py-1 rounded-full">
+                                    <MessageSquare className="h-3 w-3" />
+                                    <span>Action needed</span>
+                                  </div>
                                 )}
                               </div>
                             </div>
-                            
-                            {info.actionOn === 'buyer' && (
-                              <div className="flex items-center space-x-1 text-sm text-primary bg-primary/10 px-2 py-1 rounded-md">
-                                <MessageSquare className="h-3 w-3" />
-                                <span>Action needed</span>
-                              </div>
-                            )}
                           </div>
                         </CardContent>
                       </Card>

@@ -527,6 +527,76 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(furnitureRatings.createdAt));
     return ratings;
   }
+
+  // Review operations
+  async createReview(reviewData: any): Promise<any> {
+    // First get the order to find the builder
+    const [order] = await db.select().from(orders).where(eq(orders.id, reviewData.orderId));
+    if (!order || !order.builderId) {
+      throw new Error('Order not found or no builder assigned');
+    }
+
+    const [review] = await db
+      .insert(reviews)
+      .values({
+        orderId: reviewData.orderId,
+        builderId: order.builderId,
+        buyerId: reviewData.buyerId,
+        rating: reviewData.rating,
+        comment: reviewData.comment
+      })
+      .returning();
+
+    // Update builder's average rating
+    await this.updateBuilderRating(order.builderId);
+    
+    return review;
+  }
+
+  async getReviewsForBuilder(builderId: number): Promise<any[]> {
+    const result = await db
+      .select({
+        id: reviews.id,
+        rating: reviews.rating,
+        comment: reviews.comment,
+        createdAt: reviews.createdAt,
+        buyer: {
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl
+        },
+        order: {
+          title: orders.title
+        }
+      })
+      .from(reviews)
+      .leftJoin(users, eq(reviews.buyerId, users.id))
+      .leftJoin(orders, eq(reviews.orderId, orders.id))
+      .where(eq(reviews.builderId, builderId))
+      .orderBy(desc(reviews.createdAt));
+    
+    return result;
+  }
+
+  async updateBuilderRating(builderId: number): Promise<void> {
+    // Calculate average rating
+    const [result] = await db
+      .select({
+        avgRating: sql`AVG(${reviews.rating})::float`,
+        count: sql`COUNT(*)::int`
+      })
+      .from(reviews)
+      .where(eq(reviews.builderId, builderId));
+
+    // Update builder
+    await db
+      .update(builders)
+      .set({
+        rating: result.avgRating?.toString() || "0",
+        reviewCount: result.count || 0
+      })
+      .where(eq(builders.id, builderId));
+  }
 }
 
 export const storage = new DatabaseStorage();

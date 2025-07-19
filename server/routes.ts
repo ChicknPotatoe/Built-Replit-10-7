@@ -102,6 +102,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Submit a review
+  app.post('/api/reviews', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { orderId, rating, comment } = req.body;
+      
+      // Validate the data
+      if (!orderId || !rating || rating < 1 || rating > 5) {
+        return res.status(400).json({ message: "Invalid review data" });
+      }
+
+      const review = await storage.createReview({
+        orderId,
+        buyerId: userId,
+        rating,
+        comment
+      });
+      
+      res.json(review);
+    } catch (error) {
+      console.error("Error creating review:", error);
+      res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Get reviews for a builder
+  app.get('/api/reviews/:builderId', async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      const reviews = await storage.getReviewsForBuilder(builderId);
+      res.json(reviews);
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+      res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
   // Test login route for development
   app.get('/api/test-login/:userId', async (req, res) => {
     try {

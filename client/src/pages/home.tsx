@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
 import { OrderTimeline } from "@/components/order-timeline";
+import { AirbnbStyleDashboard } from "@/components/airbnb-style-dashboard";
+import { ReviewModal } from "@/components/review-system";
 import { useAuth } from "@/hooks/useAuth";
 import { Hammer, Plus, Clock, DollarSign } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -36,15 +38,15 @@ export default function Home() {
 
 
 
-        <div className="max-w-4xl mx-auto">
-          {/* Main Content */}
-          <div className="space-y-8">
-            {/* Order Timeline */}
-            {orders && orders.length > 0 && (
+        <div className="max-w-7xl mx-auto">
+          {/* Airbnb-Style Dashboard */}
+          {orders && orders.length > 0 ? (
+            <div className="space-y-8">
+              <AirbnbStyleDashboard orders={orders} user={user} />
               <OrderTimeline orders={orders} />
-            )}
-            
-            {/* Recent Orders */}
+            </div>
+          ) : (
+            /* Empty State */
             <div>
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-2xl font-bold text-neutral">Your Recent Orders</h2>
@@ -124,11 +126,7 @@ export default function Home() {
                 </Card>
               )}
             </div>
-
-
-          </div>
-
-
+          )}
         </div>
       </div>
     </div>
