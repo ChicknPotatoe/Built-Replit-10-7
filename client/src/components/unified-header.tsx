@@ -31,28 +31,13 @@ export function UnifiedHeader() {
             </div>
           </Link>
           
-          {/* Navigation - changes based on auth status */}
+          {/* Navigation - consistent for all users */}
           <nav className="hidden md:flex space-x-8">
-            {!isAuthenticated ? (
-              <>
-                <a href="#how-it-works" className="text-neutral-light hover:text-neutral transition-colors font-medium">How It Works</a>
-                <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get Started</a>
-                <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Find Builders</a>
-                <a href="/become-builder" className="text-neutral-light hover:text-neutral transition-colors font-medium">Become a Builder</a>
-              </>
-            ) : (
-              <>
-                <Link href="/dashboard">
-                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Dashboard</span>
-                </Link>
-                <Link href="/marketplace/list">
-                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">List for Sale</span>
-                </Link>
-                <Link href="/marketplace/browse">
-                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Browse Marketplace</span>
-                </Link>
-              </>
-            )}
+            <Link href="/marketplace/browse">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Browse Already Built</span>
+            </Link>
+            <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get It Built</a>
+            <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Browse Builders</a>
           </nav>
           
           {/* Right Side - changes based on auth status */}
