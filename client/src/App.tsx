@@ -32,39 +32,28 @@ function Router() {
 
   return (
     <Switch>
-      {isLoading || !isAuthenticated ? (
-        <>
-          <Route path="/" component={Landing} />
-          <Route path="/become-builder" component={BuilderSignup} />
-          <Route path="/claim-builder" component={ClaimBuilderProfile} />
-          <Route path="/claim-pending" component={ClaimPending} />
-          <Route path="/test-login" component={TestLogin} />
-        </>
-      ) : (
-        <>
-          <Route path="/" component={Home} />
-          <Route path="/builders" component={Builders} />
-          <Route path="/builder/:id" component={BuilderProfile} />
-          <Route path="/create-order" component={CreateOrder} />
-          <Route path="/orders" component={Orders} />
-          <Route path="/orders/:id" component={OrderTracking} />
-          <Route path="/orders/:id/payments" component={PaymentMilestones} />
-          <Route path="/portfolio" component={PortfolioManagement} />
-          <Route path="/checkout" component={Checkout} />
-          <Route path="/builder-dashboard" component={BuilderDashboard} />
-          <Route path="/become-builder" component={BuilderSignup} />
-          <Route path="/claim-builder" component={ClaimBuilderProfile} />
-          <Route path="/claim-pending" component={ClaimPending} />
-          <Route path="/admin" component={AdminDashboard} />
-          <Route path="/profile" component={Profile} />
-          <Route path="/settings" component={Settings} />
-          <Route path="/browse-furniture" component={BrowseFurniture} />
-          <Route path="/marketplace/browse" component={MarketplaceBrowse} />
-          <Route path="/marketplace/list" component={MarketplaceList} />
-        </>
-      )}
-      {/* Allow marketplace browsing for non-authenticated users */}
+      {/* Landing page is always the home page for everyone */}
+      <Route path="/" component={Landing} />
+      <Route path="/dashboard" component={Home} />
+      <Route path="/builders" component={Builders} />
+      <Route path="/builder/:id" component={BuilderProfile} />
+      <Route path="/create-order" component={CreateOrder} />
+      <Route path="/orders" component={Orders} />
+      <Route path="/orders/:id" component={OrderTracking} />
+      <Route path="/orders/:id/payments" component={PaymentMilestones} />
+      <Route path="/portfolio" component={PortfolioManagement} />
+      <Route path="/checkout" component={Checkout} />
+      <Route path="/builder-dashboard" component={BuilderDashboard} />
+      <Route path="/become-builder" component={BuilderSignup} />
+      <Route path="/claim-builder" component={ClaimBuilderProfile} />
+      <Route path="/claim-pending" component={ClaimPending} />
+      <Route path="/admin" component={AdminDashboard} />
+      <Route path="/profile" component={Profile} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/browse-furniture" component={BrowseFurniture} />
       <Route path="/marketplace/browse" component={MarketplaceBrowse} />
+      <Route path="/marketplace/list" component={MarketplaceList} />
+      <Route path="/test-login" component={TestLogin} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -42,6 +42,9 @@ export function UnifiedHeader() {
               </>
             ) : (
               <>
+                <Link href="/dashboard">
+                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Dashboard</span>
+                </Link>
                 <Link href="/marketplace/list">
                   <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">List for Sale</span>
                 </Link>

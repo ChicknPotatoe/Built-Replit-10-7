@@ -143,7 +143,7 @@ export default function MarketplaceList() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <Link href="/">
+          <Link href="/dashboard">
             <Button variant="ghost" className="mb-4">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Dashboard
@@ -364,7 +364,7 @@ export default function MarketplaceList() {
 
                 {/* Submit Button */}
                 <div className="flex justify-end space-x-4 pt-6">
-                  <Link href="/">
+                  <Link href="/dashboard">
                     <Button variant="outline">Cancel</Button>
                   </Link>
                   <Button type="submit" disabled={createListingMutation.isPending}>
