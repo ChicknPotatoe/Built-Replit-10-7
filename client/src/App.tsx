@@ -22,6 +22,8 @@ import Orders from "@/pages/orders";
 import Profile from "@/pages/profile";
 import Settings from "@/pages/settings";
 import BrowseFurniture from "@/pages/browse-furniture";
+import MarketplaceBrowse from "@/pages/marketplace-browse";
+import MarketplaceList from "@/pages/marketplace-list";
 import ClaimBuilderProfile from "@/pages/claim-builder-profile";
 import ClaimPending from "@/pages/claim-pending";
 
@@ -57,8 +59,12 @@ function Router() {
           <Route path="/profile" component={Profile} />
           <Route path="/settings" component={Settings} />
           <Route path="/browse-furniture" component={BrowseFurniture} />
+          <Route path="/marketplace/browse" component={MarketplaceBrowse} />
+          <Route path="/marketplace/list" component={MarketplaceList} />
         </>
       )}
+      {/* Allow marketplace browsing for non-authenticated users */}
+      <Route path="/marketplace/browse" component={MarketplaceBrowse} />
       <Route component={NotFound} />
     </Switch>
   );

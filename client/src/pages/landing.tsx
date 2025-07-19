@@ -19,6 +19,7 @@ export default function Landing() {
   const [uploadedImages, setUploadedImages] = useState<File[]>([]);
   const [expandedOption, setExpandedOption] = useState<string | null>(null);
   const [browseZipCode, setBrowseZipCode] = useState("");
+  const [marketplaceZip, setMarketplaceZip] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
@@ -187,6 +188,20 @@ export default function Landing() {
     window.location.href = `/api/login?redirect=/browse-furniture?zipCode=${browseZipCode}&method=browse`;
   };
 
+  const handleBrowseMarketplace = () => {
+    if (!marketplaceZip) {
+      toast({
+        title: "Missing Information",
+        description: "Please enter your zip code to browse the marketplace.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Navigate to marketplace browse page with zip code
+    window.location.href = `/marketplace/browse?zipCode=${marketplaceZip}`;
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -288,8 +303,64 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Buy Already Built Section */}
+      <section className="py-20 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Buy Already Built</h2>
+            <p className="text-xl text-neutral-light leading-relaxed max-w-2xl mx-auto">
+              Discover beautiful handcrafted furniture pieces ready for purchase near you
+            </p>
+          </div>
+
+          <div className="bg-slate-50 rounded-2xl p-8 max-w-4xl mx-auto">
+            <div className="max-w-2xl mx-auto">
+              <div className="flex flex-col sm:flex-row gap-4 items-end">
+                <div className="flex-1">
+                  <label htmlFor="marketplace-zip" className="block text-sm font-medium text-neutral mb-2">
+                    Your Zip Code
+                  </label>
+                  <input
+                    type="text"
+                    id="marketplace-zip"
+                    value={marketplaceZip}
+                    onChange={(e) => setMarketplaceZip(e.target.value)}
+                    placeholder="e.g., 10001"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                  />
+                </div>
+                <Button
+                  onClick={handleBrowseMarketplace}
+                  className="bg-primary hover:bg-primary/90 text-white px-8 py-3 rounded-lg font-medium whitespace-nowrap"
+                >
+                  Browse Nearby Listings
+                </Button>
+              </div>
+              
+              <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                <div className="p-4 bg-white rounded-lg shadow-sm">
+                  <div className="text-2xl font-display text-primary mb-2">🪑</div>
+                  <h4 className="font-medium text-neutral mb-1">Quality Pieces</h4>
+                  <p className="text-sm text-neutral-light">Handcrafted furniture from verified builders</p>
+                </div>
+                <div className="p-4 bg-white rounded-lg shadow-sm">
+                  <div className="text-2xl font-display text-primary mb-2">💰</div>
+                  <h4 className="font-medium text-neutral mb-1">Fair Prices</h4>
+                  <p className="text-sm text-neutral-light">Negotiate directly with sellers</p>
+                </div>
+                <div className="p-4 bg-white rounded-lg shadow-sm">
+                  <div className="text-2xl font-display text-primary mb-2">🚚</div>
+                  <h4 className="font-medium text-neutral mb-1">Local Delivery</h4>
+                  <p className="text-sm text-neutral-light">Pick up or have it delivered</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Start Building */}
-      <section id="what-do-you-need" className="py-20 bg-white">
+      <section id="what-do-you-need" className="py-20 bg-slate-50">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Start building</h2>

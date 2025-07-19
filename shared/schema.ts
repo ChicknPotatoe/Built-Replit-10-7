@@ -265,6 +265,72 @@ export const furnitureRatings = pgTable("furniture_ratings", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Marketplace listings for resale furniture
+export const marketplaceListings = pgTable("marketplace_listings", {
+  id: serial("id").primaryKey(),
+  sellerId: varchar("seller_id").references(() => users.id).notNull(),
+  builderId: integer("builder_id").references(() => builders.id), // Optional - if built by a verified builder
+  orderId: uuid("order_id").references(() => orders.id), // Optional - if from a previous order
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description").notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  originalPrice: decimal("original_price", { precision: 10, scale: 2 }),
+  askingPrice: decimal("asking_price", { precision: 10, scale: 2 }).notNull(),
+  estimatedValue: decimal("estimated_value", { precision: 10, scale: 2 }),
+  condition: varchar("condition", { length: 50 }).notNull(), // excellent, good, fair
+  dimensions: text("dimensions"),
+  materials: text("materials"),
+  zipCode: varchar("zip_code", { length: 10 }).notNull(),
+  deliveryMethod: varchar("delivery_method", { length: 50 }).notNull(), // pickup, delivery, both
+  deliveryCost: decimal("delivery_cost", { precision: 10, scale: 2 }),
+  deliveryRadius: integer("delivery_radius"), // miles for delivery
+  images: text("images").array(),
+  status: varchar("status", { length: 50 }).default("active").notNull(), // active, sold, removed
+  views: integer("views").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Marketplace inquiries and negotiations
+export const marketplaceInquiries = pgTable("marketplace_inquiries", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").references(() => marketplaceListings.id).notNull(),
+  buyerId: varchar("buyer_id").references(() => users.id).notNull(),
+  sellerId: varchar("seller_id").references(() => users.id).notNull(),
+  offeredPrice: decimal("offered_price", { precision: 10, scale: 2 }),
+  message: text("message"),
+  status: varchar("status", { length: 50 }).default("pending").notNull(), // pending, accepted, rejected, countered
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Marketplace transactions
+export const marketplaceTransactions = pgTable("marketplace_transactions", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").references(() => marketplaceListings.id).notNull(),
+  inquiryId: integer("inquiry_id").references(() => marketplaceInquiries.id).notNull(),
+  buyerId: varchar("buyer_id").references(() => users.id).notNull(),
+  sellerId: varchar("seller_id").references(() => users.id).notNull(),
+  agreedPrice: decimal("agreed_price", { precision: 10, scale: 2 }).notNull(),
+  deliveryMethod: varchar("delivery_method", { length: 50 }).notNull(),
+  deliveryCost: decimal("delivery_cost", { precision: 10, scale: 2 }),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  stripePaymentIntentId: varchar("stripe_payment_intent_id"),
+  status: varchar("status", { length: 50 }).default("pending").notNull(), // pending, paid, completed, cancelled
+  deliveryDate: timestamp("delivery_date"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Messages for marketplace negotiations
+export const marketplaceMessages = pgTable("marketplace_messages", {
+  id: serial("id").primaryKey(),
+  inquiryId: integer("inquiry_id").references(() => marketplaceInquiries.id).notNull(),
+  senderId: varchar("sender_id").references(() => users.id).notNull(),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   builderProfile: many(builders),
@@ -313,6 +379,34 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
 
 export const furnitureRatingsRelations = relations(furnitureRatings, ({ one }) => ({
   user: one(users, { fields: [furnitureRatings.userId], references: [users.id] }),
+}));
+
+export const marketplaceListingsRelations = relations(marketplaceListings, ({ one, many }) => ({
+  seller: one(users, { fields: [marketplaceListings.sellerId], references: [users.id] }),
+  builder: one(builders, { fields: [marketplaceListings.builderId], references: [builders.id] }),
+  order: one(orders, { fields: [marketplaceListings.orderId], references: [orders.id] }),
+  inquiries: many(marketplaceInquiries),
+  transactions: many(marketplaceTransactions),
+}));
+
+export const marketplaceInquiriesRelations = relations(marketplaceInquiries, ({ one, many }) => ({
+  listing: one(marketplaceListings, { fields: [marketplaceInquiries.listingId], references: [marketplaceListings.id] }),
+  buyer: one(users, { fields: [marketplaceInquiries.buyerId], references: [users.id] }),
+  seller: one(users, { fields: [marketplaceInquiries.sellerId], references: [users.id] }),
+  messages: many(marketplaceMessages),
+  transactions: many(marketplaceTransactions),
+}));
+
+export const marketplaceTransactionsRelations = relations(marketplaceTransactions, ({ one }) => ({
+  listing: one(marketplaceListings, { fields: [marketplaceTransactions.listingId], references: [marketplaceListings.id] }),
+  inquiry: one(marketplaceInquiries, { fields: [marketplaceTransactions.inquiryId], references: [marketplaceInquiries.id] }),
+  buyer: one(users, { fields: [marketplaceTransactions.buyerId], references: [users.id] }),
+  seller: one(users, { fields: [marketplaceTransactions.sellerId], references: [users.id] }),
+}));
+
+export const marketplaceMessagesRelations = relations(marketplaceMessages, ({ one }) => ({
+  inquiry: one(marketplaceInquiries, { fields: [marketplaceMessages.inquiryId], references: [marketplaceInquiries.id] }),
+  sender: one(users, { fields: [marketplaceMessages.senderId], references: [users.id] }),
 }));
 
 export const builtHubsRelations = relations(builtHubs, ({ many }) => ({
@@ -464,4 +558,36 @@ export const builderApplications = pgTable("builder_applications", {
 export const insertBuilderApplicationSchema = createInsertSchema(builderApplications);
 export type BuilderApplication = typeof builderApplications.$inferSelect;
 export type InsertBuilderApplication = typeof builderApplications.$inferInsert;
-export type InsertReview = z.infer<typeof insertReviewSchema>;
+
+// Marketplace schema definitions
+export const insertMarketplaceListingSchema = createInsertSchema(marketplaceListings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMarketplaceInquirySchema = createInsertSchema(marketplaceInquiries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMarketplaceTransactionSchema = createInsertSchema(marketplaceTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMarketplaceMessageSchema = createInsertSchema(marketplaceMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Marketplace types
+export type MarketplaceListing = typeof marketplaceListings.$inferSelect;
+export type InsertMarketplaceListing = z.infer<typeof insertMarketplaceListingSchema>;
+export type MarketplaceInquiry = typeof marketplaceInquiries.$inferSelect;
+export type InsertMarketplaceInquiry = z.infer<typeof insertMarketplaceInquirySchema>;
+export type MarketplaceTransaction = typeof marketplaceTransactions.$inferSelect;
+export type InsertMarketplaceTransaction = z.infer<typeof insertMarketplaceTransactionSchema>;
+export type MarketplaceMessage = typeof marketplaceMessages.$inferSelect;
+export type InsertMarketplaceMessage = z.infer<typeof insertMarketplaceMessageSchema>;

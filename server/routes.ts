@@ -994,6 +994,221 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Marketplace routes
+  app.get("/api/marketplace/listings", async (req, res) => {
+    try {
+      const { zipCode, radius, category } = req.query;
+      const listings = await storage.getMarketplaceListings(
+        zipCode as string,
+        radius ? parseInt(radius as string) : undefined,
+        category as string
+      );
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching marketplace listings:", error);
+      res.status(500).json({ message: "Failed to fetch marketplace listings" });
+    }
+  });
+
+  app.get("/api/marketplace/listings/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const listings = await storage.getMarketplaceListingsByUser(userId);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching user marketplace listings:", error);
+      res.status(500).json({ message: "Failed to fetch user marketplace listings" });
+    }
+  });
+
+  app.get("/api/marketplace/listings/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const listing = await storage.getMarketplaceListing(parseInt(id));
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      res.json(listing);
+    } catch (error) {
+      console.error("Error fetching marketplace listing:", error);
+      res.status(500).json({ message: "Failed to fetch marketplace listing" });
+    }
+  });
+
+  app.post("/api/marketplace/listings", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const listingData = { ...req.body, sellerId: userId };
+      const listing = await storage.createMarketplaceListing(listingData);
+      res.json(listing);
+    } catch (error) {
+      console.error("Error creating marketplace listing:", error);
+      res.status(500).json({ message: "Failed to create marketplace listing" });
+    }
+  });
+
+  app.put("/api/marketplace/listings/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify ownership
+      const existingListing = await storage.getMarketplaceListing(parseInt(id));
+      if (!existingListing || existingListing.sellerId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to update this listing" });
+      }
+      
+      const listing = await storage.updateMarketplaceListing(parseInt(id), req.body);
+      res.json(listing);
+    } catch (error) {
+      console.error("Error updating marketplace listing:", error);
+      res.status(500).json({ message: "Failed to update marketplace listing" });
+    }
+  });
+
+  app.delete("/api/marketplace/listings/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify ownership
+      const existingListing = await storage.getMarketplaceListing(parseInt(id));
+      if (!existingListing || existingListing.sellerId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to delete this listing" });
+      }
+      
+      await storage.deleteMarketplaceListing(parseInt(id));
+      res.json({ message: "Listing deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting marketplace listing:", error);
+      res.status(500).json({ message: "Failed to delete marketplace listing" });
+    }
+  });
+
+  // Marketplace inquiry routes
+  app.get("/api/marketplace/inquiries/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const { type } = req.query; // 'buyer' or 'seller'
+      const inquiries = await storage.getMarketplaceInquiriesForUser(userId, type as 'buyer' | 'seller');
+      res.json(inquiries);
+    } catch (error) {
+      console.error("Error fetching marketplace inquiries:", error);
+      res.status(500).json({ message: "Failed to fetch marketplace inquiries" });
+    }
+  });
+
+  app.get("/api/marketplace/inquiries/listing/:listingId", async (req, res) => {
+    try {
+      const { listingId } = req.params;
+      const inquiries = await storage.getMarketplaceInquiriesForListing(parseInt(listingId));
+      res.json(inquiries);
+    } catch (error) {
+      console.error("Error fetching listing inquiries:", error);
+      res.status(500).json({ message: "Failed to fetch listing inquiries" });
+    }
+  });
+
+  app.post("/api/marketplace/inquiries", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const inquiryData = { ...req.body, buyerId: userId };
+      const inquiry = await storage.createMarketplaceInquiry(inquiryData);
+      res.json(inquiry);
+    } catch (error) {
+      console.error("Error creating marketplace inquiry:", error);
+      res.status(500).json({ message: "Failed to create marketplace inquiry" });
+    }
+  });
+
+  app.put("/api/marketplace/inquiries/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify ownership (buyer or seller)
+      const existingInquiry = await storage.getMarketplaceInquiry(parseInt(id));
+      if (!existingInquiry || (existingInquiry.buyerId !== userId && existingInquiry.sellerId !== userId)) {
+        return res.status(403).json({ message: "Unauthorized to update this inquiry" });
+      }
+      
+      const inquiry = await storage.updateMarketplaceInquiry(parseInt(id), req.body);
+      res.json(inquiry);
+    } catch (error) {
+      console.error("Error updating marketplace inquiry:", error);
+      res.status(500).json({ message: "Failed to update marketplace inquiry" });
+    }
+  });
+
+  // Marketplace message routes
+  app.get("/api/marketplace/messages/:inquiryId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { inquiryId } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify user is part of the inquiry
+      const inquiry = await storage.getMarketplaceInquiry(parseInt(inquiryId));
+      if (!inquiry || (inquiry.buyerId !== userId && inquiry.sellerId !== userId)) {
+        return res.status(403).json({ message: "Unauthorized to view these messages" });
+      }
+      
+      const messages = await storage.getMarketplaceMessages(parseInt(inquiryId));
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching marketplace messages:", error);
+      res.status(500).json({ message: "Failed to fetch marketplace messages" });
+    }
+  });
+
+  app.post("/api/marketplace/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const messageData = { ...req.body, senderId: userId };
+      const message = await storage.createMarketplaceMessage(messageData);
+      res.json(message);
+    } catch (error) {
+      console.error("Error creating marketplace message:", error);
+      res.status(500).json({ message: "Failed to create marketplace message" });
+    }
+  });
+
+  // Built pieces route for user's completed orders
+  app.get("/api/built-pieces", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const builtPieces = await storage.getUserBuiltPieces(userId);
+      res.json(builtPieces);
+    } catch (error) {
+      console.error("Error fetching built pieces:", error);
+      res.status(500).json({ message: "Failed to fetch built pieces" });
+    }
+  });
+
+  // Marketplace transaction routes
+  app.get("/api/marketplace/transactions/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const { type } = req.query; // 'buyer' or 'seller'
+      const transactions = await storage.getMarketplaceTransactionsByUser(userId, type as 'buyer' | 'seller');
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching marketplace transactions:", error);
+      res.status(500).json({ message: "Failed to fetch marketplace transactions" });
+    }
+  });
+
+  app.post("/api/marketplace/transactions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const transactionData = { ...req.body, buyerId: userId };
+      const transaction = await storage.createMarketplaceTransaction(transactionData);
+      res.json(transaction);
+    } catch (error) {
+      console.error("Error creating marketplace transaction:", error);
+      res.status(500).json({ message: "Failed to create marketplace transaction" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

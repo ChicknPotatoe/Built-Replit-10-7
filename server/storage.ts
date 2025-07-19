@@ -12,6 +12,10 @@ import {
   designAnalyses,
   alternativeOptions,
   tradeoffAnalyses,
+  marketplaceListings,
+  marketplaceInquiries,
+  marketplaceTransactions,
+  marketplaceMessages,
   type User,
   type UpsertUser,
   type Builder,
@@ -34,6 +38,14 @@ import {
   type DesignAnalysis,
   type AlternativeOption,
   type TradeoffAnalysis,
+  type MarketplaceListing,
+  type InsertMarketplaceListing,
+  type MarketplaceInquiry,
+  type InsertMarketplaceInquiry,
+  type MarketplaceTransaction,
+  type InsertMarketplaceTransaction,
+  type MarketplaceMessage,
+  type InsertMarketplaceMessage,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, sql, like, or } from "drizzle-orm";
@@ -110,6 +122,34 @@ export interface IStorage {
   getPendingOrdersForRegion(location: string): Promise<Order[]>;
   submitQuote(quote: any): Promise<any>;
   updateOrderProgress(orderId: string, progress: number, milestone?: string): Promise<void>;
+  
+  // Marketplace operations
+  getMarketplaceListings(zipCode?: string, radius?: number, category?: string): Promise<MarketplaceListing[]>;
+  getMarketplaceListingsByUser(userId: string): Promise<MarketplaceListing[]>;
+  getMarketplaceListing(id: number): Promise<MarketplaceListing | undefined>;
+  createMarketplaceListing(listing: InsertMarketplaceListing): Promise<MarketplaceListing>;
+  updateMarketplaceListing(id: number, listing: Partial<InsertMarketplaceListing>): Promise<MarketplaceListing>;
+  deleteMarketplaceListing(id: number): Promise<void>;
+  
+  // Marketplace inquiry operations
+  getMarketplaceInquiry(id: number): Promise<MarketplaceInquiry | undefined>;
+  getMarketplaceInquiriesForListing(listingId: number): Promise<MarketplaceInquiry[]>;
+  getMarketplaceInquiriesForUser(userId: string, type: 'buyer' | 'seller'): Promise<MarketplaceInquiry[]>;
+  createMarketplaceInquiry(inquiry: InsertMarketplaceInquiry): Promise<MarketplaceInquiry>;
+  updateMarketplaceInquiry(id: number, inquiry: Partial<InsertMarketplaceInquiry>): Promise<MarketplaceInquiry>;
+  
+  // Marketplace transaction operations
+  getMarketplaceTransaction(id: number): Promise<MarketplaceTransaction | undefined>;
+  getMarketplaceTransactionsByUser(userId: string, type: 'buyer' | 'seller'): Promise<MarketplaceTransaction[]>;
+  createMarketplaceTransaction(transaction: InsertMarketplaceTransaction): Promise<MarketplaceTransaction>;
+  updateMarketplaceTransaction(id: number, transaction: Partial<InsertMarketplaceTransaction>): Promise<MarketplaceTransaction>;
+  
+  // Marketplace message operations
+  getMarketplaceMessages(inquiryId: number): Promise<MarketplaceMessage[]>;
+  createMarketplaceMessage(message: InsertMarketplaceMessage): Promise<MarketplaceMessage>;
+  
+  // Built pieces tracking for users (from completed orders)
+  getUserBuiltPieces(userId: string): Promise<Order[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -852,6 +892,171 @@ export class DatabaseStorage implements IStorage {
         eq(builders.isActive, true)
       ));
     return buildersData;
+  }
+
+  // Marketplace operations implementation
+  async getMarketplaceListings(zipCode?: string, radius?: number, category?: string): Promise<MarketplaceListing[]> {
+    let query = db
+      .select()
+      .from(marketplaceListings)
+      .where(eq(marketplaceListings.status, "active"));
+
+    if (category) {
+      query = query.where(eq(marketplaceListings.category, category));
+    }
+
+    if (zipCode) {
+      // For now, filter by exact zip code. In production, you'd want geographic distance calculation
+      query = query.where(eq(marketplaceListings.zipCode, zipCode));
+    }
+
+    return await query.orderBy(desc(marketplaceListings.createdAt));
+  }
+
+  async getMarketplaceListingsByUser(userId: string): Promise<MarketplaceListing[]> {
+    return await db
+      .select()
+      .from(marketplaceListings)
+      .where(eq(marketplaceListings.sellerId, userId))
+      .orderBy(desc(marketplaceListings.createdAt));
+  }
+
+  async getMarketplaceListing(id: number): Promise<MarketplaceListing | undefined> {
+    const [listing] = await db
+      .select()
+      .from(marketplaceListings)
+      .where(eq(marketplaceListings.id, id));
+    return listing;
+  }
+
+  async createMarketplaceListing(listing: InsertMarketplaceListing): Promise<MarketplaceListing> {
+    const [newListing] = await db
+      .insert(marketplaceListings)
+      .values(listing)
+      .returning();
+    return newListing;
+  }
+
+  async updateMarketplaceListing(id: number, listing: Partial<InsertMarketplaceListing>): Promise<MarketplaceListing> {
+    const [updatedListing] = await db
+      .update(marketplaceListings)
+      .set({ ...listing, updatedAt: new Date() })
+      .where(eq(marketplaceListings.id, id))
+      .returning();
+    return updatedListing;
+  }
+
+  async deleteMarketplaceListing(id: number): Promise<void> {
+    await db
+      .delete(marketplaceListings)
+      .where(eq(marketplaceListings.id, id));
+  }
+
+  // Marketplace inquiry operations
+  async getMarketplaceInquiry(id: number): Promise<MarketplaceInquiry | undefined> {
+    const [inquiry] = await db
+      .select()
+      .from(marketplaceInquiries)
+      .where(eq(marketplaceInquiries.id, id));
+    return inquiry;
+  }
+
+  async getMarketplaceInquiriesForListing(listingId: number): Promise<MarketplaceInquiry[]> {
+    return await db
+      .select()
+      .from(marketplaceInquiries)
+      .where(eq(marketplaceInquiries.listingId, listingId))
+      .orderBy(desc(marketplaceInquiries.createdAt));
+  }
+
+  async getMarketplaceInquiriesForUser(userId: string, type: 'buyer' | 'seller'): Promise<MarketplaceInquiry[]> {
+    const field = type === 'buyer' ? marketplaceInquiries.buyerId : marketplaceInquiries.sellerId;
+    return await db
+      .select()
+      .from(marketplaceInquiries)
+      .where(eq(field, userId))
+      .orderBy(desc(marketplaceInquiries.createdAt));
+  }
+
+  async createMarketplaceInquiry(inquiry: InsertMarketplaceInquiry): Promise<MarketplaceInquiry> {
+    const [newInquiry] = await db
+      .insert(marketplaceInquiries)
+      .values(inquiry)
+      .returning();
+    return newInquiry;
+  }
+
+  async updateMarketplaceInquiry(id: number, inquiry: Partial<InsertMarketplaceInquiry>): Promise<MarketplaceInquiry> {
+    const [updatedInquiry] = await db
+      .update(marketplaceInquiries)
+      .set({ ...inquiry, updatedAt: new Date() })
+      .where(eq(marketplaceInquiries.id, id))
+      .returning();
+    return updatedInquiry;
+  }
+
+  // Marketplace transaction operations
+  async getMarketplaceTransaction(id: number): Promise<MarketplaceTransaction | undefined> {
+    const [transaction] = await db
+      .select()
+      .from(marketplaceTransactions)
+      .where(eq(marketplaceTransactions.id, id));
+    return transaction;
+  }
+
+  async getMarketplaceTransactionsByUser(userId: string, type: 'buyer' | 'seller'): Promise<MarketplaceTransaction[]> {
+    const field = type === 'buyer' ? marketplaceTransactions.buyerId : marketplaceTransactions.sellerId;
+    return await db
+      .select()
+      .from(marketplaceTransactions)
+      .where(eq(field, userId))
+      .orderBy(desc(marketplaceTransactions.createdAt));
+  }
+
+  async createMarketplaceTransaction(transaction: InsertMarketplaceTransaction): Promise<MarketplaceTransaction> {
+    const [newTransaction] = await db
+      .insert(marketplaceTransactions)
+      .values(transaction)
+      .returning();
+    return newTransaction;
+  }
+
+  async updateMarketplaceTransaction(id: number, transaction: Partial<InsertMarketplaceTransaction>): Promise<MarketplaceTransaction> {
+    const [updatedTransaction] = await db
+      .update(marketplaceTransactions)
+      .set(transaction)
+      .where(eq(marketplaceTransactions.id, id))
+      .returning();
+    return updatedTransaction;
+  }
+
+  // Marketplace message operations
+  async getMarketplaceMessages(inquiryId: number): Promise<MarketplaceMessage[]> {
+    return await db
+      .select()
+      .from(marketplaceMessages)
+      .where(eq(marketplaceMessages.inquiryId, inquiryId))
+      .orderBy(asc(marketplaceMessages.createdAt));
+  }
+
+  async createMarketplaceMessage(message: InsertMarketplaceMessage): Promise<MarketplaceMessage> {
+    const [newMessage] = await db
+      .insert(marketplaceMessages)
+      .values(message)
+      .returning();
+    return newMessage;
+  }
+
+  // Built pieces tracking for users (from completed orders)
+  async getUserBuiltPieces(userId: string): Promise<Order[]> {
+    return await db
+      .select()
+      .from(orders)
+      .where(and(
+        eq(orders.buyerId, userId),
+        eq(orders.status, "completed")
+      ))
+      .orderBy(desc(orders.actualCompletion));
   }
 }
 
