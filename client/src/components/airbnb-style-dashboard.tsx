@@ -28,8 +28,6 @@ export function AirbnbStyleDashboard({ orders, user }: DashboardProps) {
     totalOrders: orders.length,
     activeOrders: orders.filter(o => ['in_progress', 'accepted', 'quoted'].includes(o.status)).length,
     completedOrders: orders.filter(o => o.status === 'completed').length,
-    totalSpent: orders.reduce((sum, order) => sum + parseFloat(order.finalPrice || order.quotedPrice || order.budget || 0), 0),
-    avgOrderValue: orders.length > 0 ? orders.reduce((sum, order) => sum + parseFloat(order.budget || 0), 0) / orders.length : 0,
     pendingActions: orders.filter(o => ['quoted', 'completed'].includes(o.status)).length
   };
 
@@ -72,13 +70,14 @@ export function AirbnbStyleDashboard({ orders, user }: DashboardProps) {
       </div>
 
       {/* Quick Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card className="border-0 shadow-sm bg-gradient-to-br from-blue-50 to-blue-100/50">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-blue-700 mb-1">Active Orders</p>
                 <p className="text-2xl font-bold text-blue-900">{stats.activeOrders}</p>
+                <p className="text-xs text-blue-600 mt-1">Currently in progress</p>
               </div>
               <div className="h-12 w-12 bg-blue-500 rounded-full flex items-center justify-center">
                 <Clock className="h-6 w-6 text-white" />
@@ -91,39 +90,12 @@ export function AirbnbStyleDashboard({ orders, user }: DashboardProps) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-green-700 mb-1">Completed</p>
+                <p className="text-sm font-medium text-green-700 mb-1">Completed Orders</p>
                 <p className="text-2xl font-bold text-green-900">{stats.completedOrders}</p>
+                <p className="text-xs text-green-600 mt-1">Successfully finished</p>
               </div>
               <div className="h-12 w-12 bg-green-500 rounded-full flex items-center justify-center">
                 <CheckCircle className="h-6 w-6 text-white" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-purple-50 to-purple-100/50">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-purple-700 mb-1">Total Spent</p>
-                <p className="text-2xl font-bold text-purple-900">${stats.totalSpent.toLocaleString()}</p>
-              </div>
-              <div className="h-12 w-12 bg-purple-500 rounded-full flex items-center justify-center">
-                <DollarSign className="h-6 w-6 text-white" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-orange-50 to-orange-100/50">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-orange-700 mb-1">Avg Order</p>
-                <p className="text-2xl font-bold text-orange-900">${stats.avgOrderValue.toLocaleString()}</p>
-              </div>
-              <div className="h-12 w-12 bg-orange-500 rounded-full flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-white" />
               </div>
             </div>
           </CardContent>
