@@ -56,6 +56,18 @@ export default function CreateOrder() {
     dimensions: string;
   } | null>(null);
 
+  const form = useForm<OrderFormData>({
+    resolver: zodResolver(orderFormSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      category: '',
+      budget: '',
+      materials: [],
+      dimensions: '',
+    },
+  });
+
   // Extract URL parameters to pre-populate form
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -89,19 +101,7 @@ export default function CreateOrder() {
         description: `Continuing your order for ${zipCode}. Fill in the details below.`,
       });
     }
-  }, [form]);
-
-  const form = useForm<OrderFormData>({
-    resolver: zodResolver(orderFormSchema),
-    defaultValues: {
-      title: '',
-      description: '',
-      category: '',
-      budget: '',
-      materials: [],
-      dimensions: '',
-    },
-  });
+  }, [form, toast]);
 
   const createOrderMutation = useMutation({
     mutationFn: async (data: FormData) => {
