@@ -59,6 +59,7 @@ export const builders = pgTable("builders", {
   status: varchar("status").notNull().default("identified"), // "identified" (pre-built), "verified" (approved), "pending_claim" (claim submitted), "pending_new" (new application)
   claimedAt: timestamp("claimed_at"),
   instagramUrl: varchar("instagram_url"),
+  foundedYear: integer("founded_year"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

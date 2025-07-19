@@ -769,14 +769,27 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
                       </Avatar>
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
-                          <h3 className="font-semibold">{selectedBuilder.name}</h3>
-                          {selectedBuilder.verified && (
+                          <h3 className="font-semibold">
+                            {/* Show business name only if verified/claimed, otherwise show attributes only */}
+                            {selectedBuilder.verified || selectedBuilder.status === "verified"
+                              ? selectedBuilder.businessName || selectedBuilder.name
+                              : `${selectedBuilder.maturity} Furniture Maker`
+                            }
+                          </h3>
+                          {(selectedBuilder.verified || selectedBuilder.status === "verified") && (
                             <Badge variant="secondary" className="bg-green-100 text-green-800">
                               Verified
                             </Badge>
                           )}
                         </div>
-                        <p className="text-sm text-muted-foreground">{selectedBuilder.location}</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm text-muted-foreground">{selectedBuilder.location}</p>
+                          {selectedBuilder.foundedYear && (
+                            <span className="text-xs bg-neutral-100 px-2 py-1 rounded">
+                              Est. {selectedBuilder.foundedYear}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -887,14 +900,27 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
                 </Avatar>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold">{hoveredBuilder.name}</h3>
-                    {hoveredBuilder.verified && (
+                    <h3 className="font-semibold">
+                      {/* Show business name only if verified/claimed, otherwise show attributes only */}
+                      {hoveredBuilder.verified || hoveredBuilder.status === "verified"
+                        ? hoveredBuilder.businessName || hoveredBuilder.name
+                        : `${hoveredBuilder.maturity} Furniture Maker`
+                      }
+                    </h3>
+                    {(hoveredBuilder.verified || hoveredBuilder.status === "verified") && (
                       <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
                         Verified
                       </Badge>
                     )}
                   </div>
-                  <p className="text-sm text-muted-foreground">{hoveredBuilder.location}</p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">{hoveredBuilder.location}</p>
+                    {hoveredBuilder.foundedYear && (
+                      <span className="text-xs bg-neutral-100 px-1 py-0.5 rounded text-[10px]">
+                        Est. {hoveredBuilder.foundedYear}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 

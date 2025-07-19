@@ -6,6 +6,14 @@ Built In By For is a full-stack web application that connects customers with loc
 
 ## Recent Changes
 
+### January 19, 2025
+- **Updated Builder Database**: Refreshed with 52 comprehensive furniture makers from new data list including business details, maturity levels, and founded dates
+- **Verification-Based Display Logic**: Implemented business name visibility based on claimed/verified status - unverified builders show only maturity attributes
+- **Founded Date Integration**: Added establishment years to builder cards and map displays for credibility indicators
+- **Simplified Dashboard Metrics**: Removed "Total Spent" and "Average Order" cards as requested since furniture purchases are typically infrequent
+- **Enhanced Review System**: Added comprehensive star rating interface, review forms, and automatic builder rating calculations
+- **Airbnb-Style Dashboard**: Implemented sophisticated dashboard with welcome header, quick stats, activity feed, and action items panel following proven marketplace patterns
+
 ### January 18, 2025
 - **Elegant Typography System**: Updated to Playfair Display for headings/display text and Source Sans Pro for body text
 - **Refined Logo Design**: Simplified "Built in by for" logo with elegant cursive treatment for "in by for"

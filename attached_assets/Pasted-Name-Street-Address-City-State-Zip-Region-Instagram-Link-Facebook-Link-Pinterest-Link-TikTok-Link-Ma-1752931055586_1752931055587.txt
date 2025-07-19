@@ -1,0 +1,104 @@
+Name,Street Address,City,State,Zip,Region,Instagram Link,Facebook Link,Pinterest Link,TikTok Link,Maturity
+Woodcraft Furniture Co.,1065 Reading Road Unit A,Mason,OH,45040,Midwest,https://instagram.com/woodcraftfurnitureonline,https://www.facebook.com/woodcraftmason/,Not found,Not found,Expert
+Hardwood Artisans,21405 Business Ct,Elkwood,VA,22718,Southeast,https://www.instagram.com/hardwoodartisans/,https://www.facebook.com/HardwoodArtisans/,Not found,Not found,Expert
+Center of the World Woodshop,4102 Hanover Rd P.O. Box 105,New Troy,MI,49119,Midwest,Found on Facebook,https://www.facebook.com/CenterOfTheWorldWood/,Found,Not found,Expert
+Iron Timbers,98 S Maple St,Osgood,IN,47037,Midwest,https://instagram.com/irontimbers,https://facebook.com/itimbers,Not found,Not found,Professional
+Rob's Kentucky Woodshop,732-C Lyndon Lane,Louisville,KY,40222,Southeast,Not found,Not found,Not found,Not found,Amateur
+Square Nail Chicago,2535 W Armitage Ave,Chicago,IL,60647,Midwest,https://instagram.com/squarenailchicago,Not found,Not found,Not found,Professional
+Cannon Custom Woodworking,Address not provided,Bethel,OH,Not provided,Midwest,Not found,Not found,Not found,Not found,Amateur
+Kase Custom,Not specified,Mesa/Phoenix,AZ,85210,Southwest,https://www.instagram.com/kase_custom/,https://www.facebook.com/kasecustom/,Not found,Not found,Professional
+West Barnet Woodworks,Not specified,West Barnet,VT,Not provided,Northeast,Not found,https://www.facebook.com/westbarnetwoodworks/,Not found,Not found,Amateur
+Mark Jupiter,191 Plymouth Street,Brooklyn,NY,11201,Northeast,https://www.instagram.com/markjupiterdumbo/,Not found,Not found,Not found,Professional
+BostonWood Furniture,Not specified,Boston,MA,Not provided,Northeast,https://www.instagram.com/bostonwoodfurniture/,Not found,Not found,Not found,Professional
+Rockledge Farm Woodworks,58 Ascutney Basin Road,Weathersfield,VT,05062,Northeast,Not found,Not found,Not found,Not found,Amateur
+Cold River Furniture,Not specified,New Hampshire,NH,Not provided,Northeast,Not found,Not found,Not found,Not found,Professional
+Owain Harris Furniture,Not specified,New Hampshire,NH,Not provided,Northeast,Not found,Not found,Not found,Not found,Professional
+New Hampshire Accents,Not specified,Hampton,NH,Not provided,Northeast,Not found,Not found,Not found,Not found,Amateur
+Cookeville Woodworking,Not specified,Corinth,VT,Not provided,Northeast,Not found,Not found,Not found,Not found,Amateur
+Designable Makes,Not specified,Connecticut,CT,Not provided,Northeast,https://www.instagram.com/designablemakes/,Not found,Not found,Not found,Professional
+Planeta Woodworking,Not specified,Durham,CT,Not provided,Northeast,Not found,Not found,Not found,Not found,Professional
+Cherry Brook Woodworks,Not specified,Connecticut,CT,Not provided,Northeast,Not found,Not found,Not found,Not found,Amateur
+Salisbury Artisans,Not specified,Northwest Connecticut,CT,Not provided,Northeast,Not found,Not found,Not found,Not found,Professional
+The Factory Workers,Not specified,Collingswood,NJ,Not provided,Northeast,Not found,Not found,Not found,Not found,Amateur
+Wood Touch LLC,12 Maple Ave Building D,Pine Brook,NJ,07058,Northeast,https://www.instagram.com/woodtouchus/,https://www.facebook.com/Woodtouchus/,Not found,Not found,Professional
+Made By Muermanns,Not specified,New Jersey,NJ,Not provided,Northeast,Not found,Not found,Not found,Not found,Amateur
+Bicyclette Furniture,TBD,Brunswick,ME,04011,Northeast,_bicyclette,Not found,https://www.pinterest.com/bicyclettefurniture/,Not found,Professional
+Kevin Rodel Furniture,14 Maine Street,Brunswick,ME,04011,Northeast,Not found,Not found,Not found,Not found,Professional
+Nick Benton Woodworks,TBD,Doylestown,PA,18901,Northeast,wood_repurposed,Not found,Not found,Not found,Amateur
+Tiny Woodshop,TBD,Brooklyn,NY,11201,Northeast,tiny_woodshop,Not found,Not found,Not found,Professional
+North Standard,TBD,Philadelphia,PA,19130,Northeast,northstandardphl,Not found,Not found,Not found,Professional
+Zack Deluca,TBD,Philadelphia,PA,19130,Northeast,Not found,Not found,Not found,Not found,Amateur
+Bayne Custom Woodworking,Not specified,Mt. Juliet,TN,Not provided,Southeast,Not found,Not found,Not found,Not found,Expert
+S&S Woodworking,Not specified,Nashville,TN,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Built by Stevie,Not specified,East Nashville,TN,Not provided,Southeast,Not found,Not found,Not found,Not found,Amateur
+Holz Wood Shop,Not specified,Miami,FL,Not provided,Southeast,https://www.instagram.com/holzwoodshop/,Not found,Not found,Not found,Professional
+Sallie Plumley Studio,Not specified,Richmond,VA,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Bully Woodworking,Not specified,Virginia,VA,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Iron Oak,Not specified,Richmond,VA,Not provided,Southeast,Not found,Not found,Not found,Not found,Amateur
+Alicia Dietz Studios,Not specified,Richmond,VA,Not provided,Southeast,Not found,Not found,Not found,Not found,Expert
+Daniel Rickey Furniture,Not specified,Richmond,VA,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Charleston Furniture Maker,Not specified,Charleston,SC,Not provided,Southeast,Not found,Not found,Not found,Not found,Amateur
+Landrum Tables,Not specified,Charleston,SC,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Custom Woodcrafter,Not specified,South Carolina,SC,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Jaworski Woodworks,Not specified,Charleston,SC,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+McLaughlin Woodworks,Not specified,Baltimore,MD,Not provided,Southeast,Not found,Not found,Not found,Not found,Amateur
+Smith Custom Woodworks,Not specified,Baltimore,MD,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Anything Wood & Metal,Not specified,Woodberry Baltimore,MD,Not provided,Southeast,https://www.instagram.com/anythingwoodandmetal/,Not found,Not found,Not found,Professional
+Alabama Sawyer,Not specified,Birmingham,AL,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Robin Wade Furniture,Not specified,Alabama,AL,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Cowbridge Furniture,Not specified,Charlotte,NC,28203,Southeast,Not found,Not found,Not found,Not found,Expert
+Georgia Artisan,Not specified,Georgia,GA,Not provided,Southeast,Not found,Not found,Not found,Not found,Amateur
+Custom By Marius,Not specified,Atlanta,GA,Not provided,Southeast,Not found,Not found,Not found,Not found,Amateur
+Woodbee Woodworks,Not specified,Atlanta,GA,Not provided,Southeast,Not found,Not found,Not found,Not found,Professional
+Guice Wood Works,122 Halstead Rd,Ocean Springs,MS,39564,Southeast,guicewoodworks,Not found,Not found,Not found,Professional
+Archer Furniture,Not specified,Chicago,IL,Not provided,Midwest,https://www.instagram.com/archerfurnitureco/,Not found,Not found,Not found,Professional
+What WE Make,Not specified,Algonquin,IL,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Hunt & Noyer Furniture,Not specified,Michigan,MI,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Workshop Detroit,Not specified,Detroit,MI,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Columbus Furniture Co.,Not specified,Columbus,OH,Not provided,Midwest,Not found,Not found,Not found,Not found,Amateur
+Edgework Creative,Not specified,Columbus,OH,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Urban Timber,Not specified,Columbus,OH,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Four Fields Furniture,Not specified,West St Paul,MN,Not provided,Midwest,Not found,Not found,Not found,Not found,Amateur
+Willie Willette Works,Not specified,Minneapolis,MN,Not provided,Midwest,https://www.instagram.com/williewilletteworks/,Not found,Not found,Not found,Professional
+Wood From the Hood,Not specified,Minneapolis,MN,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Sustar Woodworks,Not specified,Milwaukee,WI,Not provided,Midwest,Not found,Not found,Not found,Not found,Amateur
+The Wood Cycle,Not specified,Oregon,WI,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Aronson Woodworks,Not specified,Iowa,IA,Not provided,Midwest,Not found,Not found,Not found,Not found,Expert
+515 Customized Woodworks,Not specified,Pleasant Hill,IA,Not provided,Midwest,Not found,Not found,Not found,Not found,Amateur
+Unruh Furniture,Not specified,Kansas City,MO,Not provided,Midwest,https://www.instagram.com/unruhfurniture/,Not found,Not found,Not found,Expert
+Beyond Makers,Not specified,Indiana,IN,Not provided,Midwest,Not found,Not found,Not found,Not found,Professional
+Table Bar,TBD,Cincinnati,OH,45202,Midwest,tablebarco,Not found,Not found,Not found,Professional
+Parkman Woodworks,Not specified,Los Angeles,CA,Not provided,West Coast,https://www.instagram.com/parkmanwoodworks/,Not found,Not found,Not found,Expert
+Kiwi Wood Shop,Not specified,San Diego,CA,Not provided,West Coast,Not found,Not found,Not found,Not found,Professional
+Offerman Woodshop,Not specified,Los Angeles,CA,Not provided,West Coast,Not found,Not found,Not found,Not found,Professional
+Ironwood Mills,Not specified,Phoenix,AZ,Not provided,Southwest,Not found,Not found,Not found,Not found,Professional
+Milbourn Woodworks,Not specified,Portland,OR,Not provided,West Coast,Not found,Not found,Not found,Not found,Professional
+16th Workshop,Not specified,Seattle,WA,Not provided,West Coast,Not found,Not found,Not found,Not found,Professional
+Boyd & Allister,Not specified,Santa Fe,NM,Not provided,Southwest,Not found,Not found,Not found,Not found,Professional
+Scott Ernst Custom Woodworks,Not specified,Santa Fe,NM,Not provided,Southwest,Not found,Not found,Not found,Not found,Amateur
+Hammer and Hand,1020 SE Harrison Street,Portland,OR,97214,West Coast,hammerandhandbuilds,https://www.facebook.com/HammerAndHand,Not found,Not found,Expert
+Hein's Wood Werk,1110 Centennial Blvd,Bend,OR,97702,West Coast,Not found,Not found,Not found,Not found,Professional
+Crafthammer Designs,TBD,Seattle,WA,98104,West Coast,Not found,Not found,Not found,Not found,Professional
+The Seamstress & Carpenter,TBD,Seattle,WA,98104,West Coast,Not found,Not found,Not found,Not found,Professional
+Terra-Steel,63004 18th St Ste 101,Bend,OR,97701,West Coast,Not found,Not found,Not found,Not found,Professional
+Castellano Furniture,220 N Columbia Blvd,Portland,OR,97217,West Coast,Not found,Not found,Not found,Not found,Expert
+Elpis & Wood,TBD,Seattle,WA,98104,West Coast,Not found,Not found,Not found,Not found,Professional
+Akamai Woodworks,1052 SE Paiute Way,Bend,OR,97702,West Coast,Not found,Not found,Not found,Not found,Professional
+ecopdx,2289 N Interstate Ave,Portland,OR,97227,West Coast,ecopdx,Not found,Not found,Not found,Professional
+Tirto Furniture,1908 E Mercer St,Seattle,WA,98112,West Coast,tirtofurniture,Not found,Not found,Not found,Expert
+Alaska Woodcrafters,Not specified,Anchorage,AK,99503,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+The Alaska Wood Shop,Not specified,Wasilla,AK,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+VPW Designs,Not specified,Girdwood,AK,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+Alaska Log Furnishings,Not specified,Mat-Su Valley,AK,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+True Alaska Furniture,Not specified,Alaska,AK,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Hobbyist
+Satoshi Yamauchi (S Woodwork),Not specified,Honolulu,HI,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Expert
+Honolulu Furniture Company,Not specified,Kakaako Honolulu,HI,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Professional
+Hawaiian Hardwood Furniture,Not specified,Waimanalo,HI,96795,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+Elon's Custom Furniture,Not specified,Oahu,HI,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+Hanai Works,Not specified,Haleiwa,HI,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+Ainakoa Wood Company,Not specified,Big Island,HI,Not provided,Alaska/Hawaii,Not found,Not found,Not found,Not found,Amateur
+Rust & Root Furniture,TBD,Waimanalo,HI,96795,Alaska/Hawaii,rustandrootfurniture,Not found,Not found,Not found,Professional
+Eric Christopher Art,5325 Gravenstein Hwy N,Sebastopol,CA,95472,West Coast,https://www.instagram.com/ericchristopherart/,https://www.facebook.com/ericchristopherart/,https://www.pinterest.com/lumberstoreca/,Not found,Professional
+NUMI Studio,Not specified,Not specified,Not specified,Not provided,Unknown,https://www.instagram.com/numi__studio/,https://www.facebook.com/numi.furniture/,Not found,Not found,Professional
+BARN XO,800 US Hwy 45,Mundelein,IL,60060,Midwest,Not found,Not found,Not found,Not found,Expert
+Bath Built Custom Furniture,120-2553 Montrose Ave,Abbotsford,BC,V2S 3T4,International,https://www.instagram.com/bathbuiltfurniture/,Not found,Not found,Not found,Professional

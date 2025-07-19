@@ -34,10 +34,16 @@ export function BuilderCard({ builder }: BuilderCardProps) {
       <CardContent className="p-6">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-xl font-semibold text-neutral truncate">
-            {builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`}
+            {/* Show business name only if verified/claimed, otherwise show attributes only */}
+            {builder.status === "verified" || builder.verified 
+              ? (builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`)
+              : `${builder.maturity} Furniture Maker`
+            }
           </h3>
           <div className="flex items-center gap-2">
-            {builder.verified && <Shield className="h-4 w-4 text-green-500" />}
+            {(builder.verified || builder.status === "verified") && (
+              <Shield className="h-4 w-4 text-green-500" title="Verified Builder" />
+            )}
             <Star className="h-4 w-4 text-yellow-400 fill-current" />
             <span className="ml-1 text-sm text-neutral-light">
               {parseFloat(builder.rating || "0").toFixed(1)}
@@ -65,9 +71,16 @@ export function BuilderCard({ builder }: BuilderCardProps) {
           {builder.specialties?.join(" • ") || "Custom Furniture"}
         </p>
         
-        <div className="flex items-center text-sm text-neutral-light mb-4">
-          <MapPin className="h-4 w-4 mr-1" />
-          <span>{builder.location}</span>
+        <div className="flex items-center justify-between text-sm text-neutral-light mb-4">
+          <div className="flex items-center">
+            <MapPin className="h-4 w-4 mr-1" />
+            <span>{builder.location}</span>
+          </div>
+          {builder.foundedYear && (
+            <span className="text-xs bg-neutral-100 px-2 py-1 rounded">
+              Est. {builder.foundedYear}
+            </span>
+          )}
         </div>
         
         {builder.bio && (
