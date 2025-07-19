@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
 import { useAuth } from "@/hooks/useAuth";
-import { Search, Hammer, Plus, Clock, DollarSign } from "lucide-react";
+import { Hammer, Plus, Clock, DollarSign } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Home() {
@@ -34,9 +34,9 @@ export default function Home() {
 
 
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="max-w-4xl mx-auto">
           {/* Main Content */}
-          <div className="lg:col-span-2 space-y-8">
+          <div className="space-y-8">
             {/* Recent Orders */}
             <div>
               <div className="flex items-center justify-between mb-6">
@@ -106,10 +106,12 @@ export default function Home() {
                     <Hammer className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                     <h3 className="text-lg font-semibold text-neutral mb-2">No orders yet</h3>
                     <p className="text-neutral-light mb-4">Start by creating your first furniture request</p>
-                    <Button className="bg-primary hover:bg-primary/90">
-                      <Plus className="h-4 w-4 mr-2" />
-                      Create New Order
-                    </Button>
+                    <Link href="/create-order">
+                      <Button className="bg-primary hover:bg-primary/90">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create New Order
+                      </Button>
+                    </Link>
                   </CardContent>
                 </Card>
               )}
@@ -118,59 +120,7 @@ export default function Home() {
 
           </div>
 
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Button className="w-full bg-primary hover:bg-primary/90">
-                  <Plus className="h-4 w-4 mr-2" />
-                  New Furniture Request
-                </Button>
-                <Link href="/builders">
-                  <Button variant="outline" className="w-full">
-                    <Search className="h-4 w-4 mr-2" />
-                    Browse Builders
-                  </Button>
-                </Link>
-                <Link href="/dashboard">
-                  <Button variant="outline" className="w-full">
-                    <Hammer className="h-4 w-4 mr-2" />
-                    Builder Dashboard
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
 
-            {/* Popular Categories */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Popular Categories</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {[
-                    "Dining Tables",
-                    "Bookcases",
-                    "Desks",
-                    "Bedroom Furniture",
-                    "Kitchen Cabinets",
-                    "Storage Solutions"
-                  ].map((category) => (
-                    <div key={category} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-b-0">
-                      <span className="text-sm text-neutral">{category}</span>
-                      <Badge variant="secondary" className="text-xs">
-                        {Math.floor(Math.random() * 20) + 5}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
         </div>
       </div>
     </div>
