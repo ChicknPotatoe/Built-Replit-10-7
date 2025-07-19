@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
+import { OrderTimeline } from "@/components/order-timeline";
 import { useAuth } from "@/hooks/useAuth";
 import { Hammer, Plus, Clock, DollarSign } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -38,6 +39,11 @@ export default function Home() {
         <div className="max-w-4xl mx-auto">
           {/* Main Content */}
           <div className="space-y-8">
+            {/* Order Timeline */}
+            {orders && orders.length > 0 && (
+              <OrderTimeline orders={orders} />
+            )}
+            
             {/* Recent Orders */}
             <div>
               <div className="flex items-center justify-between mb-6">

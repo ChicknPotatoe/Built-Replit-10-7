@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/header";
+import { OrderTimeline } from "@/components/order-timeline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -87,8 +88,13 @@ export default function Orders() {
             </div>
           </div>
         ) : (
-          <div className="grid gap-6">
-            {orders?.map((order: any) => (
+          <div className="space-y-8">
+            {/* Order Timeline */}
+            <OrderTimeline orders={orders} />
+            
+            {/* Order List */}
+            <div className="grid gap-6">
+              {orders?.map((order: any) => (
               <Card key={order.id} className="overflow-hidden">
                 <CardHeader className="pb-4">
                   <div className="flex items-start justify-between">
@@ -161,7 +167,8 @@ export default function Orders() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </div>
