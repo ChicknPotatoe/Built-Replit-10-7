@@ -30,15 +30,6 @@ export function BuyerHeader() {
           
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center space-x-8">
-            <Link href="/builders">
-              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">Find Builders</span>
-            </Link>
-            <Link href="/create-order">
-              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">Create Order</span>
-            </Link>
-            <Link href="/orders">
-              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">My Orders</span>
-            </Link>
             <Link href="/marketplace/list">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer">List for Sale</span>
             </Link>
@@ -113,21 +104,6 @@ export function BuyerHeader() {
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-gray-200 bg-white">
             <nav className="px-2 pt-2 pb-3 space-y-1">
-              <Link href="/builders">
-                <span className="block px-3 py-2 text-base font-medium text-neutral-light hover:text-neutral hover:bg-gray-50 rounded-md cursor-pointer">
-                  Find Builders
-                </span>
-              </Link>
-              <Link href="/create-order">
-                <span className="block px-3 py-2 text-base font-medium text-neutral-light hover:text-neutral hover:bg-gray-50 rounded-md cursor-pointer">
-                  Create Order
-                </span>
-              </Link>
-              <Link href="/orders">
-                <span className="block px-3 py-2 text-base font-medium text-neutral-light hover:text-neutral hover:bg-gray-50 rounded-md cursor-pointer">
-                  My Orders
-                </span>
-              </Link>
               <Link href="/marketplace/list">
                 <span className="block px-3 py-2 text-base font-medium text-neutral-light hover:text-neutral hover:bg-gray-50 rounded-md cursor-pointer">
                   List for Sale
