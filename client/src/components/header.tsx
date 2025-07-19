@@ -20,13 +20,13 @@ export function Header() {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link href="/">
-            <div className="flex items-center cursor-pointer">
+            <a className="flex items-center cursor-pointer">
               <Hammer className="h-8 w-8 text-wood mr-3" />
               <div className="flex items-center space-x-1">
                 <span className="text-xl font-display text-neutral">Built</span>
                 <span className="text-lg font-cursive text-primary ml-1">in by for</span>
               </div>
-            </div>
+            </a>
           </Link>
           
           {/* Desktop Navigation */}
