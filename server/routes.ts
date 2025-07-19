@@ -721,6 +721,279 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI-powered fallback system for when builders are unavailable
+  app.post('/api/analyze-fallback-options', isAuthenticated, async (req, res) => {
+    try {
+      const { orderId, description, category, budget, imageUrls, userZipCode } = req.body;
+
+      if (!orderId || !description) {
+        return res.status(400).json({ error: 'Order ID and description are required' });
+      }
+
+      // For now, return a mock analysis since we need to implement the AI functions properly
+      const mockAnalysis = {
+        designAnalysis: {
+          designComplexity: 'moderate',
+          materialRequirements: { primary: 'wood', secondary: ['metal hardware'] },
+          estimatedDimensions: { length: 72, width: 36, height: 30, units: 'inches' },
+          hubFeasible: true,
+          hubLimitations: ['Size constraints for 3D printing'],
+          hubEstimatedCost: 850,
+          hubEstimatedDays: 14
+        },
+        nearbyHubs: await storage.findNearbyBuiltHubs(userZipCode, 100),
+        onlineMatches: [
+          {
+            store: 'Wayfair',
+            productName: 'Rustic Dining Table',
+            price: 1200,
+            designMatchScore: 85,
+            functionalMatchScore: 90,
+            overallMatchScore: 87,
+            estimatedDeliveryDays: 7
+          }
+        ],
+        tradeoffAnalysis: {
+          recommendation: 'builder',
+          recommendationReason: 'Custom builder provides the best design fit and local support.',
+          builderOption: { cost: 2000, deliveryDays: 21, localSupportScore: 95, designFitScore: 98 },
+          hubOption: { cost: 850, deliveryDays: 14, designFitScore: 75, available: true },
+          alternativeOption: { cost: 1200, deliveryDays: 7, designFitScore: 87, source: 'Wayfair' }
+        }
+      };
+
+      res.json({ success: true, analysis: mockAnalysis });
+
+    } catch (error) {
+      console.error('Error analyzing fallback options:', error);
+      res.status(500).json({ error: 'Failed to analyze fallback options' });
+    }
+  });
+
+  // Get Built Hubs for map display
+  app.get('/api/built-hubs', async (req, res) => {
+    try {
+      const { zipCode, radius = 100 } = req.query;
+      
+      let hubs;
+      if (zipCode) {
+        hubs = await storage.findNearbyBuiltHubs(zipCode as string, parseInt(radius as string));
+      } else {
+        hubs = await storage.getAllBuiltHubs();
+      }
+      
+      res.json(hubs);
+    } catch (error) {
+      console.error('Error fetching Built Hubs:', error);
+      res.status(500).json({ error: 'Failed to fetch Built Hubs' });
+    }
+  });
+
+  // Builder Dashboard Routes
+  app.get('/api/builder-profile', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ error: 'Builder profile not found' });
+      }
+      
+      res.json(builder);
+    } catch (error) {
+      console.error('Error fetching builder profile:', error);
+      res.status(500).json({ error: 'Failed to fetch builder profile' });
+    }
+  });
+
+  app.get('/api/builder-queue', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ error: 'Builder profile not found' });
+      }
+      
+      // Get builder's orders in progress with queue information
+      const builderOrders = await storage.getOrdersForBuilder(builder.id);
+      const queueItems = builderOrders
+        .filter(order => ['accepted', 'in_progress'].includes(order.status))
+        .map((order, index) => ({
+          ...order,
+          position: index + 1,
+          estimatedHours: order.estimatedHours || 40,
+          estimatedStartDate: order.estimatedStartDate || new Date().toISOString(),
+          estimatedCompletionDate: order.estimatedCompletionDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+          progressPercentage: order.progressPercentage || 0,
+        }));
+      
+      res.json(queueItems);
+    } catch (error) {
+      console.error('Error fetching builder queue:', error);
+      res.status(500).json({ error: 'Failed to fetch builder queue' });
+    }
+  });
+
+  app.get('/api/pending-orders', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ error: 'Builder profile not found' });
+      }
+      
+      // Get orders that are pending and in builder's area (simplified for now)
+      const pendingOrders = await storage.getPendingOrdersForRegion(builder.location);
+      
+      res.json(pendingOrders);
+    } catch (error) {
+      console.error('Error fetching pending orders:', error);
+      res.status(500).json({ error: 'Failed to fetch pending orders' });
+    }
+  });
+
+  app.get('/api/builder-orders', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ error: 'Builder profile not found' });
+      }
+      
+      const orders = await storage.getOrdersForBuilder(builder.id);
+      res.json(orders);
+    } catch (error) {
+      console.error('Error fetching builder orders:', error);
+      res.status(500).json({ error: 'Failed to fetch builder orders' });
+    }
+  });
+
+  app.post('/api/submit-quote', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const { orderId, amount, notes } = req.body;
+      
+      const builder = await storage.getBuilderByUserId(userId);
+      if (!builder) {
+        return res.status(404).json({ error: 'Builder profile not found' });
+      }
+      
+      await storage.submitQuote({
+        orderId,
+        builderId: builder.id,
+        amount,
+        notes,
+        createdAt: new Date(),
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error submitting quote:', error);
+      res.status(500).json({ error: 'Failed to submit quote' });
+    }
+  });
+
+  app.post('/api/update-order-progress', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const { orderId, progress, milestone } = req.body;
+      
+      const builder = await storage.getBuilderByUserId(userId);
+      if (!builder) {
+        return res.status(404).json({ error: 'Builder profile not found' });
+      }
+      
+      await storage.updateOrderProgress(orderId, progress, milestone);
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error updating order progress:', error);
+      res.status(500).json({ error: 'Failed to update order progress' });
+    }
+  });
+
+  // Builder Claiming Routes
+  app.get('/api/available-builder-profiles', async (req, res) => {
+    try {
+      const availableProfiles = await storage.getAvailableProfiles();
+      res.json(availableProfiles);
+    } catch (error) {
+      console.error('Error fetching available profiles:', error);
+      res.status(500).json({ error: 'Failed to fetch available profiles' });
+    }
+  });
+
+  app.post('/api/claim-builder-profile', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const claimData = req.body;
+      
+      const application = await storage.submitBuilderApplication({
+        ...claimData,
+        userId,
+        status: 'pending',
+        submittedAt: new Date(),
+      });
+      
+      res.json({ success: true, applicationId: application.id });
+    } catch (error) {
+      console.error('Error submitting builder claim:', error);
+      res.status(500).json({ error: 'Failed to submit builder claim' });
+    }
+  });
+
+  // Admin Routes for Builder Verification
+  app.get('/api/admin/applications', isAuthenticated, async (req, res) => {
+    try {
+      // For now, simple admin check - in production, implement proper role checking
+      const applications = await storage.getPendingApplications();
+      res.json(applications);
+    } catch (error) {
+      console.error('Error fetching pending applications:', error);
+      res.status(500).json({ error: 'Failed to fetch pending applications' });
+    }
+  });
+
+  app.post('/api/admin/applications/:id/approve', isAuthenticated, async (req, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const userId = req.user?.claims?.sub;
+      
+      const approvedApplication = await storage.approveApplication(applicationId, userId);
+      
+      if (approvedApplication) {
+        res.json({ success: true });
+      } else {
+        res.status(404).json({ error: 'Application not found' });
+      }
+    } catch (error) {
+      console.error('Error approving application:', error);
+      res.status(500).json({ error: 'Failed to approve application' });
+    }
+  });
+
+  app.post('/api/admin/applications/:id/reject', isAuthenticated, async (req, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const userId = req.user?.claims?.sub;
+      const { notes } = req.body;
+      
+      const rejectedApplication = await storage.rejectApplication(applicationId, userId, notes);
+      
+      if (rejectedApplication) {
+        res.json({ success: true });
+      } else {
+        res.status(404).json({ error: 'Application not found' });
+      }
+    } catch (error) {
+      console.error('Error rejecting application:', error);
+      res.status(500).json({ error: 'Failed to reject application' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

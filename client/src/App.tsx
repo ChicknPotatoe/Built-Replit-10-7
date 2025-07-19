@@ -22,6 +22,8 @@ import Orders from "@/pages/orders";
 import Profile from "@/pages/profile";
 import Settings from "@/pages/settings";
 import BrowseFurniture from "@/pages/browse-furniture";
+import ClaimBuilderProfile from "@/pages/claim-builder-profile";
+import ClaimPending from "@/pages/claim-pending";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -32,6 +34,8 @@ function Router() {
         <>
           <Route path="/" component={Landing} />
           <Route path="/become-builder" component={BuilderSignup} />
+          <Route path="/claim-builder" component={ClaimBuilderProfile} />
+          <Route path="/claim-pending" component={ClaimPending} />
           <Route path="/test-login" component={TestLogin} />
         </>
       ) : (
@@ -45,8 +49,10 @@ function Router() {
           <Route path="/orders/:id/payments" component={PaymentMilestones} />
           <Route path="/portfolio" component={PortfolioManagement} />
           <Route path="/checkout" component={Checkout} />
-          <Route path="/dashboard" component={BuilderDashboard} />
+          <Route path="/builder-dashboard" component={BuilderDashboard} />
           <Route path="/become-builder" component={BuilderSignup} />
+          <Route path="/claim-builder" component={ClaimBuilderProfile} />
+          <Route path="/claim-pending" component={ClaimPending} />
           <Route path="/admin" component={AdminDashboard} />
           <Route path="/profile" component={Profile} />
           <Route path="/settings" component={Settings} />

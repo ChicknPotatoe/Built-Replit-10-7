@@ -58,8 +58,14 @@ export const builders = pgTable("builders", {
   isActive: boolean("is_active").default(true),
   status: varchar("status").notNull().default("identified"), // "identified" (pre-built), "verified" (approved), "pending_claim" (claim submitted), "pending_new" (new application)
   claimedAt: timestamp("claimed_at"),
+  claimedBy: varchar("claimed_by").references(() => users.id),
   instagramUrl: varchar("instagram_url"),
   foundedYear: integer("founded_year"),
+  businessPhone: varchar("business_phone"),
+  businessAddress: varchar("business_address"),
+  websiteUrl: varchar("website_url"),
+  additionalInfo: text("additional_info"),
+  adminNotes: text("admin_notes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -118,6 +124,122 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   imageUrls: text("image_urls").array(),
   isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Built Hubs - Automated manufacturing locations
+export const builtHubs = pgTable("built_hubs", {
+  id: serial("id").primaryKey(),
+  name: varchar("name").notNull(),
+  location: varchar("location").notNull(),
+  zipCode: varchar("zip_code").notNull(),
+  latitude: decimal("latitude", { precision: 10, scale: 8 }),
+  longitude: decimal("longitude", { precision: 11, scale: 8 }),
+  serviceRadius: integer("service_radius").default(50), // miles
+  capabilities: text("capabilities").array(), // "3d_printing", "cnc_cutting", "laser_cutting", "assembly"
+  materialTypes: text("material_types").array(), // "pla", "wood", "metal", "acrylic"
+  maxDimensions: jsonb("max_dimensions"), // {length: 48, width: 24, height: 12}
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// AI Design Analysis results
+export const designAnalyses = pgTable("design_analyses", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  originalDescription: text("original_description").notNull(),
+  imageUrls: text("image_urls").array(),
+  
+  // AI Analysis Results
+  designComplexity: varchar("design_complexity"), // "simple", "moderate", "complex"
+  materialRequirements: jsonb("material_requirements"),
+  estimatedDimensions: jsonb("estimated_dimensions"),
+  constructionSteps: jsonb("construction_steps"),
+  
+  // Built Hub Analysis
+  hubFeasible: boolean("hub_feasible").default(false),
+  hubLimitations: text("hub_limitations").array(),
+  hubRedesignSuggestions: text("hub_redesign_suggestions"),
+  hubEstimatedCost: decimal("hub_estimated_cost", { precision: 10, scale: 2 }),
+  hubEstimatedDays: integer("hub_estimated_days"),
+  
+  // Online Store Matches
+  onlineMatches: jsonb("online_matches"), // Array of store matches
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Builder Queue Management
+export const builderQueues = pgTable("builder_queues", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  position: integer("position").notNull(),
+  estimatedStartDate: timestamp("estimated_start_date"),
+  estimatedCompletionDate: timestamp("estimated_completion_date"),
+  estimatedHours: decimal("estimated_hours", { precision: 8, scale: 2 }),
+  
+  // Progress tracking
+  materialsOrderedDate: timestamp("materials_ordered_date"),
+  materialsReceivedDate: timestamp("materials_received_date"),
+  progressPercentage: integer("progress_percentage").default(0), // 0, 25, 50, 75, 100
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Alternative Purchase Options (online stores, local retailers)
+export const alternativeOptions = pgTable("alternative_options", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  
+  source: varchar("source").notNull(), // "wayfair", "crate_barrel", "west_elm", "local_store"
+  productName: varchar("product_name").notNull(),
+  productUrl: varchar("product_url"),
+  imageUrl: varchar("image_url"),
+  price: decimal("price", { precision: 10, scale: 2 }),
+  
+  // Matching scores
+  designMatchScore: integer("design_match_score"), // 1-100
+  functionalMatchScore: integer("functional_match_score"), // 1-100
+  overallMatchScore: integer("overall_match_score"), // 1-100
+  
+  // Logistics
+  estimatedDeliveryDays: integer("estimated_delivery_days"),
+  shippingCost: decimal("shipping_cost", { precision: 10, scale: 2 }),
+  returnPolicy: text("return_policy"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Trade-off Analysis
+export const tradeoffAnalyses = pgTable("tradeoff_analyses", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  
+  // Builder Option
+  builderEstimatedCost: decimal("builder_estimated_cost", { precision: 10, scale: 2 }),
+  builderEstimatedDays: integer("builder_estimated_days"),
+  builderQueuePosition: integer("builder_queue_position"),
+  builderLocalSupportScore: integer("builder_local_support_score"), // 1-100
+  builderDesignFitScore: integer("builder_design_fit_score"), // 1-100
+  
+  // Built Hub Option
+  hubEstimatedCost: decimal("hub_estimated_cost", { precision: 10, scale: 2 }),
+  hubEstimatedDays: integer("hub_estimated_days"),
+  hubDesignFitScore: integer("hub_design_fit_score"), // 1-100
+  hubAvailable: boolean("hub_available").default(false),
+  
+  // Best Alternative Option
+  alternativeEstimatedCost: decimal("alternative_estimated_cost", { precision: 10, scale: 2 }),
+  alternativeEstimatedDays: integer("alternative_estimated_days"),
+  alternativeDesignFitScore: integer("alternative_design_fit_score"), // 1-100
+  alternativeSource: varchar("alternative_source"),
+  
+  // Overall Recommendations
+  recommendedOption: varchar("recommended_option"), // "builder", "hub", "alternative"
+  recommendationReason: text("recommendation_reason"),
+  
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -193,6 +315,27 @@ export const furnitureRatingsRelations = relations(furnitureRatings, ({ one }) =
   user: one(users, { fields: [furnitureRatings.userId], references: [users.id] }),
 }));
 
+export const builtHubsRelations = relations(builtHubs, ({ many }) => ({
+  designAnalyses: many(designAnalyses),
+}));
+
+export const designAnalysesRelations = relations(designAnalyses, ({ one }) => ({
+  order: one(orders, { fields: [designAnalyses.orderId], references: [orders.id] }),
+}));
+
+export const builderQueuesRelations = relations(builderQueues, ({ one }) => ({
+  builder: one(builders, { fields: [builderQueues.builderId], references: [builders.id] }),
+  order: one(orders, { fields: [builderQueues.orderId], references: [orders.id] }),
+}));
+
+export const alternativeOptionsRelations = relations(alternativeOptions, ({ one }) => ({
+  order: one(orders, { fields: [alternativeOptions.orderId], references: [orders.id] }),
+}));
+
+export const tradeoffAnalysesRelations = relations(tradeoffAnalyses, ({ one }) => ({
+  order: one(orders, { fields: [tradeoffAnalyses.orderId], references: [orders.id] }),
+}));
+
 // Schemas
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -254,6 +397,44 @@ export const insertFurnitureRatingSchema = createInsertSchema(furnitureRatings).
 
 export type InsertFurnitureRating = z.infer<typeof insertFurnitureRatingSchema>;
 export type FurnitureRating = typeof furnitureRatings.$inferSelect;
+
+// New table schemas and types
+export const insertBuiltHubSchema = createInsertSchema(builtHubs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertDesignAnalysisSchema = createInsertSchema(designAnalyses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertBuilderQueueSchema = createInsertSchema(builderQueues).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAlternativeOptionSchema = createInsertSchema(alternativeOptions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertTradeoffAnalysisSchema = createInsertSchema(tradeoffAnalyses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type BuiltHub = typeof builtHubs.$inferSelect;
+export type InsertBuiltHub = z.infer<typeof insertBuiltHubSchema>;
+export type DesignAnalysis = typeof designAnalyses.$inferSelect;
+export type InsertDesignAnalysis = z.infer<typeof insertDesignAnalysisSchema>;
+export type BuilderQueue = typeof builderQueues.$inferSelect;
+export type InsertBuilderQueue = z.infer<typeof insertBuilderQueueSchema>;
+export type AlternativeOption = typeof alternativeOptions.$inferSelect;
+export type InsertAlternativeOption = z.infer<typeof insertAlternativeOptionSchema>;
+export type TradeoffAnalysis = typeof tradeoffAnalyses.$inferSelect;
+export type InsertTradeoffAnalysis = z.infer<typeof insertTradeoffAnalysisSchema>;
 
 // Builder applications/claims awaiting admin approval
 export const builderApplications = pgTable("builder_applications", {

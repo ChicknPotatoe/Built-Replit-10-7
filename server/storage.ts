@@ -8,6 +8,10 @@ import {
   reviews,
   builderApplications,
   furnitureRatings,
+  builtHubs,
+  designAnalyses,
+  alternativeOptions,
+  tradeoffAnalyses,
   type User,
   type UpsertUser,
   type Builder,
@@ -24,6 +28,12 @@ import {
   type InsertReview,
   type BuilderApplication,
   type InsertBuilderApplication,
+  type FurnitureRating,
+  type InsertFurnitureRating,
+  type BuiltHub,
+  type DesignAnalysis,
+  type AlternativeOption,
+  type TradeoffAnalysis,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, sql, like, or } from "drizzle-orm";
@@ -80,6 +90,26 @@ export interface IStorage {
   // Furniture rating operations
   createFurnitureRating(rating: any): Promise<any>;
   getFurnitureRatings(userId: string): Promise<any[]>;
+  
+  // Built Hub operations
+  getAllBuiltHubs(): Promise<BuiltHub[]>;
+  findNearbyBuiltHubs(zipCode: string, radius: number): Promise<BuiltHub[]>;
+  getBuiltHub(id: number): Promise<BuiltHub | undefined>;
+  
+  // Fallback analysis operations
+  getFallbackAnalysis(orderId: string): Promise<{
+    designAnalysis: DesignAnalysis | null;
+    alternativeOptions: AlternativeOption[];
+    tradeoffAnalysis: TradeoffAnalysis | null;
+  } | null>;
+  
+  // Helper operations for proximity calculations
+  findNearbyBuilders(zipCode: string, radius: number): Promise<Builder[]>;
+  
+  // Builder queue management
+  getPendingOrdersForRegion(location: string): Promise<Order[]>;
+  submitQuote(quote: any): Promise<any>;
+  updateOrderProgress(orderId: string, progress: number, milestone?: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -118,17 +148,26 @@ export class DatabaseStorage implements IStorage {
 
   // Builder operations
   async getBuilders(zipCode?: string, radius?: number, maturity?: string): Promise<Builder[]> {
-    let query = db.select().from(builders).where(eq(builders.isActive, true));
+    // Only return verified and active builders
+    let whereConditions = [
+      eq(builders.isActive, true),
+      eq(builders.verified, true),
+      eq(builders.status, 'verified')
+    ];
     
     if (zipCode) {
-      query = query.where(eq(builders.zipCode, zipCode));
+      whereConditions.push(eq(builders.zipCode, zipCode));
     }
     
     if (maturity) {
-      query = query.where(eq(builders.maturity, maturity));
+      whereConditions.push(eq(builders.maturity, maturity));
     }
     
-    return await query.orderBy(desc(builders.rating));
+    return await db
+      .select()
+      .from(builders)
+      .where(and(...whereConditions))
+      .orderBy(desc(builders.rating));
   }
 
   async getBuilder(id: number): Promise<Builder | undefined> {
@@ -596,6 +635,223 @@ export class DatabaseStorage implements IStorage {
         reviewCount: result.count || 0
       })
       .where(eq(builders.id, builderId));
+  }
+
+  // Built Hub operations
+  async getAllBuiltHubs(): Promise<BuiltHub[]> {
+    const hubs = await db.select().from(builtHubs).where(eq(builtHubs.isActive, true));
+    return hubs;
+  }
+
+  async findNearbyBuiltHubs(zipCode: string, radius: number): Promise<BuiltHub[]> {
+    // For now, return all hubs (in production, implement proper geo-distance calculation)
+    const hubs = await db.select().from(builtHubs).where(eq(builtHubs.isActive, true));
+    
+    // TODO: Implement proper distance calculation based on zipCode and radius
+    // This would require a geo-coding service to convert zip codes to lat/long
+    // and then calculate distances using the Haversine formula
+    
+    return hubs;
+  }
+
+  async getBuiltHub(id: number): Promise<BuiltHub | undefined> {
+    const [hub] = await db.select().from(builtHubs).where(eq(builtHubs.id, id));
+    return hub;
+  }
+
+  // Fallback analysis operations
+  async getFallbackAnalysis(orderId: string): Promise<{
+    designAnalysis: DesignAnalysis | null;
+    alternativeOptions: AlternativeOption[];
+    tradeoffAnalysis: TradeoffAnalysis | null;
+  } | null> {
+    try {
+      // Get design analysis
+      const [designAnalysis] = await db
+        .select()
+        .from(designAnalyses)
+        .where(eq(designAnalyses.orderId, orderId));
+
+      // Get alternative options
+      const alternatives = await db
+        .select()
+        .from(alternativeOptions)
+        .where(eq(alternativeOptions.orderId, orderId));
+
+      // Get tradeoff analysis
+      const [tradeoffAnalysis] = await db
+        .select()
+        .from(tradeoffAnalyses)
+        .where(eq(tradeoffAnalyses.orderId, orderId));
+
+      return {
+        designAnalysis: designAnalysis || null,
+        alternativeOptions: alternatives,
+        tradeoffAnalysis: tradeoffAnalysis || null,
+      };
+    } catch (error) {
+      console.error('Error fetching fallback analysis:', error);
+      return null;
+    }
+  }
+
+  // Helper operations for proximity calculations
+  async findNearbyBuilders(zipCode: string, radius: number): Promise<Builder[]> {
+    // For now, return active builders (in production, implement proper geo-distance calculation)
+    const nearbyBuilders = await db
+      .select()
+      .from(builders)
+      .where(and(
+        eq(builders.isActive, true),
+        eq(builders.status, 'verified')
+      ))
+      .limit(10); // Limit to top 10 for performance
+
+    return nearbyBuilders;
+  }
+
+  // Builder queue management
+  async getPendingOrdersForRegion(location: string): Promise<Order[]> {
+    // Get orders that are pending and in similar location
+    const pendingOrders = await db
+      .select({
+        id: orders.id,
+        title: orders.title,
+        description: orders.description,
+        status: orders.status,
+        budget: orders.budget,
+        createdAt: orders.createdAt,
+        buyer: {
+          firstName: users.firstName,
+          lastName: users.lastName,
+        }
+      })
+      .from(orders)
+      .leftJoin(users, eq(orders.buyerId, users.id))
+      .where(eq(orders.status, 'pending'))
+      .orderBy(desc(orders.createdAt))
+      .limit(20);
+
+    return pendingOrders;
+  }
+
+  async submitQuote(quoteData: any): Promise<any> {
+    // For now, update order status to 'quoted' and store quote info
+    // In a full implementation, we'd have a separate quotes table
+    await db
+      .update(orders)
+      .set({
+        status: 'quoted',
+        builderId: quoteData.builderId,
+        quotedAmount: quoteData.amount,
+        builderNotes: quoteData.notes,
+        quotedAt: new Date(),
+      })
+      .where(eq(orders.id, quoteData.orderId));
+
+    return { success: true };
+  }
+
+  async updateOrderProgress(orderId: string, progress: number, milestone?: string): Promise<void> {
+    // Update order progress and status
+    let status = 'in_progress';
+    if (progress === 100) {
+      status = 'completed';
+    } else if (progress > 0) {
+      status = 'in_progress';
+    }
+
+    await db
+      .update(orders)
+      .set({
+        progressPercentage: progress,
+        status: status,
+        updatedAt: new Date(),
+      })
+      .where(eq(orders.id, orderId));
+
+    // Create order update record
+    if (milestone) {
+      await this.createOrderUpdate({
+        orderId,
+        message: `Progress updated to ${progress}% - ${milestone}`,
+        status: milestone,
+        createdAt: new Date(),
+      });
+    }
+  }
+
+  // Admin functions for builder verification
+  async getPendingApplications(): Promise<any[]> {
+    // Get builders with pending status (either pending_claim or pending_new)
+    const pendingBuilders = await db
+      .select({
+        id: builders.id,
+        businessName: builders.businessName,
+        businessLocation: builders.businessLocation,
+        businessPhone: builders.businessPhone,
+        instagramUrl: builders.instagramUrl,
+        status: builders.status,
+        submittedAt: builders.updatedAt,
+        claimedBy: users.firstName
+      })
+      .from(builders)
+      .leftJoin(users, eq(builders.claimedBy, users.id))
+      .where(or(
+        eq(builders.status, 'pending_claim'),
+        eq(builders.status, 'pending_new')
+      ))
+      .orderBy(desc(builders.updatedAt));
+
+    return pendingBuilders;
+  }
+
+  async approveApplication(applicationId: number, adminUserId: string): Promise<boolean> {
+    try {
+      await db
+        .update(builders)
+        .set({
+          status: 'verified',
+          verified: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(builders.id, applicationId));
+
+      return true;
+    } catch (error) {
+      console.error('Error approving application:', error);
+      return false;
+    }
+  }
+
+  async rejectApplication(applicationId: number, adminUserId: string, notes: string): Promise<boolean> {
+    try {
+      await db
+        .update(builders)
+        .set({
+          status: 'identified',
+          adminNotes: notes,
+          updatedAt: new Date(),
+        })
+        .where(eq(builders.id, applicationId));
+
+      return true;
+    } catch (error) {
+      console.error('Error rejecting application:', error);
+      return false;
+    }
+  }
+  async getVerifiedBuilders(): Promise<Builder[]> {
+    // Return only verified and active builders
+    const buildersData = await db
+      .select()
+      .from(builders)
+      .where(and(
+        eq(builders.verified, true),
+        eq(builders.status, 'verified'),
+        eq(builders.isActive, true)
+      ));
+    return buildersData;
   }
 }
 
