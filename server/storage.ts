@@ -213,14 +213,20 @@ export class DatabaseStorage implements IStorage {
     const result = await db
       .select({
         id: orders.id,
-        userId: orders.buyerId,
+        buyerId: orders.buyerId,
         builderId: orders.builderId,
         title: orders.title,
         description: orders.description,
         category: orders.category,
         budget: orders.budget,
-        timeline: orders.timeline,
+        materials: orders.materials,
+        dimensions: orders.dimensions,
+        imageUrls: orders.imageUrls,
         status: orders.status,
+        quotedPrice: orders.quotedPrice,
+        finalPrice: orders.finalPrice,
+        estimatedCompletion: orders.estimatedCompletion,
+        actualCompletion: orders.actualCompletion,
         createdAt: orders.createdAt,
         updatedAt: orders.updatedAt,
         builder: {
