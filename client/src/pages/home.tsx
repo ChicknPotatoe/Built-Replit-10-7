@@ -5,10 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
 import { useAuth } from "@/hooks/useAuth";
 import { Hammer, Plus, Clock, DollarSign } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 export default function Home() {
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
 
 
   const { data: orders, isLoading: ordersLoading } = useQuery({
@@ -106,12 +107,13 @@ export default function Home() {
                     <Hammer className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                     <h3 className="text-lg font-semibold text-neutral mb-2">No orders yet</h3>
                     <p className="text-neutral-light mb-4">Start by creating your first furniture request</p>
-                    <Link href="/create-order">
-                      <Button className="bg-primary hover:bg-primary/90">
-                        <Plus className="h-4 w-4 mr-2" />
-                        Create New Order
-                      </Button>
-                    </Link>
+                    <Button 
+                      className="bg-primary hover:bg-primary/90"
+                      onClick={() => setLocation("/create-order")}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create New Order
+                    </Button>
                   </CardContent>
                 </Card>
               )}
