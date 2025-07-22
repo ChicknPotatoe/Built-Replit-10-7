@@ -224,21 +224,17 @@ export default function Landing() {
               
               {/* Simple Process Steps */}
               <div className="grid grid-cols-4 gap-8 max-w-2xl text-center">
-                <div className="text-white/90">
-                  <div className="text-lg font-medium mb-2">Design</div>
-                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                <div className="text-white/90 opacity-0 animate-fade-in-1">
+                  <div className="text-lg font-medium">Design</div>
                 </div>
-                <div className="text-white/90">
-                  <div className="text-lg font-medium mb-2">Connect</div>
-                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                <div className="text-white/90 opacity-0 animate-fade-in-2">
+                  <div className="text-lg font-medium">Connect</div>
                 </div>
-                <div className="text-white/90">
-                  <div className="text-lg font-medium mb-2">Build</div>
-                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                <div className="text-white/90 opacity-0 animate-fade-in-3">
+                  <div className="text-lg font-medium">Build</div>
                 </div>
-                <div className="text-white/90">
-                  <div className="text-lg font-medium mb-2">Deliver</div>
-                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                <div className="text-white/90 opacity-0 animate-fade-in-4">
+                  <div className="text-lg font-medium">Deliver</div>
                 </div>
               </div>
             </div>
