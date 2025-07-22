@@ -85,7 +85,7 @@ export default function AuthPage() {
               
               <CardContent className="space-y-6">
                 <Button
-                  onClick={() => loginWithRedirect()}
+                  onClick={() => window.location.href = "/api/login"}
                   className="w-full h-12 bg-primary hover:bg-primary-dark text-white font-body font-medium text-base transition-all duration-200 rounded-lg shadow-sm"
                 >
                   Continue with Email
@@ -101,7 +101,7 @@ export default function AuthPage() {
                 </div>
 
                 <Button
-                  onClick={() => loginWithRedirect()}
+                  onClick={() => window.location.href = "/api/login"}
                   variant="outline"
                   className="w-full h-12 border-stone-300 hover:border-stone-400 text-neutral font-body font-medium text-base transition-all duration-200 rounded-lg"
                 >
@@ -115,7 +115,7 @@ export default function AuthPage() {
                 </Button>
 
                 <Button
-                  onClick={() => loginWithRedirect()}
+                  onClick={() => window.location.href = "/api/login"}
                   variant="outline"
                   className="w-full h-12 border-stone-300 hover:border-stone-400 text-neutral font-body font-medium text-base transition-all duration-200 rounded-lg"
                 >
