@@ -580,9 +580,10 @@ export default function Landing() {
                 </div>
                 <Button
                   onClick={handleBrowseMarketplace}
-                  className="bg-primary hover:bg-primary/90 text-white px-8 py-3 rounded-lg font-medium whitespace-nowrap"
+                  variant="outline"
+                  className="text-blue-600 border-blue-600 hover:bg-blue-50 hover:border-blue-700 px-8 py-3 rounded-lg font-medium whitespace-nowrap"
                 >
-                  Browse Nearby Listings
+                  Browse
                 </Button>
               </div>
               

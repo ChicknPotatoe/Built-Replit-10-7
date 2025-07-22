@@ -1,251 +1,410 @@
-import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UnifiedHeader } from "@/components/unified-header";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
-import { MapPin, Search, Filter, Heart, MessageSquare, Truck, Package } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { MarketplaceListing } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
+import { Wrapper, Status } from '@googlemaps/react-wrapper';
+import { MapPin, Star, Filter, Grid, List, Search, Heart, MessageCircle } from "lucide-react";
 
-export default function MarketplaceBrowse() {
-  const [location] = useLocation();
-  const { toast } = useToast();
-  
-  // Extract zip code from URL query params
-  const urlParams = new URLSearchParams(window.location.search);
-  const initialZipCode = urlParams.get('zipCode') || '';
-  
-  const [zipCode, setZipCode] = useState(initialZipCode);
-  const [category, setCategory] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
+interface MarketplaceListing {
+  id: string;
+  title: string;
+  price: number;
+  location: string;
+  latitude: number;
+  longitude: number;
+  images: string[];
+  seller: string;
+  rating: number;
+  description: string;
+  category: string;
+  condition: string;
+  dimensions: string;
+  materials: string[];
+  deliveryOptions: string[];
+  distance: string;
+}
 
-  const { data: listings, isLoading, error } = useQuery({
-    queryKey: ["/api/marketplace/listings", { zipCode, category }],
-    queryFn: () => apiRequest("GET", `/api/marketplace/listings?zipCode=${zipCode}&category=${category}`),
-    enabled: !!zipCode,
+interface MarketplaceBrowseProps {
+  zipCode?: string;
+}
+
+// Mock listings data - replace with real API data
+const mockListings: MarketplaceListing[] = [
+  {
+    id: "1",
+    title: "Handcrafted Oak Dining Table",
+    price: 1200,
+    location: "Brooklyn, NY",
+    latitude: 40.6782,
+    longitude: -73.9442,
+    images: [
+      "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&h=300&fit=crop",
+      "https://images.unsplash.com/photo-1506439773649-6e0eb8cfb237?w=400&h=300&fit=crop"
+    ],
+    seller: "WoodCraft Brooklyn",
+    rating: 4.8,
+    description: "Beautiful solid oak dining table, seats 6 comfortably",
+    category: "Dining",
+    condition: "New",
+    dimensions: "72\" x 36\" x 30\"",
+    materials: ["Oak", "Steel"],
+    deliveryOptions: ["Local Delivery", "Pickup"],
+    distance: "2.3 miles"
+  },
+  {
+    id: "2",
+    title: "Custom Walnut Bookshelf",
+    price: 800,
+    location: "Manhattan, NY",
+    latitude: 40.7831,
+    longitude: -73.9712,
+    images: [
+      "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=400&h=300&fit=crop",
+      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=300&fit=crop"
+    ],
+    seller: "Manhattan Makers",
+    rating: 4.9,
+    description: "Custom walnut bookshelf with adjustable shelves",
+    category: "Storage",
+    condition: "New",
+    dimensions: "84\" x 36\" x 12\"",
+    materials: ["Walnut"],
+    deliveryOptions: ["Local Delivery", "Pickup"],
+    distance: "5.1 miles"
+  },
+  {
+    id: "3",
+    title: "Rustic Coffee Table",
+    price: 450,
+    location: "Queens, NY",
+    latitude: 40.7282,
+    longitude: -73.7949,
+    images: [
+      "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&h=300&fit=crop"
+    ],
+    seller: "Queens Woodworks",
+    rating: 4.6,
+    description: "Rustic reclaimed wood coffee table with industrial legs",
+    category: "Living Room",
+    condition: "New",
+    dimensions: "48\" x 24\" x 18\"",
+    materials: ["Reclaimed Wood", "Steel"],
+    deliveryOptions: ["Pickup"],
+    distance: "8.7 miles"
+  }
+];
+
+function MapComponent({ listings, selectedListing, onListingSelect }: {
+  listings: MarketplaceListing[];
+  selectedListing: MarketplaceListing | null;
+  onListingSelect: (listing: MarketplaceListing) => void;
+}) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [markers, setMarkers] = useState<google.maps.Marker[]>([]);
+
+  useEffect(() => {
+    if (!mapRef.current || !window.google) return;
+
+    const mapInstance = new window.google.maps.Map(mapRef.current, {
+      center: { lat: 40.7128, lng: -74.0060 },
+      zoom: 11,
+      styles: [
+        {
+          featureType: "poi",
+          elementType: "labels",
+          stylers: [{ visibility: "off" }]
+        }
+      ]
+    });
+
+    setMap(mapInstance);
+  }, []);
+
+  useEffect(() => {
+    if (!map || !listings.length) return;
+
+    // Clear existing markers
+    markers.forEach(marker => marker.setMap(null));
+
+    // Create new markers
+    const newMarkers = listings.map(listing => {
+      const marker = new window.google.maps.Marker({
+        position: { lat: listing.latitude, lng: listing.longitude },
+        map,
+        title: listing.title,
+        icon: {
+          url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+            <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="20" cy="20" r="18" fill="${selectedListing?.id === listing.id ? '#3B82F6' : '#10B981'}" stroke="white" stroke-width="2"/>
+              <text x="20" y="26" text-anchor="middle" fill="white" font-size="12" font-weight="bold">$${Math.round(listing.price/100)}</text>
+            </svg>
+          `)}`,
+          scaledSize: new window.google.maps.Size(40, 40)
+        }
+      });
+
+      marker.addListener('click', () => {
+        onListingSelect(listing);
+      });
+
+      return marker;
+    });
+
+    setMarkers(newMarkers);
+
+    // Fit bounds to show all markers
+    if (newMarkers.length > 0) {
+      const bounds = new window.google.maps.LatLngBounds();
+      newMarkers.forEach(marker => {
+        const position = marker.getPosition();
+        if (position) bounds.extend(position);
+      });
+      map.fitBounds(bounds);
+    }
+  }, [map, listings, selectedListing]);
+
+  return <div ref={mapRef} className="w-full h-full min-h-[400px]" />;
+}
+
+export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrowseProps) {
+  const [searchZip, setSearchZip] = useState(zipCode);
+  const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [showFilters, setShowFilters] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 2000]);
+  const [sortBy, setSortBy] = useState<string>('distance');
+
+  // Load marketplace listings from API
+  const { data: listings = mockListings, isLoading } = useQuery({
+    queryKey: ['/api/marketplace/listings', searchZip],
+    enabled: !!searchZip,
   });
 
-  const categories = [
-    'All',
-    'Tables',
-    'Chairs', 
-    'Cabinets',
-    'Shelving',
-    'Beds',
-    'Desks',
-    'Storage',
-    'Other'
-  ];
-
-  const filteredListings = listings?.filter((listing: MarketplaceListing) => {
-    if (!searchTerm) return true;
-    return listing.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           listing.description?.toLowerCase().includes(searchTerm.toLowerCase());
-  }) || [];
-
-  const handleInquiry = async (listingId: number) => {
-    try {
-      await apiRequest("POST", "/api/marketplace/inquiries", {
-        listingId,
-        message: "Hi, I'm interested in this piece. Is it still available?",
-        sellerId: listings?.find((l: MarketplaceListing) => l.id === listingId)?.sellerId
-      });
-      
-      toast({
-        title: "Inquiry Sent",
-        description: "The seller will be notified of your interest.",
-      });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to send inquiry. Please try again.",
-        variant: "destructive",
-      });
+  const filteredListings = listings.filter(listing => {
+    if (categoryFilter !== 'all' && listing.category.toLowerCase() !== categoryFilter.toLowerCase()) {
+      return false;
     }
+    if (listing.price < priceRange[0] || listing.price > priceRange[1]) {
+      return false;
+    }
+    return true;
+  });
+
+  const sortedListings = [...filteredListings].sort((a, b) => {
+    switch (sortBy) {
+      case 'price-low':
+        return a.price - b.price;
+      case 'price-high':
+        return b.price - a.price;
+      case 'rating':
+        return b.rating - a.rating;
+      case 'distance':
+      default:
+        return parseFloat(a.distance) - parseFloat(b.distance);
+    }
+  });
+
+  const handleSearch = () => {
+    // Trigger new search with updated zip code
+    console.log('Searching for listings in:', searchZip);
+  };
+
+  const renderGoogleMap = (status: Status) => {
+    if (status === Status.LOADING) return <div className="flex items-center justify-center h-[400px]">Loading map...</div>;
+    if (status === Status.FAILURE) return <div className="flex items-center justify-center h-[400px]">Error loading map</div>;
+    return <MapComponent listings={sortedListings} selectedListing={selectedListing} onListingSelect={setSelectedListing} />;
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gray-50">
       <UnifiedHeader />
       
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header Section */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-display text-neutral mb-4">Already Built Furniture</h1>
-          <p className="text-xl text-neutral-light">
-            Discover handcrafted pieces ready for purchase near {zipCode || 'you'}
-          </p>
-        </div>
-
-        {/* Filters and Search */}
-        <div className="mb-8 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-neutral mb-2">
-                <MapPin className="h-4 w-4 inline mr-1" />
-                Location
-              </label>
-              <Input
-                type="text"
-                value={zipCode}
-                onChange={(e) => setZipCode(e.target.value)}
-                placeholder="Enter zip code"
-                className="h-10"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral mb-2">
-                <Filter className="h-4 w-4 inline mr-1" />
-                Category
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value === 'All' ? '' : e.target.value)}
-                className="w-full h-10 px-3 rounded-md border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent"
-              >
-                {categories.map(cat => (
-                  <option key={cat} value={cat === 'All' ? '' : cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-            
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-neutral mb-2">
-                <Search className="h-4 w-4 inline mr-1" />
-                Search
-              </label>
-              <Input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search furniture pieces..."
-                className="h-10"
-              />
+      <div className="pt-16">
+        {/* Header */}
+        <div className="bg-white border-b border-gray-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div>
+                <h1 className="text-3xl font-display text-neutral mb-2">Buy Already Built</h1>
+                <p className="text-neutral-light">Discover beautiful handcrafted furniture pieces ready for purchase near you</p>
+              </div>
+              
+              <div className="flex gap-3">
+                <Input
+                  placeholder="Enter ZIP code"
+                  value={searchZip}
+                  onChange={(e) => setSearchZip(e.target.value)}
+                  className="w-32"
+                />
+                <Button onClick={handleSearch} variant="outline" className="text-blue-600 border-blue-600 hover:bg-blue-50">
+                  <Search className="h-4 w-4 mr-2" />
+                  Search
+                </Button>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Results */}
-        {isLoading ? (
-          <div className="flex justify-center py-12">
-            <div className="animate-spin h-12 w-12 border-4 border-primary border-t-transparent rounded-full" />
-          </div>
-        ) : error ? (
-          <div className="text-center py-12">
-            <p className="text-red-500">Failed to load listings. Please try again.</p>
-          </div>
-        ) : !zipCode ? (
-          <div className="text-center py-12">
-            <MapPin className="h-16 w-16 text-neutral-300 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-neutral mb-2">Enter your zip code</h3>
-            <p className="text-neutral-light">We'll show you furniture available in your area</p>
-          </div>
-        ) : filteredListings.length === 0 ? (
-          <div className="text-center py-12">
-            <Package className="h-16 w-16 text-neutral-300 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-neutral mb-2">No listings found</h3>
-            <p className="text-neutral-light">Try adjusting your location or search filters</p>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredListings.map((listing: MarketplaceListing) => (
-              <Card key={listing.id} className="border border-gray-200 hover:shadow-lg transition-shadow">
-                <CardContent className="p-0">
-                  {listing.imageUrls && listing.imageUrls.length > 0 ? (
-                    <div className="aspect-[4/3] overflow-hidden rounded-t-lg">
-                      <img
-                        src={listing.imageUrls[0]}
-                        alt={listing.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ) : (
-                    <div className="aspect-[4/3] bg-gray-100 rounded-t-lg flex items-center justify-center">
-                      <Package className="h-12 w-12 text-gray-400" />
-                    </div>
-                  )}
+        {/* Content */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* Filters Sidebar */}
+            <div className="lg:col-span-3">
+              <Card className="sticky top-8">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-semibold text-neutral">Filters</h3>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowFilters(!showFilters)}
+                      className="lg:hidden"
+                    >
+                      <Filter className="h-4 w-4" />
+                    </Button>
+                  </div>
                   
-                  <div className="p-4">
-                    <div className="flex items-start justify-between mb-2">
-                      <h3 className="font-semibold text-neutral text-lg">{listing.title}</h3>
-                      <div className="text-right">
-                        <p className="text-lg font-bold text-primary">${listing.askingPrice}</p>
-                        {listing.originalPrice && (
-                          <p className="text-sm text-neutral-light line-through">
-                            Originally ${listing.originalPrice}
-                          </p>
-                        )}
-                      </div>
+                  <div className={`space-y-6 ${showFilters ? 'block' : 'hidden lg:block'}`}>
+                    <div>
+                      <label className="text-sm font-medium text-neutral mb-3 block">Category</label>
+                      <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="All Categories" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Categories</SelectItem>
+                          <SelectItem value="dining">Dining</SelectItem>
+                          <SelectItem value="living room">Living Room</SelectItem>
+                          <SelectItem value="storage">Storage</SelectItem>
+                          <SelectItem value="bedroom">Bedroom</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     
-                    {listing.category && (
-                      <Badge variant="outline" className="mb-2">
-                        {listing.category}
-                      </Badge>
-                    )}
-                    
-                    <p className="text-neutral-light text-sm mb-3 line-clamp-2">
-                      {listing.description}
-                    </p>
-                    
-                    <div className="flex items-center text-sm text-neutral-light mb-3">
-                      <MapPin className="h-4 w-4 mr-1" />
-                      {listing.zipCode}
-                    </div>
-
-                    <div className="flex items-center justify-between text-sm text-neutral-light mb-4">
-                      <div className="flex items-center">
-                        <Truck className="h-4 w-4 mr-1" />
-                        {listing.deliveryOptions?.includes('delivery') ? 'Delivery available' : 'Pick up only'}
-                      </div>
-                      <div>
-                        Built {new Date(listing.createdAt).getFullYear()}
-                      </div>
-                    </div>
-                    
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={() => handleInquiry(listing.id)}
-                        size="sm"
-                        className="flex-1"
-                      >
-                        <MessageSquare className="h-4 w-4 mr-1" />
-                        Inquire
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="px-3"
-                      >
-                        <Heart className="h-4 w-4" />
-                      </Button>
+                    <div>
+                      <label className="text-sm font-medium text-neutral mb-3 block">Sort By</label>
+                      <Select value={sortBy} onValueChange={setSortBy}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="distance">Distance</SelectItem>
+                          <SelectItem value="price-low">Price: Low to High</SelectItem>
+                          <SelectItem value="price-high">Price: High to Low</SelectItem>
+                          <SelectItem value="rating">Highest Rated</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            </div>
+
+            {/* Main Content */}
+            <div className="lg:col-span-9">
+              {/* Map Section */}
+              <Card className="mb-8">
+                <CardContent className="p-0">
+                  <div className="h-[400px] rounded-lg overflow-hidden">
+                    <Wrapper apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} render={renderGoogleMap} />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Results Header */}
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h2 className="text-xl font-semibold text-neutral">
+                    {sortedListings.length} pieces found near {searchZip}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant={viewMode === 'grid' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setViewMode('grid')}
+                  >
+                    <Grid className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === 'list' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setViewMode('list')}
+                  >
+                    <List className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Listings Grid */}
+              <div className={`grid gap-6 ${
+                viewMode === 'grid' 
+                  ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' 
+                  : 'grid-cols-1'
+              }`}>
+                {sortedListings.map((listing) => (
+                  <Card 
+                    key={listing.id} 
+                    className={`overflow-hidden cursor-pointer transition-all hover:shadow-lg ${
+                      selectedListing?.id === listing.id ? 'ring-2 ring-blue-500' : ''
+                    }`}
+                    onClick={() => setSelectedListing(listing)}
+                  >
+                    <div className="relative">
+                      <img
+                        src={listing.images[0]}
+                        alt={listing.title}
+                        className="w-full h-48 object-cover"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-2 right-2 bg-white/80 hover:bg-white"
+                      >
+                        <Heart className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-2">
+                        <h3 className="font-semibold text-neutral line-clamp-2">{listing.title}</h3>
+                        <span className="text-lg font-bold text-primary">${listing.price}</span>
+                      </div>
+                      
+                      <div className="flex items-center text-sm text-neutral-light mb-2">
+                        <MapPin className="h-3 w-3 mr-1" />
+                        <span>{listing.location} • {listing.distance}</span>
+                      </div>
+                      
+                      <div className="flex items-center mb-3">
+                        <div className="flex items-center">
+                          <Star className="h-4 w-4 text-yellow-400 fill-current" />
+                          <span className="text-sm font-medium ml-1">{listing.rating}</span>
+                        </div>
+                        <span className="text-sm text-neutral-light mx-2">•</span>
+                        <span className="text-sm text-neutral-light">{listing.seller}</span>
+                      </div>
+                      
+                      <p className="text-sm text-neutral-light mb-4 line-clamp-2">{listing.description}</p>
+                      
+                      <div className="flex gap-2">
+                        <Button size="sm" className="flex-1">
+                          <MessageCircle className="h-3 w-3 mr-1" />
+                          Inquire
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
           </div>
-        )}
-        
-        {filteredListings.length > 0 && (
-          <div className="mt-12 text-center">
-            <p className="text-neutral-light mb-4">
-              Found {filteredListings.length} piece{filteredListings.length !== 1 ? 's' : ''} near {zipCode}
-            </p>
-            <Link href="/">
-              <Button variant="outline">
-                Back to Homepage
-              </Button>
-            </Link>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );
