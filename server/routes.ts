@@ -66,6 +66,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   setupAuth0Auth(app);
 
+  // Video serving route
+  app.get('/attached_assets/:filename', (req, res) => {
+    const filename = req.params.filename;
+    const filePath = path.join(process.cwd(), 'attached_assets', filename);
+    
+    // Security check - ensure no path traversal
+    if (!filename.match(/^[a-zA-Z0-9_\-\.]+$/)) {
+      return res.status(400).send('Invalid filename');
+    }
+    
+    // Check if file exists and serve it
+    res.sendFile(filePath, {
+      headers: {
+        'Content-Type': filename.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream',
+        'Accept-Ranges': 'bytes'
+      }
+    }, (err) => {
+      if (err) {
+        console.error('Error serving video:', err);
+        res.status(404).send('Video not found');
+      }
+    });
+  });
+
   // The auth routes are handled in auth0Auth.ts
 
   // Profile routes

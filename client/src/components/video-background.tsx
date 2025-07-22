@@ -44,9 +44,19 @@ export function VideoBackground() {
         playsInline
         preload="auto"
         key={currentVideoIndex}
+        onError={(e) => console.error('Video error:', e)}
       >
         <source src={videos[currentVideoIndex]} type="video/mp4" />
       </video>
+      
+      {/* Fallback background if video fails */}
+      <div 
+        className="absolute inset-0 bg-cover bg-center"
+        style={{
+          backgroundImage: "url('https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1920&h=1080')",
+          zIndex: -1
+        }}
+      />
       
       {/* Gradient overlay */}
       <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-black/30"></div>
