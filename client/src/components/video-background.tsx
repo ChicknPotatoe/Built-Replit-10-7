@@ -6,8 +6,8 @@ const videos = [
   "/attached_assets/4957770-hd_1920_1080_25fps_1753191378898.mp4"
 ];
 
-// Static image from the 3rd video (now at index 2)
-const staticImage = "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1920&h=1080";
+// Static image - beautiful furniture workshop
+const staticImage = "/attached_assets/iStock-1479649126_1753193061035.jpg";
 
 export function VideoBackground() {
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
