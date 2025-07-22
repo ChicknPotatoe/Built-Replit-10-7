@@ -41,6 +41,11 @@
   --cream-white: hsl(45, 25%, 95%);
   --warm-gray: hsl(30, 8%, 75%);
   --deep-teal: hsl(195, 35%, 35%);
+  
+  /* Additional auth page colors */
+  --sage: hsl(160, 20%, 60%);
+  --warm-gray-50: hsl(30, 8%, 98%);
+  --primary-dark: hsl(195, 45%, 35%);
 }
 
 .dark {
@@ -99,6 +104,15 @@
     font-style: italic;
     font-weight: 400;
   }
+
+  .font-body {
+    font-family: 'Source Sans Pro', sans-serif;
+  }
+
+  .font-script {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+  }
 }
 
 @layer components {
@@ -136,6 +150,18 @@
   
   .bg-neutral {
     background-color: hsl(var(--neutral));
+  }
+
+  .bg-sage {
+    background-color: hsl(var(--sage));
+  }
+
+  .bg-primary-dark {
+    background-color: hsl(var(--primary-dark));
+  }
+
+  .text-primary-dark {
+    color: hsl(var(--primary-dark));
   }
   
   .bg-neutral-light {

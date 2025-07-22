@@ -30,6 +30,7 @@ import MarketplaceListItem from "@/pages/marketplace-list-item";
 import ClaimBuilderProfile from "@/pages/claim-builder-profile";
 import ClaimPending from "@/pages/claim-pending";
 import AuthPage from "@/pages/auth";
+import CustomAuthPage from "@/pages/auth-page";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -61,6 +62,7 @@ function Router() {
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/auth/callback" component={AuthPage} />
+      <Route path="/login" component={CustomAuthPage} />
       <Route path="/test-login" component={TestLogin} />
       <Route component={NotFound} />
     </Switch>

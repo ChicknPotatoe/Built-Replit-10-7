@@ -28,7 +28,7 @@ export default function Landing() {
   const { toast } = useToast();
 
   const handleLogin = () => {
-    window.location.href = "/api/login";
+    window.location.href = "/login";
   };
 
   const furnitureOptions = [
@@ -57,7 +57,7 @@ export default function Landing() {
       zipCode: zipCode,
       method: 'form'
     });
-    window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
+    window.location.href = `/login?redirect=/create-order?${params.toString()}`;
   };
 
   const startRecording = async () => {
@@ -125,7 +125,7 @@ export default function Landing() {
           zipCode: zipCode,
           method: 'voice'
         });
-        window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
+        window.location.href = `/login?redirect=/create-order?${params.toString()}`;
       }
     },
     onError: () => {
@@ -174,7 +174,7 @@ export default function Landing() {
       zipCode: zipCode,
       method: 'upload'
     });
-    window.location.href = `/api/login?redirect=/create-order?${params.toString()}`;
+    window.location.href = `/login?redirect=/create-order?${params.toString()}`;
   };
 
   const handleBrowseAndLikeContinue = () => {
@@ -188,7 +188,7 @@ export default function Landing() {
     }
     
     // Navigate to furniture browse page with zip code
-    window.location.href = `/api/login?redirect=/browse-furniture?zipCode=${browseZipCode}&method=browse`;
+    window.location.href = `/login?redirect=/browse-furniture?zipCode=${browseZipCode}&method=browse`;
   };
 
   const handleBrowseMarketplace = () => {
