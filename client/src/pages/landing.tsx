@@ -9,6 +9,7 @@ import { apiRequest } from "@/lib/queryClient";
 import BuilderMap from "@/components/builder-map-new";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
+import { VideoBackground } from "@/components/video-background";
 import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart } from "lucide-react";
 
 export default function Landing() {
@@ -209,10 +210,8 @@ export default function Landing() {
 
       {/* Hero Section */}
       <section className="relative">
-        <div className="h-[500px] bg-cover bg-center relative" style={{
-          backgroundImage: "url('https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1920&h=1080')"
-        }}>
-          <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-black/30"></div>
+        <div className="h-[500px] relative">
+          <VideoBackground />
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center">
             <div className="text-white max-w-3xl">
               <h1 className="text-5xl md:text-7xl font-display mb-6 leading-tight">
