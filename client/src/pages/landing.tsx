@@ -254,234 +254,298 @@ export default function Landing() {
             </p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl mx-auto">
             {/* Spell it out section */}
-            <Card className="bg-white shadow-lg border border-gray-100 h-full">
-              <CardContent className="p-6">
-                <div className="text-center mb-4">
-                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                    <PenTool className="h-6 w-6 text-primary" />
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-0">
+                <button
+                  onClick={() => setExpandedOption(expandedOption === 'spell' ? null : 'spell')}
+                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mr-4">
+                      <PenTool className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Spell it out</h3>
+                      <p className="text-neutral-light mt-1">Select furniture type and add details</p>
+                    </div>
                   </div>
-                  <h3 className="text-xl font-display text-neutral mb-2">Spell it out</h3>
-                  <p className="text-neutral-light text-sm">Select furniture type and add details</p>
-                </div>
+                  {expandedOption === 'spell' ? (
+                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
                 
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2">
-                    {furnitureOptions.slice(0, 6).map((option) => {
-                      const IconComponent = option.icon;
-                      return (
-                        <button
-                          key={option.id}
-                          onClick={() => handleFurnitureSelect(option.id)}
-                          className={`p-3 rounded-lg border transition-all hover:shadow-sm ${
-                            selectedFurniture === option.id
-                              ? 'border-primary/50 bg-primary/5 text-primary'
-                              : 'border-gray-200 hover:border-primary/30 text-gray-600 hover:text-primary'
-                          }`}
-                        >
-                          <IconComponent className="h-5 w-5 mx-auto mb-1" />
-                          <span className="text-xs font-medium">{option.label}</span>
-                        </button>
-                      );
-                    })}
+                {expandedOption === 'spell' && (
+                  <div className="px-6 pb-6 border-t border-gray-100">
+                    <div className="pt-6 space-y-4">
+                      <div className="grid grid-cols-3 gap-3">
+                        {furnitureOptions.map((option) => {
+                          const IconComponent = option.icon;
+                          return (
+                            <button
+                              key={option.id}
+                              onClick={() => handleFurnitureSelect(option.id)}
+                              className={`p-4 rounded-lg border transition-all hover:shadow-sm ${
+                                selectedFurniture === option.id
+                                  ? 'border-primary/50 bg-primary/5 text-primary'
+                                  : 'border-gray-200 hover:border-primary/30 text-gray-600 hover:text-primary'
+                              }`}
+                            >
+                              <IconComponent className="h-6 w-6 mx-auto mb-2" />
+                              <span className="text-sm font-medium">{option.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      
+                      <Input
+                        placeholder="Enter ZIP code"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                      />
+                      
+                      <Button 
+                        onClick={handleSpellItOutContinue}
+                        variant="outline"
+                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                      >
+                        Continue
+                      </Button>
+                    </div>
                   </div>
-                  
-                  <Input
-                    placeholder="Enter ZIP code"
-                    value={zipCode}
-                    onChange={(e) => setZipCode(e.target.value)}
-                    className="h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary text-sm"
-                  />
-                  
-                  <Button 
-                    onClick={handleSpellItOutContinue}
-                    variant="outline"
-                    className="w-full h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50 text-sm"
-                  >
-                    Continue
-                  </Button>
-                </div>
+                )}
               </CardContent>
             </Card>
             
             {/* Voice Request Section */}
-            <Card className="bg-white shadow-lg border border-gray-100 h-full">
-              <CardContent className="p-6">
-                <div className="text-center mb-4">
-                  <div className="w-12 h-12 rounded-full bg-secondary/10 flex items-center justify-center mx-auto mb-3">
-                    <Mic className="h-6 w-6 text-secondary" />
-                  </div>
-                  <h3 className="text-xl font-display text-neutral mb-2">Voice request</h3>
-                  <p className="text-neutral-light text-sm">Tell us what you're looking for</p>
-                </div>
-                
-                <div className="space-y-3">
-                  <div className="flex items-center justify-center">
-                    <button
-                      onClick={isRecording ? stopRecording : startRecording}
-                      className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
-                        isRecording 
-                          ? 'bg-red-500 hover:bg-red-600 pulse' 
-                          : 'bg-secondary hover:bg-secondary/90'
-                      }`}
-                      disabled={isProcessing}
-                    >
-                      {isProcessing ? (
-                        <Loader2 className="h-6 w-6 text-white animate-spin" />
-                      ) : isRecording ? (
-                        <MicOff className="h-6 w-6 text-white" />
-                      ) : (
-                        <Mic className="h-6 w-6 text-white" />
-                      )}
-                    </button>
-                  </div>
-                  
-                  <div className="text-center">
-                    <p className="text-xs text-gray-600">
-                      {isRecording 
-                        ? "Recording..." 
-                        : isProcessing 
-                        ? "Processing..." 
-                        : "Click to record"
-                      }
-                    </p>
-                  </div>
-                  
-                  {transcription && (
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                      <p className="text-xs text-gray-700">"{transcription}"</p>
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-0">
+                <button
+                  onClick={() => setExpandedOption(expandedOption === 'voice' ? null : 'voice')}
+                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-secondary/10 flex items-center justify-center mr-4">
+                      <Mic className="h-6 w-6 text-secondary" />
                     </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Voice request</h3>
+                      <p className="text-neutral-light mt-1">Tell us what you're looking for</p>
+                    </div>
+                  </div>
+                  {expandedOption === 'voice' ? (
+                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-gray-400" />
                   )}
-                  
-                  <Input
-                    placeholder="Enter ZIP code"
-                    value={zipCode}
-                    onChange={(e) => setZipCode(e.target.value)}
-                    className="h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary text-sm"
-                  />
-                  
-                  <Button 
-                    onClick={handleJustTellUsContinue}
-                    disabled={speechAnalysisMutation.isPending}
-                    variant="outline"
-                    className="w-full h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50 text-sm"
-                  >
-                    {speechAnalysisMutation.isPending ? (
-                      <>
-                        <Loader2 className="h-3 w-3 mr-2 animate-spin" />
-                        Analyzing...
-                      </>
-                    ) : (
-                      "Continue"
-                    )}
-                  </Button>
-                </div>
+                </button>
+                
+                {expandedOption === 'voice' && (
+                  <div className="px-6 pb-6 border-t border-gray-100">
+                    <div className="pt-6 space-y-4">
+                      <div className="flex items-center justify-center">
+                        <button
+                          onClick={isRecording ? stopRecording : startRecording}
+                          className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${
+                            isRecording 
+                              ? 'bg-red-500 hover:bg-red-600 pulse' 
+                              : 'bg-secondary hover:bg-secondary/90'
+                          }`}
+                          disabled={isProcessing}
+                        >
+                          {isProcessing ? (
+                            <Loader2 className="h-8 w-8 text-white animate-spin" />
+                          ) : isRecording ? (
+                            <MicOff className="h-8 w-8 text-white" />
+                          ) : (
+                            <Mic className="h-8 w-8 text-white" />
+                          )}
+                        </button>
+                      </div>
+                      
+                      <div className="text-center">
+                        <p className="text-sm text-gray-600">
+                          {isRecording 
+                            ? "Recording... Click to stop" 
+                            : isProcessing 
+                            ? "Processing your request..." 
+                            : "Click to start recording"
+                          }
+                        </p>
+                      </div>
+                      
+                      {transcription && (
+                        <div className="p-4 bg-gray-50 rounded-lg">
+                          <p className="text-sm text-gray-700">"{transcription}"</p>
+                        </div>
+                      )}
+                      
+                      <Input
+                        placeholder="Enter ZIP code"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                      />
+                      
+                      <Button 
+                        onClick={handleJustTellUsContinue}
+                        disabled={speechAnalysisMutation.isPending}
+                        variant="outline"
+                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                      >
+                        {speechAnalysisMutation.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Analyzing...
+                          </>
+                        ) : (
+                          "Continue with Voice Request"
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
             
             {/* Upload Images section */}
-            <Card className="bg-white shadow-lg border border-gray-100 h-full">
-              <CardContent className="p-6">
-                <div className="text-center mb-4">
-                  <div className="w-12 h-12 rounded-full bg-wood/10 flex items-center justify-center mx-auto mb-3">
-                    <Camera className="h-6 w-6 text-wood" />
-                  </div>
-                  <h3 className="text-xl font-display text-neutral mb-2">Upload Images</h3>
-                  <p className="text-neutral-light text-sm">Show us furniture you like or your room</p>
-                </div>
-                
-                <div className="space-y-3">
-                  <div className="flex justify-center">
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-16 h-16 rounded-full border-2 border-dashed border-gray-300 hover:border-wood flex items-center justify-center transition-all text-gray-600 hover:text-wood"
-                    >
-                      <Upload className="h-6 w-6" />
-                    </button>
-                  </div>
-                  
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                  
-                  <p className="text-xs text-gray-600 text-center">
-                    Click to upload photos (up to 3)
-                  </p>
-                  
-                  {uploadedImages.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs text-gray-800 font-medium text-center">
-                        {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} uploaded
-                      </p>
-                      <div className="grid grid-cols-3 gap-1">
-                        {uploadedImages.map((file, index) => (
-                          <div key={index} className="relative">
-                            <img
-                              src={URL.createObjectURL(file)}
-                              alt={`Upload ${index + 1}`}
-                              className="w-full h-12 object-cover rounded border"
-                            />
-                          </div>
-                        ))}
-                      </div>
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-0">
+                <button
+                  onClick={() => setExpandedOption(expandedOption === 'photos' ? null : 'photos')}
+                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-wood/10 flex items-center justify-center mr-4">
+                      <Camera className="h-6 w-6 text-wood" />
                     </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Upload Images</h3>
+                      <p className="text-neutral-light mt-1">Upload photos of furniture you like or your room</p>
+                    </div>
+                  </div>
+                  {expandedOption === 'photos' ? (
+                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-gray-400" />
                   )}
-                  
-                  <Input
-                    placeholder="Enter ZIP code"
-                    value={zipCode}
-                    onChange={(e) => setZipCode(e.target.value)}
-                    className="h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary text-sm"
-                  />
-                  
-                  <Button 
-                    onClick={handleUploadImagesContinue}
-                    variant="outline"
-                    className="w-full h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50 text-sm"
-                  >
-                    Continue
-                  </Button>
-                </div>
+                </button>
+                
+                {expandedOption === 'photos' && (
+                  <div className="px-6 pb-6 border-t border-gray-100">
+                    <div className="pt-6 space-y-4">
+                      <div className="flex justify-center">
+                        <button
+                          onClick={() => fileInputRef.current?.click()}
+                          className="w-20 h-20 rounded-full border-2 border-dashed border-gray-300 hover:border-wood flex items-center justify-center transition-all shadow-sm hover:shadow-md text-gray-600 hover:text-wood"
+                        >
+                          <Upload className="h-8 w-8" />
+                        </button>
+                      </div>
+                      
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                      
+                      <p className="text-sm text-gray-600 text-center">
+                        Click to upload photos (up to 3 images)
+                      </p>
+                      
+                      {uploadedImages.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-sm text-gray-800 font-medium text-center">
+                            {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} uploaded
+                          </p>
+                          <div className="grid grid-cols-3 gap-2 max-w-xs mx-auto">
+                            {uploadedImages.map((file, index) => (
+                              <div key={index} className="relative">
+                                <img
+                                  src={URL.createObjectURL(file)}
+                                  alt={`Upload ${index + 1}`}
+                                  className="w-full h-16 object-cover rounded border"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
+                      <Input
+                        placeholder="Enter ZIP code"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                      />
+                      
+                      <Button 
+                        onClick={handleUploadImagesContinue}
+                        variant="outline"
+                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                      >
+                        Continue
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
             
             {/* Browse and Like section */}
-            <Card className="bg-white shadow-lg border border-gray-100 h-full">
-              <CardContent className="p-6">
-                <div className="text-center mb-4">
-                  <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center mx-auto mb-3">
-                    <Heart className="h-6 w-6 text-rose-500" />
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-0">
+                <button
+                  onClick={() => setExpandedOption(expandedOption === 'browse' ? null : 'browse')}
+                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center mr-4">
+                      <Heart className="h-6 w-6 text-rose-500" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Browse and Like</h3>
+                      <p className="text-neutral-light mt-1">Discover furniture styles and save your favorites</p>
+                    </div>
                   </div>
-                  <h3 className="text-xl font-display text-neutral mb-2">Browse and Like</h3>
-                  <p className="text-neutral-light text-sm">Discover styles and save favorites</p>
-                </div>
+                  {expandedOption === 'browse' ? (
+                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
                 
-                <div className="space-y-3">
-                  <p className="text-xs text-gray-600 text-center">
-                    Browse our catalog and like pieces you love to build your style profile
-                  </p>
-                  
-                  <Input
-                    placeholder="Enter ZIP code"
-                    value={browseZipCode}
-                    onChange={(e) => setBrowseZipCode(e.target.value)}
-                    className="h-10 rounded-lg border-gray-200 focus:border-primary focus:ring-primary text-sm"
-                  />
-                  
-                  <Button 
-                    onClick={handleBrowseAndLikeContinue}
-                    variant="outline"
-                    className="w-full h-10 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50 text-sm"
-                  >
-                    Start Browsing
-                  </Button>
-                </div>
+                {expandedOption === 'browse' && (
+                  <div className="px-6 pb-6 border-t border-gray-100">
+                    <div className="pt-6 space-y-4">
+                      <p className="text-sm text-gray-600 text-center">
+                        Browse our furniture catalog and like pieces you love to build your style profile
+                      </p>
+                      
+                      <Input
+                        placeholder="Enter ZIP code"
+                        value={browseZipCode}
+                        onChange={(e) => setBrowseZipCode(e.target.value)}
+                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                      />
+                      
+                      <Button 
+                        onClick={handleBrowseAndLikeContinue}
+                        variant="outline"
+                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
+                      >
+                        Start Browsing
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
