@@ -40,6 +40,14 @@ export function UnifiedHeader() {
             </Link>
             <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get It Built</a>
             <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Browse Builders</a>
+            {!isAuthenticated && (
+              <span 
+                onClick={handleLogin} 
+                className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium"
+              >
+                Log In
+              </span>
+            )}
           </nav>
           
           {/* Mobile Menu Button */}
@@ -126,55 +134,49 @@ export function UnifiedHeader() {
             </Sheet>
           </div>
 
-          {/* Desktop Right Side - changes based on auth status */}
-          <div className="hidden md:flex items-center space-x-4">
-            {!isAuthenticated ? (
-              <Button onClick={handleLogin} className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-medium">
-                Log In
+          {/* Desktop Right Side - authenticated user menu */}
+          {isAuthenticated && (
+            <div className="hidden md:flex items-center space-x-4">
+              {/* Notifications */}
+              <Button variant="ghost" size="sm">
+                <Bell className="h-4 w-4" />
               </Button>
-            ) : (
-              <>
-                {/* Notifications */}
-                <Button variant="ghost" size="sm">
-                  <Bell className="h-4 w-4" />
-                </Button>
 
-                {/* User Menu */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage src={user?.profileImageUrl || undefined} alt={user?.firstName || ""} />
-                        <AvatarFallback>
-                          {user?.firstName?.[0]}{user?.lastName?.[0]}
-                        </AvatarFallback>
-                      </Avatar>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56" align="end" forceMount>
-                    <div className="flex flex-col space-y-1 p-2">
-                      <p className="text-sm font-medium leading-none">{user?.firstName} {user?.lastName}</p>
-                      <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
-                    </div>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem>
-                      <User className="mr-2 h-4 w-4" />
-                      <span>Profile</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                      <Settings className="mr-2 h-4 w-4" />
-                      <span>Settings</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleLogout}>
-                      <LogOut className="mr-2 h-4 w-4" />
-                      <span>Log out</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
+              {/* User Menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={user?.profileImageUrl || undefined} alt={user?.firstName || ""} />
+                      <AvatarFallback>
+                        {user?.firstName?.[0]}{user?.lastName?.[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56" align="end" forceMount>
+                  <div className="flex flex-col space-y-1 p-2">
+                    <p className="text-sm font-medium leading-none">{user?.firstName} {user?.lastName}</p>
+                    <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem>
+                    <User className="mr-2 h-4 w-4" />
+                    <span>Profile</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem>
+                    <Settings className="mr-2 h-4 w-4" />
+                    <span>Settings</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Log out</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
                 </DropdownMenu>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </header>
