@@ -61,7 +61,7 @@ function Router() {
       <Route path="/marketplace/create" component={CreateMarketplaceListing} />
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
       <Route path="/auth" component={AuthPage} />
-      <Route path="/auth/callback" component={AuthPage} />
+      <Route path="/api/callback" component={AuthPage} />
       <Route path="/login" component={CustomAuthPage} />
       <Route path="/test-login" component={TestLogin} />
       <Route component={NotFound} />
@@ -75,7 +75,7 @@ function App() {
       domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
       clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
       authorizationParams={{
-        redirect_uri: window.location.origin + "/auth/callback"
+        redirect_uri: window.location.origin + "/api/callback"
       }}
     >
       <QueryClientProvider client={queryClient}>

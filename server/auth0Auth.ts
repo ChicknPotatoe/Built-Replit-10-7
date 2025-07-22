@@ -21,8 +21,8 @@ export function setupAuth0Auth(app: Express) {
     issuerBaseURL: formattedIssuerURL,
     routes: {
       login: '/api/login',
-      callback: '/auth/callback',
-      logout: '/auth/logout'
+      callback: '/api/callback',
+      logout: '/api/logout'
     }
   };
 
