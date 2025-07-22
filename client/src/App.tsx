@@ -19,6 +19,7 @@ import PaymentMilestones from "@/pages/payment-milestones";
 import BuilderSignup from "@/pages/builder-signup";
 import TestLogin from "@/pages/test-login";
 import AuthSetup from "@/pages/auth-setup";
+import Auth0BrandingGuide from "@/pages/auth0-branding-guide";
 import AdminDashboard from "@/pages/admin-dashboard";
 import Orders from "@/pages/orders";
 import Profile from "@/pages/profile";
@@ -66,6 +67,7 @@ function Router() {
       <Route path="/login" component={CustomAuthPage} />
       <Route path="/test-login" component={TestLogin} />
       <Route path="/auth-setup" component={AuthSetup} />
+      <Route path="/auth0-branding" component={Auth0BrandingGuide} />
       <Route component={NotFound} />
     </Switch>
   );
