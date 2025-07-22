@@ -8,45 +8,78 @@ const videos = [
 
 export function VideoBackground() {
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [nextVideoIndex, setNextVideoIndex] = useState(1);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const currentVideoRef = useRef<HTMLVideoElement>(null);
+  const nextVideoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
+    const currentVideo = currentVideoRef.current;
+    if (!currentVideo) return;
 
-    // Auto-play the video when it loads
-    video.play().catch(console.error);
+    // Auto-play the current video when it loads
+    currentVideo.play().catch(console.error);
 
-    // Set up the interval to switch videos every 2 seconds
+    // Set up the interval to switch videos every 3 seconds with smoother transition
     const interval = setInterval(() => {
-      setCurrentVideoIndex((prev) => (prev + 1) % videos.length);
-    }, 2000);
+      setIsTransitioning(true);
+      
+      // After fade starts, switch the videos
+      setTimeout(() => {
+        setCurrentVideoIndex(nextVideoIndex);
+        setNextVideoIndex((nextVideoIndex + 1) % videos.length);
+        setIsTransitioning(false);
+      }, 500); // 500ms fade transition
+    }, 3000); // Changed to 3 seconds for more viewing time
 
     return () => clearInterval(interval);
-  }, []);
+  }, [nextVideoIndex]);
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    // When video index changes, reset and play the new video
-    video.currentTime = 0;
-    video.play().catch(console.error);
+    const currentVideo = currentVideoRef.current;
+    const nextVideo = nextVideoRef.current;
+    
+    if (currentVideo) {
+      currentVideo.currentTime = 0;
+      currentVideo.play().catch(console.error);
+    }
+    
+    if (nextVideo) {
+      // Preload the next video
+      nextVideo.load();
+    }
   }, [currentVideoIndex]);
 
   return (
     <div className="absolute inset-0 overflow-hidden">
+      {/* Current video */}
       <video
-        ref={videoRef}
-        className="absolute inset-0 w-full h-full object-cover"
+        ref={currentVideoRef}
+        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+          isTransitioning ? 'opacity-0' : 'opacity-100'
+        }`}
         muted
         loop={false}
         playsInline
         preload="auto"
-        key={currentVideoIndex}
         onError={(e) => console.error('Video error:', e)}
       >
         <source src={videos[currentVideoIndex]} type="video/mp4" />
+      </video>
+
+      {/* Next video (preloaded, hidden) */}
+      <video
+        ref={nextVideoRef}
+        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+          isTransitioning ? 'opacity-100' : 'opacity-0'
+        }`}
+        muted
+        loop={false}
+        playsInline
+        preload="auto"
+        onError={(e) => console.error('Video error:', e)}
+      >
+        <source src={videos[nextVideoIndex]} type="video/mp4" />
       </video>
       
       {/* Fallback background if video fails */}
