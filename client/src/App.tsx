@@ -72,8 +72,8 @@ function Router() {
 function App() {
   return (
     <Auth0Provider
-      domain="dev-cdknzeauqpacz1s.us.auth0.com"
-      clientId="04HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"
+      domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
+      clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
       authorizationParams={{
         redirect_uri: window.location.origin + "/auth/callback"
       }}
