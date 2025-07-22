@@ -86,7 +86,7 @@ export default function AuthPage() {
               
               <CardContent className="space-y-6">
                 <Button 
-                  onClick={() => loginWithRedirect()}
+                  onClick={() => window.location.href = '/login'}
                   className="w-full bg-teal-600 hover:bg-teal-700 text-white py-6 text-lg font-medium rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl"
                   disabled={isLoading}
                 >

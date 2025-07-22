@@ -11,8 +11,8 @@ export function setupAuth0Auth(app: Express) {
     auth0Logout: true,
     secret: process.env.SESSION_SECRET!,
     baseURL: process.env.NODE_ENV === 'production' ? 'https://builtinbyfor.com' : 'http://localhost:5000',
-    clientID: process.env.VITE_AUTH0_CLIENT_ID!,
-    issuerBaseURL: `https://${process.env.VITE_AUTH0_DOMAIN!}`,
+    clientID: "04HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5",
+    issuerBaseURL: "https://dev-cdknzeauqpacz1s.us.auth0.com",
     routes: {
       callback: '/auth/callback',
       logout: '/auth/logout'
