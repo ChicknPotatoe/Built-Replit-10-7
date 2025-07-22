@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { getQueryFn } from "@/lib/queryClient";
+import { useAuth0 } from "@auth0/auth0-react";
+import { User } from "@shared/schema";
 
 export function useAuth() {
-  const { data: user, isLoading } = useQuery({
+  const { isAuthenticated: auth0IsAuthenticated, isLoading: auth0IsLoading } = useAuth0();
+  
+  const { data: user, isLoading: userIsLoading } = useQuery<User | undefined>({
     queryKey: ["/api/auth/user"],
-    queryFn: getQueryFn({ on401: "returnNull" }),
+    enabled: auth0IsAuthenticated,
     retry: false,
   });
 
   return {
-    user,
-    isLoading,
-    isAuthenticated: !!user,
+    user: user ?? null,
+    isLoading: auth0IsLoading || (auth0IsAuthenticated && userIsLoading),
+    isAuthenticated: auth0IsAuthenticated && !!user,
   };
 }

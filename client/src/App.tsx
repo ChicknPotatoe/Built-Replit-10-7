@@ -3,6 +3,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Auth0Provider } from "@auth0/auth0-react";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
@@ -26,6 +27,7 @@ import MarketplaceBrowse from "@/pages/marketplace-browse";
 import MarketplaceList from "@/pages/marketplace-list";
 import ClaimBuilderProfile from "@/pages/claim-builder-profile";
 import ClaimPending from "@/pages/claim-pending";
+import AuthPage from "@/pages/auth";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -53,6 +55,8 @@ function Router() {
       <Route path="/browse-furniture" component={BrowseFurniture} />
       <Route path="/marketplace/browse" component={MarketplaceBrowse} />
       <Route path="/marketplace/list" component={MarketplaceList} />
+      <Route path="/auth" component={AuthPage} />
+      <Route path="/auth/callback" component={AuthPage} />
       <Route path="/test-login" component={TestLogin} />
       <Route component={NotFound} />
     </Switch>
@@ -61,12 +65,20 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <Auth0Provider
+      domain={import.meta.env.VITE_AUTH0_DOMAIN || ""}
+      clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || ""}
+      authorizationParams={{
+        redirect_uri: window.location.origin + "/auth/callback"
+      }}
+    >
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </Auth0Provider>
   );
 }
 
