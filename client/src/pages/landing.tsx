@@ -562,48 +562,22 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="bg-slate-50 rounded-2xl p-8 max-w-4xl mx-auto">
-            <div className="max-w-2xl mx-auto">
-              <div className="flex flex-col sm:flex-row gap-4 items-end">
-                <div className="flex-1">
-                  <label htmlFor="marketplace-zip" className="block text-sm font-medium text-neutral mb-2">
-                    Your Zip Code
-                  </label>
-                  <input
-                    type="text"
-                    id="marketplace-zip"
-                    value={marketplaceZip}
-                    onChange={(e) => setMarketplaceZip(e.target.value)}
-                    placeholder="e.g., 10001"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                  />
-                </div>
-                <Button
-                  onClick={handleBrowseMarketplace}
-                  variant="outline"
-                  className="text-blue-600 border-blue-600 hover:bg-blue-50 hover:border-blue-700 px-8 py-3 rounded-lg font-medium whitespace-nowrap"
-                >
-                  Browse
-                </Button>
-              </div>
-              
-              <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-                <div className="p-4 bg-white rounded-lg shadow-sm">
-                  <div className="text-2xl font-display text-primary mb-2">🪑</div>
-                  <h4 className="font-medium text-neutral mb-1">Quality Pieces</h4>
-                  <p className="text-sm text-neutral-light">Handcrafted furniture from verified builders</p>
-                </div>
-                <div className="p-4 bg-white rounded-lg shadow-sm">
-                  <div className="text-2xl font-display text-primary mb-2">💰</div>
-                  <h4 className="font-medium text-neutral mb-1">Fair Prices</h4>
-                  <p className="text-sm text-neutral-light">Negotiate directly with sellers</p>
-                </div>
-                <div className="p-4 bg-white rounded-lg shadow-sm">
-                  <div className="text-2xl font-display text-primary mb-2">🚚</div>
-                  <h4 className="font-medium text-neutral mb-1">Local Delivery</h4>
-                  <p className="text-sm text-neutral-light">Pick up or have it delivered</p>
-                </div>
-              </div>
+          <div className="flex justify-center">
+            <div className="flex gap-4 items-center">
+              <input
+                type="text"
+                value={marketplaceZip}
+                onChange={(e) => setMarketplaceZip(e.target.value)}
+                placeholder="e.g., 10001"
+                className="w-32 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-center"
+              />
+              <Button
+                onClick={handleBrowseMarketplace}
+                variant="outline"
+                className="text-blue-600 border-blue-600 hover:bg-blue-50 hover:border-blue-700 px-8 py-3 rounded-lg font-medium"
+              >
+                Browse
+              </Button>
             </div>
           </div>
         </div>

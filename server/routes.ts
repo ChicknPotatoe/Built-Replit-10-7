@@ -1223,6 +1223,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Marketplace API Routes
+  
+  // Create marketplace listing
+  app.post('/api/marketplace/listings', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const user = await storage.getUser(parseInt(userId));
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const listingData = {
+        ...req.body,
+        sellerId: user.id,
+      };
+
+      const listing = await storage.createMarketplaceListing(listingData);
+      res.status(201).json(listing);
+    } catch (error) {
+      console.error('Error creating marketplace listing:', error);
+      res.status(500).json({ message: 'Failed to create listing' });
+    }
+  });
+
+  // Get marketplace listings with filters
+  app.get('/api/marketplace/listings', async (req, res) => {
+    try {
+      const { zipCode, radius, category, minPrice, maxPrice, search } = req.query;
+      const listings = await storage.getMarketplaceListings(
+        zipCode as string,
+        radius ? parseInt(radius as string) : undefined,
+        category as string
+      );
+      res.json(listings);
+    } catch (error) {
+      console.error('Error fetching marketplace listings:', error);
+      res.status(500).json({ message: 'Failed to fetch listings' });
+    }
+  });
+
+  // Get single marketplace listing
+  app.get('/api/marketplace/listings/:id', async (req, res) => {
+    try {
+      const listing = await storage.getMarketplaceListing(parseInt(req.params.id));
+      if (!listing) {
+        return res.status(404).json({ message: 'Listing not found' });
+      }
+      res.json(listing);
+    } catch (error) {
+      console.error('Error fetching marketplace listing:', error);
+      res.status(500).json({ message: 'Failed to fetch listing' });
+    }
+  });
+
+  // Create marketplace inquiry (question or offer)
+  app.post('/api/marketplace/inquiries', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const user = await storage.getUser(parseInt(userId));
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const listing = await storage.getMarketplaceListing(req.body.listingId);
+      if (!listing) {
+        return res.status(404).json({ message: 'Listing not found' });
+      }
+
+      const inquiryData = {
+        ...req.body,
+        buyerId: user.id,
+        sellerId: listing.sellerId,
+      };
+
+      const inquiry = await storage.createMarketplaceInquiry(inquiryData);
+      res.status(201).json(inquiry);
+    } catch (error) {
+      console.error('Error creating marketplace inquiry:', error);
+      res.status(500).json({ message: 'Failed to create inquiry' });
+    }
+  });
+
+  // Get completed orders for listing creation
+  app.get('/api/orders/completed', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const user = await storage.getUser(parseInt(userId));
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const orders = await storage.getOrders(user.id.toString());
+      const completedOrders = orders.filter(order => order.status === 'completed');
+      res.json(completedOrders);
+    } catch (error) {
+      console.error('Error fetching completed orders:', error);
+      res.status(500).json({ message: 'Failed to fetch orders' });
+    }
+  });
+
+  // Get user's marketplace listings
+  app.get('/api/marketplace/my-listings', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const user = await storage.getUser(parseInt(userId));
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const listings = await storage.getMarketplaceListingsByUser(user.id.toString());
+      res.json(listings);
+    } catch (error) {
+      console.error('Error fetching user marketplace listings:', error);
+      res.status(500).json({ message: 'Failed to fetch listings' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

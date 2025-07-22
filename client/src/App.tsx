@@ -25,6 +25,8 @@ import Settings from "@/pages/settings";
 import BrowseFurniture from "@/pages/browse-furniture";
 import MarketplaceBrowse from "@/pages/marketplace-browse";
 import MarketplaceList from "@/pages/marketplace-list";
+import CreateMarketplaceListing from "@/pages/create-marketplace-listing";
+import MarketplaceListItem from "@/pages/marketplace-list-item";
 import ClaimBuilderProfile from "@/pages/claim-builder-profile";
 import ClaimPending from "@/pages/claim-pending";
 import AuthPage from "@/pages/auth";
@@ -55,6 +57,8 @@ function Router() {
       <Route path="/browse-furniture" component={BrowseFurniture} />
       <Route path="/marketplace/browse" component={MarketplaceBrowse} />
       <Route path="/marketplace/list" component={MarketplaceList} />
+      <Route path="/marketplace/create" component={CreateMarketplaceListing} />
+      <Route path="/marketplace/list-item" component={MarketplaceListItem} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/auth/callback" component={AuthPage} />
       <Route path="/test-login" component={TestLogin} />
