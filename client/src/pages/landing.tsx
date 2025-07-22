@@ -221,15 +221,6 @@ export default function Landing() {
               <p className="text-xl md:text-2xl mb-12 text-gray-100 font-light leading-relaxed">
                 Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
               </p>
-              
-              <div className="text-center">
-                <Button 
-                  onClick={handleLogin}
-                  className="bg-primary hover:bg-primary/90 text-white px-8 py-3 rounded-lg font-medium text-lg"
-                >
-                  Get Started
-                </Button>
-              </div>
             </div>
           </div>
         </div>

@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
-import { User, Settings, LogOut, Bell, Menu } from "lucide-react";
+import { User, Settings, LogOut, Bell, Menu, X } from "lucide-react";
 import { Link } from "wouter";
 
 export function UnifiedHeader() {
   const { user, isAuthenticated } = useAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleLogin = () => {
     window.location.href = "/api/login";
@@ -40,11 +42,95 @@ export function UnifiedHeader() {
             <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Browse Builders</a>
           </nav>
           
-          {/* Right Side - changes based on auth status */}
-          <div className="flex items-center space-x-4">
+          {/* Mobile Menu Button */}
+          <div className="md:hidden">
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[300px] sm:w-[400px]">
+                <div className="flex flex-col h-full">
+                  {/* Logo in mobile menu */}
+                  <div className="flex justify-center py-6 border-b">
+                    <Link href="/" onClick={() => setMobileMenuOpen(false)}>
+                      <div className="flex items-center space-x-1 cursor-pointer">
+                        <span className="text-2xl font-display text-neutral">Built</span>
+                        <span className="text-xl font-cursive text-primary ml-1">in by for</span>
+                      </div>
+                    </Link>
+                  </div>
+
+                  {/* Navigation Links */}
+                  <nav className="flex flex-col space-y-4 py-6">
+                    <Link href="/marketplace/browse" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Browse Already Built</span>
+                    </Link>
+                    <a href="#what-do-you-need" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Get It Built</a>
+                    <a href="#builders" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Browse Builders</a>
+                  </nav>
+
+                  {/* Auth Section */}
+                  <div className="mt-auto border-t pt-6">
+                    {!isAuthenticated ? (
+                      <Button onClick={() => { handleLogin(); setMobileMenuOpen(false); }} className="w-full bg-primary hover:bg-primary/90 text-white py-3 text-lg font-medium">
+                        Log In
+                      </Button>
+                    ) : (
+                      <div className="space-y-4">
+                        {/* User Profile */}
+                        <div className="flex items-center space-x-3 p-3 rounded-lg bg-gray-50">
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={user?.profileImageUrl || undefined} alt={user?.firstName || ""} />
+                            <AvatarFallback>
+                              {user?.firstName?.[0]}{user?.lastName?.[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium">{user?.firstName} {user?.lastName}</p>
+                            <p className="text-sm text-gray-500">{user?.email}</p>
+                          </div>
+                        </div>
+                        
+                        {/* Menu Items */}
+                        <div className="space-y-2">
+                          <Button variant="ghost" className="w-full justify-start text-left">
+                            <User className="mr-2 h-4 w-4" />
+                            Profile
+                          </Button>
+                          <Button variant="ghost" className="w-full justify-start text-left">
+                            <Bell className="mr-2 h-4 w-4" />
+                            Notifications
+                          </Button>
+                          <Button variant="ghost" className="w-full justify-start text-left">
+                            <Settings className="mr-2 h-4 w-4" />
+                            Settings
+                          </Button>
+                        </div>
+                        
+                        {/* Logout */}
+                        <Button 
+                          onClick={() => { handleLogout(); setMobileMenuOpen(false); }} 
+                          variant="outline" 
+                          className="w-full justify-start text-left border-red-200 text-red-600 hover:bg-red-50"
+                        >
+                          <LogOut className="mr-2 h-4 w-4" />
+                          Log Out
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+
+          {/* Desktop Right Side - changes based on auth status */}
+          <div className="hidden md:flex items-center space-x-4">
             {!isAuthenticated ? (
               <Button onClick={handleLogin} className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-medium">
-                Sign In / Get Started
+                Log In
               </Button>
             ) : (
               <>
@@ -58,7 +144,7 @@ export function UnifiedHeader() {
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                       <Avatar className="h-8 w-8">
-                        <AvatarImage src={user?.profileImageUrl} alt={user?.firstName || ""} />
+                        <AvatarImage src={user?.profileImageUrl || undefined} alt={user?.firstName || ""} />
                         <AvatarFallback>
                           {user?.firstName?.[0]}{user?.lastName?.[0]}
                         </AvatarFallback>
