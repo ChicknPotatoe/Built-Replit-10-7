@@ -3,6 +3,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SitePasswordGuard } from "@/components/site-password-guard";
 import { Auth0Provider } from "@auth0/auth0-react";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
@@ -75,20 +76,22 @@ function Router() {
 
 function App() {
   return (
-    <Auth0Provider
-      domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
-      clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
-      authorizationParams={{
-        redirect_uri: window.location.origin + "/api/callback"
-      }}
-    >
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </QueryClientProvider>
-    </Auth0Provider>
+    <SitePasswordGuard>
+      <Auth0Provider
+        domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
+        clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
+        authorizationParams={{
+          redirect_uri: window.location.origin + "/api/callback"
+        }}
+      >
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </Auth0Provider>
+    </SitePasswordGuard>
   );
 }
 
