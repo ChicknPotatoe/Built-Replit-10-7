@@ -39,7 +39,7 @@ export function UnifiedHeader() {
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Browse Already Built</span>
             </Link>
             <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get It Built</a>
-            <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Browse Builders</a>
+            <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Explore Builders</a>
             {!isAuthenticated && (
               <span 
                 onClick={handleLogin} 
