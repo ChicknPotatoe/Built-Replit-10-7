@@ -5,14 +5,20 @@ import { storage } from "./storage";
 export function setupAuth0Auth(app: Express) {
   app.set("trust proxy", 1);
 
+  // Ensure issuer URL has protocol
+  const issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL!;
+  const formattedIssuerURL = issuerBaseURL.startsWith('http') 
+    ? issuerBaseURL 
+    : `https://${issuerBaseURL}`;
+
   // Auth0 configuration
   const config = {
     authRequired: false,
     auth0Logout: true,
-    secret: process.env.SESSION_SECRET!,
-    baseURL: process.env.NODE_ENV === 'production' ? 'https://builtinbyfor.com' : 'http://localhost:5000',
-    clientID: "04HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5",
-    issuerBaseURL: "https://dev-cdknzeauqpacz1s.us.auth0.com",
+    secret: process.env.AUTH0_SECRET!,
+    baseURL: process.env.AUTH0_BASE_URL!,
+    clientID: process.env.AUTH0_CLIENT_ID!,
+    issuerBaseURL: formattedIssuerURL,
     routes: {
       login: '/api/login',
       callback: '/auth/callback',
