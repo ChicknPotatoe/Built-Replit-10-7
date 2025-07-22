@@ -18,6 +18,7 @@ import PortfolioManagement from "@/pages/portfolio-management";
 import PaymentMilestones from "@/pages/payment-milestones";
 import BuilderSignup from "@/pages/builder-signup";
 import TestLogin from "@/pages/test-login";
+import AuthSetup from "@/pages/auth-setup";
 import AdminDashboard from "@/pages/admin-dashboard";
 import Orders from "@/pages/orders";
 import Profile from "@/pages/profile";
@@ -64,6 +65,7 @@ function Router() {
       <Route path="/api/callback" component={AuthPage} />
       <Route path="/login" component={CustomAuthPage} />
       <Route path="/test-login" component={TestLogin} />
+      <Route path="/auth-setup" component={AuthSetup} />
       <Route component={NotFound} />
     </Switch>
   );
