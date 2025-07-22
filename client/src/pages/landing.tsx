@@ -221,55 +221,35 @@ export default function Landing() {
               <p className="text-xl md:text-2xl mb-12 text-gray-100 font-light leading-relaxed">
                 Stop looking, start building. Design, order, and track your custom pieces from concept to delivery.
               </p>
+              
+              {/* Simple Process Steps */}
+              <div className="grid grid-cols-4 gap-8 max-w-2xl text-center">
+                <div className="text-white/90">
+                  <div className="text-lg font-medium mb-2">Design</div>
+                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                </div>
+                <div className="text-white/90">
+                  <div className="text-lg font-medium mb-2">Connect</div>
+                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                </div>
+                <div className="text-white/90">
+                  <div className="text-lg font-medium mb-2">Build</div>
+                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                </div>
+                <div className="text-white/90">
+                  <div className="text-lg font-medium mb-2">Deliver</div>
+                  <div className="w-8 h-0.5 bg-white/60 mx-auto"></div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="py-20 bg-slate-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">How it works</h2>
-            <p className="text-xl text-neutral-light max-w-3xl mx-auto leading-relaxed">From concept to completion, we make custom furniture accessible and transparent</p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-            <div className="text-center group">
-              <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-2xl w-32 h-32 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
-                <div className="w-20 h-20 bg-primary/20 rounded-lg flex items-center justify-center">
-                  <span className="text-xs text-primary font-medium">Consultation Image</span>
-                </div>
-              </div>
-              <h3 className="text-2xl font-display text-neutral mb-4">1. Design what you are looking for</h3>
-              <p className="text-neutral-light leading-relaxed">Describe your vision using AI, upload photos, or fill out a detailed form. We'll help you find the perfect builder.</p>
-            </div>
-            
-            <div className="text-center group">
-              <div className="bg-gradient-to-br from-secondary/10 to-secondary/5 rounded-2xl w-32 h-32 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
-                <div className="w-20 h-20 bg-secondary/20 rounded-lg flex items-center justify-center">
-                  <span className="text-xs text-secondary font-medium">Handshake Image</span>
-                </div>
-              </div>
-              <h3 className="text-2xl font-display text-neutral mb-4">2. Connect with a builder</h3>
-              <p className="text-neutral-light leading-relaxed">Work directly with skilled local craftspeople. Collaborate on design, materials, and pricing through our platform.</p>
-            </div>
-            
-            <div className="text-center group">
-              <div className="bg-gradient-to-br from-wood/10 to-wood/5 rounded-2xl w-32 h-32 flex items-center justify-center mx-auto mb-8 group-hover:shadow-lg transition-all duration-300">
-                <div className="w-20 h-20 bg-wood/20 rounded-lg flex items-center justify-center">
-                  <span className="text-xs text-wood font-medium">Building Image</span>
-                </div>
-              </div>
-              <h3 className="text-2xl font-display text-neutral mb-4">3. Get it built and delivered</h3>
-              <p className="text-neutral-light leading-relaxed">Monitor progress with real-time updates. Make secure payments at milestones and schedule delivery.</p>
-            </div>
-          </div>
-        </div>
-      </section>
+
 
       {/* Buy Already Built Section */}
-      <section className="py-20 bg-white">
+      <section className="py-20 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
             <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Buy Already Built</h2>
@@ -325,7 +305,7 @@ export default function Landing() {
       </section>
 
       {/* Start Building */}
-      <section id="what-do-you-need" className="py-20 bg-slate-50">
+      <section id="what-do-you-need" className="py-20 bg-white">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Start building</h2>
