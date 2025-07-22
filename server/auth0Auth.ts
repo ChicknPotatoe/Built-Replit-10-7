@@ -14,6 +14,7 @@ export function setupAuth0Auth(app: Express) {
     clientID: "04HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5",
     issuerBaseURL: "https://dev-cdknzeauqpacz1s.us.auth0.com",
     routes: {
+      login: '/api/login',
       callback: '/auth/callback',
       logout: '/auth/logout'
     }
@@ -61,6 +62,13 @@ export function setupAuth0Auth(app: Express) {
       console.error("Error fetching/creating user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
+  });
+
+  // Custom login route
+  app.get('/api/login', (req, res) => {
+    res.oidc.login({
+      returnTo: req.query.returnTo as string || '/'
+    });
   });
 }
 
