@@ -397,6 +397,161 @@ export const builderNotifications = pgTable("builder_notifications", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Builder Points System Tables
+
+// ID Verification for builders to join points program
+export const builderIdVerification = pgTable("builder_id_verification", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  documentType: varchar("document_type").notNull(), // "drivers_license", "passport", "business_license"
+  documentNumber: varchar("document_number").notNull(),
+  documentImageUrl: varchar("document_image_url"), // encrypted storage path
+  fullName: varchar("full_name").notNull(),
+  dateOfBirth: varchar("date_of_birth"), // stored as string for privacy
+  address: text("address"),
+  businessLegalName: varchar("business_legal_name"), // if business verification
+  taxId: varchar("tax_id"), // encrypted
+  verificationStatus: varchar("verification_status").notNull().default("pending"), // pending, approved, rejected, expired
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: varchar("verified_by"), // admin user ID
+  expiresAt: timestamp("expires_at"), // verification expiration
+  rejectionReason: text("rejection_reason"),
+  metadata: jsonb("metadata"), // additional verification data
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Points configuration system - allows dynamic adjustment of scoring
+export const pointsConfiguration = pgTable("points_configuration", {
+  id: serial("id").primaryKey(),
+  configKey: varchar("config_key").unique().notNull(), // "pieces_built_multiplier", "revenue_percentage", etc.
+  configValue: decimal("config_value", { precision: 10, scale: 4 }).notNull(),
+  description: text("description"),
+  category: varchar("category").notNull(), // "scoring", "rewards", "voting"
+  isActive: boolean("is_active").default(true),
+  validFrom: timestamp("valid_from").defaultNow(),
+  validUntil: timestamp("valid_until"),
+  createdBy: varchar("created_by"), // admin user ID
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Builder points ledger - tracks all point earning activities
+export const builderPoints = pgTable("builder_points", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  pointType: varchar("point_type").notNull(), // "pieces_built", "revenue_generated", "tier_bonus", "activity_bonus", "manual_adjustment"
+  points: decimal("points", { precision: 12, scale: 2 }).notNull(),
+  description: text("description"),
+  referenceId: varchar("reference_id"), // order ID, transaction ID, etc.
+  referenceTable: varchar("reference_table"), // "orders", "marketplace_transactions", etc.
+  multiplier: decimal("multiplier", { precision: 6, scale: 4 }).default("1.0000"),
+  calculationMethod: text("calculation_method"), // formula used for calculation
+  isReversible: boolean("is_reversible").default(true),
+  reversedAt: timestamp("reversed_at"),
+  reversedBy: varchar("reversed_by"),
+  reversalReason: text("reversal_reason"),
+  awardedAt: timestamp("awarded_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Builder points summary - cached aggregated points for performance
+export const builderPointsSummary = pgTable("builder_points_summary", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull().unique(),
+  totalPoints: decimal("total_points", { precision: 12, scale: 2 }).default("0"),
+  availablePoints: decimal("available_points", { precision: 12, scale: 2 }).default("0"), // after redemptions
+  lifetimePoints: decimal("lifetime_points", { precision: 12, scale: 2 }).default("0"),
+  piecesBuilt: integer("pieces_built").default(0),
+  revenueGenerated: decimal("revenue_generated", { precision: 12, scale: 2 }).default("0"),
+  activeMonths: integer("active_months").default(0),
+  currentTier: varchar("current_tier").default("Bronze"), // Bronze, Silver, Gold, Platinum, Diamond
+  tierPoints: decimal("tier_points", { precision: 12, scale: 2 }).default("0"), // points from tier bonuses
+  votingPower: decimal("voting_power", { precision: 12, scale: 2 }).default("0"),
+  lastCalculatedAt: timestamp("last_calculated_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Rewards catalog - available rewards builders can redeem
+export const pointsRewards = pgTable("points_rewards", {
+  id: serial("id").primaryKey(),
+  title: varchar("title").notNull(),
+  description: text("description"),
+  category: varchar("category").notNull(), // "tools", "materials", "training", "cash", "marketplace", "voting"
+  pointsCost: decimal("points_cost", { precision: 10, scale: 2 }).notNull(),
+  cashValue: decimal("cash_value", { precision: 10, scale: 2 }), // equivalent cash value
+  rewardType: varchar("reward_type").notNull(), // "physical", "digital", "service", "cash", "voting_rights"
+  imageUrl: varchar("image_url"),
+  availableQuantity: integer("available_quantity"), // null = unlimited
+  maxRedemptionsPerBuilder: integer("max_redemptions_per_builder").default(1),
+  tierRequirement: varchar("tier_requirement"), // minimum tier to redeem
+  isActive: boolean("is_active").default(true),
+  isSpecialEvent: boolean("is_special_event").default(false),
+  eventStartDate: timestamp("event_start_date"),
+  eventEndDate: timestamp("event_end_date"),
+  redemptionInstructions: text("redemption_instructions"),
+  metadata: jsonb("metadata"), // additional reward data
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Reward redemptions tracking
+export const pointsRedemptions = pgTable("points_redemptions", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  rewardId: integer("reward_id").references(() => pointsRewards.id, { onDelete: "cascade" }).notNull(),
+  pointsSpent: decimal("points_spent", { precision: 10, scale: 2 }).notNull(),
+  status: varchar("status").notNull().default("pending"), // pending, approved, shipped, delivered, cancelled
+  redemptionCode: varchar("redemption_code").unique(), // unique code for tracking
+  shippingAddress: text("shipping_address"),
+  trackingNumber: varchar("tracking_number"),
+  notes: text("notes"),
+  approvedBy: varchar("approved_by"),
+  approvedAt: timestamp("approved_at"),
+  shippedAt: timestamp("shipped_at"),
+  deliveredAt: timestamp("delivered_at"),
+  cancelledAt: timestamp("cancelled_at"),
+  cancellationReason: text("cancellation_reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Voting system for builders
+export const builderVotes = pgTable("builder_votes", {
+  id: serial("id").primaryKey(),
+  voteId: varchar("vote_id").notNull().unique(), // unique identifier for each vote topic
+  title: varchar("title").notNull(),
+  description: text("description"),
+  voteType: varchar("vote_type").notNull(), // "feature_request", "policy_change", "platform_update", "community_decision"
+  options: jsonb("options").notNull(), // array of voting options
+  minimumTier: varchar("minimum_tier").default("Bronze"), // minimum tier to participate
+  minimumPoints: decimal("minimum_points", { precision: 10, scale: 2 }).default("0"),
+  isActive: boolean("is_active").default(true),
+  startDate: timestamp("start_date").defaultNow(),
+  endDate: timestamp("end_date").notNull(),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Individual vote responses
+export const builderVoteResponses = pgTable("builder_vote_responses", {
+  id: serial("id").primaryKey(),
+  voteId: varchar("vote_id").references(() => builderVotes.voteId, { onDelete: "cascade" }).notNull(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  selectedOption: varchar("selected_option").notNull(),
+  votingPowerUsed: decimal("voting_power_used", { precision: 12, scale: 2 }).notNull(),
+  comment: text("comment"), // optional comment with vote
+  votedAt: timestamp("voted_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+},
+(table) => [
+  // Ensure one vote per builder per topic
+  index("unique_builder_vote").on(table.voteId, table.builderId)
+]);
+
 export const builderNotificationsRelations = relations(builderNotifications, ({ one }) => ({
   user: one(users, { fields: [builderNotifications.userId], references: [users.id] }),
 }));
@@ -467,6 +622,66 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
   createdAt: true,
   updatedAt: true,
 });
+
+// Points system relations
+export const pointsConfigurationRelations = relations(pointsConfiguration, ({ one }) => ({
+  // No direct relations
+}));
+
+export const builderIdVerificationRelations = relations(builderIdVerification, ({ one }) => ({
+  builder: one(builders, { fields: [builderIdVerification.builderId], references: [builders.id] }),
+}));
+
+export const builderPointsRelations = relations(builderPoints, ({ one }) => ({
+  builder: one(builders, { fields: [builderPoints.builderId], references: [builders.id] }),
+}));
+
+export const builderPointsSummaryRelations = relations(builderPointsSummary, ({ one }) => ({
+  builder: one(builders, { fields: [builderPointsSummary.builderId], references: [builders.id] }),
+}));
+
+export const pointsRewardsRelations = relations(pointsRewards, ({ many }) => ({
+  redemptions: many(pointsRedemptions),
+}));
+
+export const pointsRedemptionsRelations = relations(pointsRedemptions, ({ one }) => ({
+  builder: one(builders, { fields: [pointsRedemptions.builderId], references: [builders.id] }),
+  reward: one(pointsRewards, { fields: [pointsRedemptions.rewardId], references: [pointsRewards.id] }),
+}));
+
+export const builderVotesRelations = relations(builderVotes, ({ many }) => ({
+  responses: many(builderVoteResponses),
+}));
+
+export const builderVoteResponsesRelations = relations(builderVoteResponses, ({ one }) => ({
+  vote: one(builderVotes, { fields: [builderVoteResponses.voteId], references: [builderVotes.voteId] }),
+  builder: one(builders, { fields: [builderVoteResponses.builderId], references: [builders.id] }),
+}));
+
+// Points system type exports
+export type PointsConfiguration = typeof pointsConfiguration.$inferSelect;
+export type InsertPointsConfiguration = typeof pointsConfiguration.$inferInsert;
+
+export type BuilderIdVerification = typeof builderIdVerification.$inferSelect;
+export type InsertBuilderIdVerification = typeof builderIdVerification.$inferInsert;
+
+export type BuilderPoints = typeof builderPoints.$inferSelect;
+export type InsertBuilderPoints = typeof builderPoints.$inferInsert;
+
+export type BuilderPointsSummary = typeof builderPointsSummary.$inferSelect;
+export type InsertBuilderPointsSummary = typeof builderPointsSummary.$inferInsert;
+
+export type PointsRewards = typeof pointsRewards.$inferSelect;
+export type InsertPointsRewards = typeof pointsRewards.$inferInsert;
+
+export type PointsRedemptions = typeof pointsRedemptions.$inferSelect;
+export type InsertPointsRedemptions = typeof pointsRedemptions.$inferInsert;
+
+export type BuilderVotes = typeof builderVotes.$inferSelect;
+export type InsertBuilderVotes = typeof builderVotes.$inferInsert;
+
+export type BuilderVoteResponses = typeof builderVoteResponses.$inferSelect;
+export type InsertBuilderVoteResponses = typeof builderVoteResponses.$inferInsert;
 
 export const insertPortfolioItemSchema = createInsertSchema(portfolioItems).omit({
   id: true,
@@ -621,3 +836,68 @@ export const insertBuilderNotificationSchema = createInsertSchema(builderNotific
 
 export type BuilderNotification = typeof builderNotifications.$inferSelect;
 export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
+
+// Points System Schema Definitions
+export const insertBuilderIdVerificationSchema = createInsertSchema(builderIdVerification).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPointsConfigurationSchema = createInsertSchema(pointsConfiguration).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBuilderPointsSchema = createInsertSchema(builderPoints).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertBuilderPointsSummarySchema = createInsertSchema(builderPointsSummary).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPointsRewardsSchema = createInsertSchema(pointsRewards).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPointsRedemptionsSchema = createInsertSchema(pointsRedemptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBuilderVotesSchema = createInsertSchema(builderVotes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBuilderVoteResponsesSchema = createInsertSchema(builderVoteResponses).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Points System Types
+export type BuilderIdVerification = typeof builderIdVerification.$inferSelect;
+export type InsertBuilderIdVerification = z.infer<typeof insertBuilderIdVerificationSchema>;
+export type PointsConfiguration = typeof pointsConfiguration.$inferSelect;
+export type InsertPointsConfiguration = z.infer<typeof insertPointsConfigurationSchema>;
+export type BuilderPoints = typeof builderPoints.$inferSelect;
+export type InsertBuilderPoints = z.infer<typeof insertBuilderPointsSchema>;
+export type BuilderPointsSummary = typeof builderPointsSummary.$inferSelect;
+export type InsertBuilderPointsSummary = z.infer<typeof insertBuilderPointsSummarySchema>;
+export type PointsRewards = typeof pointsRewards.$inferSelect;
+export type InsertPointsRewards = z.infer<typeof insertPointsRewardsSchema>;
+export type PointsRedemptions = typeof pointsRedemptions.$inferSelect;
+export type InsertPointsRedemptions = z.infer<typeof insertPointsRedemptionsSchema>;
+export type BuilderVotes = typeof builderVotes.$inferSelect;
+export type InsertBuilderVotes = z.infer<typeof insertBuilderVotesSchema>;
+export type BuilderVoteResponses = typeof builderVoteResponses.$inferSelect;
+export type InsertBuilderVoteResponses = z.infer<typeof insertBuilderVoteResponsesSchema>;

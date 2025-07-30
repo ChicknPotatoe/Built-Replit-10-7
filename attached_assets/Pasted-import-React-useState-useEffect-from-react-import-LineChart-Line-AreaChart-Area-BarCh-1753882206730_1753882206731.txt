@@ -1,0 +1,438 @@
+import React, { useState, useEffect } from 'react';
+import { LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { Calendar, DollarSign, TrendingUp, Award, Clock, AlertCircle, CheckCircle, Users, FileText } from 'lucide-react';
+
+const PointsEquityDashboard = () => {
+  const [activeTab, setActiveTab] = useState('overview');
+  const [showBuybackModal, setShowBuybackModal] = useState(false);
+  const [buybackAmount, setBuybackAmount] = useState('');
+  
+  // Mock data - in production, this would come from your API
+  const dashboardData = {
+    balance: {
+      totalPoints: 15750.25,
+      vestedPoints: 8250.50,
+      unvestedPoints: 7499.75,
+      lockedPoints: 0,
+      equityPercentage: 0.315,
+      vestedEquityPercentage: 0.165
+    },
+    companyValuation: 10000000, // $10M
+    pointValue: 10.00,
+    nextVestingDate: '2025-09-01',
+    monthlyEarnings: [
+      { month: 'Jan', points: 1250, value: 12500 },
+      { month: 'Feb', points: 1100, value: 11000 },
+      { month: 'Mar', points: 1450, value: 14500 },
+      { month: 'Apr', points: 1300, value: 13000 },
+      { month: 'May', points: 1650, value: 16500 },
+      { month: 'Jun', points: 1500, value: 15000 }
+    ],
+    recentTransactions: [
+      { id: 1, date: '2025-07-28', type: 'Sales Commission', category: 'sales', points: 250, status: 'completed' },
+      { id: 2, date: '2025-07-25', type: 'Project Completion', category: 'development', points: 500, status: 'completed' },
+      { id: 3, date: '2025-07-20', type: 'Customer Referral', category: 'marketing', points: 150, status: 'completed' },
+      { id: 4, date: '2025-07-15', type: 'Quarterly Bonus', category: 'bonus', points: 1000, status: 'completed' }
+    ],
+    vestingSchedule: [
+      { date: '2025-09-01', points: 2500, percentage: 25 },
+      { date: '2025-12-01', points: 2500, percentage: 25 },
+      { date: '2026-03-01', points: 2499.75, percentage: 25 }
+    ],
+    dividendHistory: [
+      { date: '2025-06-30', pointsHeld: 6500, grossAmount: 650, taxWithheld: 162.50, netAmount: 487.50 },
+      { date: '2025-03-31', pointsHeld: 5000, grossAmount: 500, taxWithheld: 125, netAmount: 375 },
+      { date: '2024-12-31', pointsHeld: 3500, grossAmount: 350, taxWithheld: 87.50, netAmount: 262.50 }
+    ]
+  };
+
+  const categoryColors = {
+    sales: '#10b981',
+    development: '#3b82f6',
+    marketing: '#f59e0b',
+    bonus: '#8b5cf6'
+  };
+
+  const handleBuyback = () => {
+    const points = parseFloat(buybackAmount);
+    if (points > 0 && points <= dashboardData.balance.vestedPoints) {
+      // In production, this would call your API
+      alert(`Buyback request submitted for ${points} points ($${(points * dashboardData.pointValue).toFixed(2)})`);
+      setShowBuybackModal(false);
+      setBuybackAmount('');
+    }
+  };
+
+  const OverviewTab = () => (
+    <div className="space-y-6">
+      {/* Key Metrics */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Total Points</p>
+              <p className="text-2xl font-bold">{dashboardData.balance.totalPoints.toLocaleString()}</p>
+              <p className="text-sm text-green-600 mt-1">
+                {dashboardData.balance.equityPercentage.toFixed(3)}% equity
+              </p>
+            </div>
+            <Award className="h-8 w-8 text-blue-500" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Vested Points</p>
+              <p className="text-2xl font-bold">{dashboardData.balance.vestedPoints.toLocaleString()}</p>
+              <p className="text-sm text-green-600 mt-1">
+                ${(dashboardData.balance.vestedPoints * dashboardData.pointValue).toLocaleString()}
+              </p>
+            </div>
+            <CheckCircle className="h-8 w-8 text-green-500" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Unvested Points</p>
+              <p className="text-2xl font-bold">{dashboardData.balance.unvestedPoints.toLocaleString()}</p>
+              <p className="text-sm text-gray-500 mt-1">
+                Next vest: {new Date(dashboardData.nextVestingDate).toLocaleDateString()}
+              </p>
+            </div>
+            <Clock className="h-8 w-8 text-yellow-500" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">Point Value</p>
+              <p className="text-2xl font-bold">${dashboardData.pointValue.toFixed(2)}</p>
+              <p className="text-sm text-gray-500 mt-1">
+                Based on {(dashboardData.companyValuation / 1000000).toFixed(1)}M valuation
+              </p>
+            </div>
+            <DollarSign className="h-8 w-8 text-green-500" />
+          </div>
+        </div>
+      </div>
+
+      {/* Earnings Chart */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h3 className="text-lg font-semibold mb-4">Monthly Points Earned</h3>
+        <ResponsiveContainer width="100%" height={300}>
+          <AreaChart data={dashboardData.monthlyEarnings}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="month" />
+            <YAxis />
+            <Tooltip />
+            <Area type="monotone" dataKey="points" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Recent Transactions */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h3 className="text-lg font-semibold mb-4">Recent Transactions</h3>
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead>
+              <tr className="border-b">
+                <th className="text-left py-2 px-4">Date</th>
+                <th className="text-left py-2 px-4">Description</th>
+                <th className="text-left py-2 px-4">Category</th>
+                <th className="text-right py-2 px-4">Points</th>
+                <th className="text-right py-2 px-4">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dashboardData.recentTransactions.map((transaction) => (
+                <tr key={transaction.id} className="border-b">
+                  <td className="py-2 px-4">{new Date(transaction.date).toLocaleDateString()}</td>
+                  <td className="py-2 px-4">{transaction.type}</td>
+                  <td className="py-2 px-4">
+                    <span 
+                      className="px-2 py-1 rounded-full text-xs font-medium"
+                      style={{
+                        backgroundColor: `${categoryColors[transaction.category]}20`,
+                        color: categoryColors[transaction.category]
+                      }}
+                    >
+                      {transaction.category}
+                    </span>
+                  </td>
+                  <td className="py-2 px-4 text-right font-medium">+{transaction.points}</td>
+                  <td className="py-2 px-4 text-right text-green-600">
+                    ${(transaction.points * dashboardData.pointValue).toFixed(2)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  const VestingTab = () => (
+    <div className="space-y-6">
+      <div className="bg-white rounded-lg shadow p-6">
+        <h3 className="text-lg font-semibold mb-4">Vesting Schedule</h3>
+        <div className="space-y-4">
+          <div className="flex justify-between items-center p-4 bg-green-50 rounded-lg">
+            <div>
+              <p className="font-medium">Vested Points</p>
+              <p className="text-sm text-gray-600">Available for dividends and buyback</p>
+            </div>
+            <div className="text-right">
+              <p className="text-2xl font-bold text-green-600">
+                {dashboardData.balance.vestedPoints.toLocaleString()}
+              </p>
+              <p className="text-sm text-gray-600">
+                ${(dashboardData.balance.vestedPoints * dashboardData.pointValue).toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex justify-between items-center p-4 bg-yellow-50 rounded-lg">
+            <div>
+              <p className="font-medium">Unvested Points</p>
+              <p className="text-sm text-gray-600">Vesting over time</p>
+            </div>
+            <div className="text-right">
+              <p className="text-2xl font-bold text-yellow-600">
+                {dashboardData.balance.unvestedPoints.toLocaleString()}
+              </p>
+              <p className="text-sm text-gray-600">
+                ${(dashboardData.balance.unvestedPoints * dashboardData.pointValue).toLocaleString()}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-6">
+        <h3 className="text-lg font-semibold mb-4">Upcoming Vesting Events</h3>
+        <div className="space-y-3">
+          {dashboardData.vestingSchedule.map((event, index) => (
+            <div key={index} className="flex items-center justify-between p-4 border rounded-lg">
+              <div className="flex items-center space-x-3">
+                <Calendar className="h-5 w-5 text-gray-400" />
+                <div>
+                  <p className="font-medium">{new Date(event.date).toLocaleDateString()}</p>
+                  <p className="text-sm text-gray-600">
+                    {Math.ceil((new Date(event.date) - new Date()) / (1000 * 60 * 60 * 24))} days away
+                  </p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="font-bold">{event.points.toLocaleString()} points</p>
+                <p className="text-sm text-green-600">
+                  ${(event.points * dashboardData.pointValue).toLocaleString()}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const DividendsTab = () => (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-lg shadow p-6">
+          <p className="text-sm text-gray-600">Total Dividends Received</p>
+          <p className="text-2xl font-bold mt-1">
+            ${dashboardData.dividendHistory.reduce((sum, d) => sum + d.netAmount, 0).toFixed(2)}
+          </p>
+        </div>
+        <div className="bg-white rounded-lg shadow p-6">
+          <p className="text-sm text-gray-600">Last Dividend Payment</p>
+          <p className="text-2xl font-bold mt-1">
+            ${dashboardData.dividendHistory[0]?.netAmount.toFixed(2) || '0.00'}
+          </p>
+        </div>
+        <div className="bg-white rounded-lg shadow p-6">
+          <p className="text-sm text-gray-600">Average Quarterly Dividend</p>
+          <p className="text-2xl font-bold mt-1">
+            ${(dashboardData.dividendHistory.reduce((sum, d) => sum + d.netAmount, 0) / dashboardData.dividendHistory.length).toFixed(2)}
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-6">
+        <h3 className="text-lg font-semibold mb-4">Dividend History</h3>
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead>
+              <tr className="border-b">
+                <th className="text-left py-2 px-4">Distribution Date</th>
+                <th className="text-right py-2 px-4">Points Held</th>
+                <th className="text-right py-2 px-4">Gross Amount</th>
+                <th className="text-right py-2 px-4">Tax Withheld</th>
+                <th className="text-right py-2 px-4">Net Payment</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dashboardData.dividendHistory.map((dividend, index) => (
+                <tr key={index} className="border-b">
+                  <td className="py-2 px-4">{new Date(dividend.date).toLocaleDateString()}</td>
+                  <td className="py-2 px-4 text-right">{dividend.pointsHeld.toLocaleString()}</td>
+                  <td className="py-2 px-4 text-right">${dividend.grossAmount.toFixed(2)}</td>
+                  <td className="py-2 px-4 text-right text-red-600">-${dividend.taxWithheld.toFixed(2)}</td>
+                  <td className="py-2 px-4 text-right font-bold text-green-600">${dividend.netAmount.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  const BuybackModal = () => (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+        <h3 className="text-lg font-semibold mb-4">Sell Points Back to Company</h3>
+        
+        <div className="space-y-4">
+          <div>
+            <p className="text-sm text-gray-600 mb-2">Available Vested Points</p>
+            <p className="text-2xl font-bold">{dashboardData.balance.vestedPoints.toLocaleString()}</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Points to Sell
+            </label>
+            <input
+              type="number"
+              value={buybackAmount}
+              onChange={(e) => setBuybackAmount(e.target.value)}
+              max={dashboardData.balance.vestedPoints}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Enter amount"
+            />
+          </div>
+
+          {buybackAmount && (
+            <div className="bg-blue-50 p-4 rounded-lg">
+              <p className="text-sm text-gray-600">Estimated Payout</p>
+              <p className="text-xl font-bold text-blue-600">
+                ${(parseFloat(buybackAmount) * dashboardData.pointValue).toFixed(2)}
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                Before taxes and fees
+              </p>
+            </div>
+          )}
+
+          <div className="bg-yellow-50 p-3 rounded-lg flex items-start space-x-2">
+            <AlertCircle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-gray-700">
+              Buyback requests require approval and may take 3-5 business days to process.
+            </p>
+          </div>
+
+          <div className="flex space-x-3">
+            <button
+              onClick={() => {
+                setShowBuybackModal(false);
+                setBuybackAmount('');
+              }}
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleBuyback}
+              disabled={!buybackAmount || parseFloat(buybackAmount) <= 0 || parseFloat(buybackAmount) > dashboardData.balance.vestedPoints}
+              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+            >
+              Submit Request
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">Equity Points Dashboard</h1>
+          <p className="text-gray-600 mt-2">Track your earned points and equity stake in the company</p>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex flex-wrap gap-4 mb-6">
+          <button
+            onClick={() => setShowBuybackModal(true)}
+            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center space-x-2"
+          >
+            <DollarSign className="h-4 w-4" />
+            <span>Sell Points</span>
+          </button>
+          <button className="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center space-x-2">
+            <FileText className="h-4 w-4" />
+            <span>Download Tax Documents</span>
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-white rounded-lg shadow mb-6">
+          <div className="border-b">
+            <nav className="flex -mb-px">
+              <button
+                onClick={() => setActiveTab('overview')}
+                className={`py-4 px-6 text-sm font-medium ${
+                  activeTab === 'overview'
+                    ? 'border-b-2 border-blue-500 text-blue-600'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Overview
+              </button>
+              <button
+                onClick={() => setActiveTab('vesting')}
+                className={`py-4 px-6 text-sm font-medium ${
+                  activeTab === 'vesting'
+                    ? 'border-b-2 border-blue-500 text-blue-600'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Vesting Schedule
+              </button>
+              <button
+                onClick={() => setActiveTab('dividends')}
+                className={`py-4 px-6 text-sm font-medium ${
+                  activeTab === 'dividends'
+                    ? 'border-b-2 border-blue-500 text-blue-600'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Dividends
+              </button>
+            </nav>
+          </div>
+        </div>
+
+        {/* Tab Content */}
+        {activeTab === 'overview' && <OverviewTab />}
+        {activeTab === 'vesting' && <VestingTab />}
+        {activeTab === 'dividends' && <DividendsTab />}
+
+        {/* Buyback Modal */}
+        {showBuybackModal && <BuybackModal />}
+      </div>
+    </div>
+  );
+};
+
+export default PointsEquityDashboard;

@@ -1412,6 +1412,284 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Builder Points System API Routes
+
+  // ID Verification endpoints
+  app.post("/api/builder-id-verification", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      const verification = await storage.createBuilderIdVerification({
+        ...req.body,
+        builderId: builder.id
+      });
+      
+      res.status(201).json(verification);
+    } catch (error: any) {
+      console.error("Error creating ID verification:", error);
+      res.status(500).json({ message: "Failed to create ID verification" });
+    }
+  });
+
+  app.get("/api/builder-id-verification", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      const verification = await storage.getBuilderIdVerification(builder.id);
+      res.json(verification);
+    } catch (error: any) {
+      console.error("Error fetching ID verification:", error);
+      res.status(500).json({ message: "Failed to fetch ID verification" });
+    }
+  });
+
+  // Points summary and history endpoints
+  app.get("/api/builder-points-summary", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      // Check if builder has approved ID verification
+      const verification = await storage.getBuilderIdVerification(builder.id);
+      if (!verification || verification.verificationStatus !== 'approved') {
+        return res.status(403).json({ 
+          message: "ID verification required to access points system",
+          verificationStatus: verification?.verificationStatus || 'none'
+        });
+      }
+
+      const summary = await storage.getBuilderPointsSummary(builder.id) || 
+        await storage.updateBuilderPointsSummary(builder.id);
+      
+      res.json(summary);
+    } catch (error: any) {
+      console.error("Error fetching points summary:", error);
+      res.status(500).json({ message: "Failed to fetch points summary" });
+    }
+  });
+
+  app.get("/api/builder-points-history", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      const limit = parseInt(req.query.limit as string) || 50;
+      const history = await storage.getBuilderPointsHistory(builder.id, limit);
+      
+      res.json(history);
+    } catch (error: any) {
+      console.error("Error fetching points history:", error);
+      res.status(500).json({ message: "Failed to fetch points history" });
+    }
+  });
+
+  // Rewards catalog and redemption endpoints
+  app.get("/api/points-rewards", isAuthenticated, async (req: any, res) => {
+    try {
+      const { category, isSpecialEvent } = req.query;
+      const rewards = await storage.getPointsRewards(
+        category as string,
+        isSpecialEvent === 'true' ? true : isSpecialEvent === 'false' ? false : undefined
+      );
+      
+      res.json(rewards);
+    } catch (error: any) {
+      console.error("Error fetching rewards:", error);
+      res.status(500).json({ message: "Failed to fetch rewards" });
+    }
+  });
+
+  app.post("/api/redeem-points", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      const { rewardId, shippingAddress, notes } = req.body;
+
+      // Verify builder has enough points
+      const summary = await storage.getBuilderPointsSummary(builder.id);
+      const reward = await storage.getPointsReward(parseInt(rewardId));
+      
+      if (!summary || !reward) {
+        return res.status(404).json({ message: "Points summary or reward not found" });
+      }
+
+      const availablePoints = parseFloat(summary.availablePoints);
+      const rewardCost = parseFloat(reward.pointsCost);
+
+      if (availablePoints < rewardCost) {
+        return res.status(400).json({ 
+          message: "Insufficient points",
+          available: availablePoints,
+          required: rewardCost
+        });
+      }
+
+      // Check tier requirement
+      if (reward.tierRequirement && summary.currentTier) {
+        const tierOrder = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
+        const builderTierIndex = tierOrder.indexOf(summary.currentTier);
+        const requiredTierIndex = tierOrder.indexOf(reward.tierRequirement);
+        
+        if (builderTierIndex < requiredTierIndex) {
+          return res.status(400).json({ 
+            message: `${reward.tierRequirement} tier required`,
+            currentTier: summary.currentTier,
+            requiredTier: reward.tierRequirement
+          });
+        }
+      }
+
+      const redemption = await storage.createPointsRedemption({
+        builderId: builder.id,
+        rewardId: parseInt(rewardId),
+        pointsSpent: reward.pointsCost,
+        shippingAddress,
+        notes
+      });
+      
+      res.status(201).json(redemption);
+    } catch (error: any) {
+      console.error("Error redeeming points:", error);
+      res.status(500).json({ message: "Failed to redeem points" });
+    }
+  });
+
+  app.get("/api/builder-redemptions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      const redemptions = await storage.getBuilderRedemptions(builder.id);
+      res.json(redemptions);
+    } catch (error: any) {
+      console.error("Error fetching redemptions:", error);
+      res.status(500).json({ message: "Failed to fetch redemptions" });
+    }
+  });
+
+  // Voting system endpoints
+  app.get("/api/builder-votes", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      const votes = await storage.getActiveVotes(builder.id);
+      
+      // Add user's vote status to each vote
+      const votesWithStatus = await Promise.all(
+        votes.map(async (vote) => {
+          const response = await storage.getBuilderVoteResponse(vote.voteId, builder.id);
+          return {
+            ...vote,
+            hasVoted: !!response,
+            userVote: response
+          };
+        })
+      );
+      
+      res.json(votesWithStatus);
+    } catch (error: any) {
+      console.error("Error fetching votes:", error);
+      res.status(500).json({ message: "Failed to fetch votes" });
+    }
+  });
+
+  app.post("/api/submit-vote", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      const { voteId, selectedOption, comment } = req.body;
+
+      // Check if builder already voted
+      const existingVote = await storage.getBuilderVoteResponse(voteId, builder.id);
+      if (existingVote) {
+        return res.status(400).json({ message: "You have already voted on this topic" });
+      }
+
+      // Get builder's voting power
+      const summary = await storage.getBuilderPointsSummary(builder.id);
+      if (!summary) {
+        return res.status(400).json({ message: "Points summary not found" });
+      }
+
+      const votingPower = parseFloat(summary.votingPower);
+      if (votingPower <= 0) {
+        return res.status(400).json({ message: "Insufficient voting power" });
+      }
+
+      const voteResponse = await storage.submitBuilderVote({
+        voteId,
+        builderId: builder.id,
+        selectedOption,
+        votingPowerUsed: votingPower.toString(),
+        comment
+      });
+      
+      res.status(201).json(voteResponse);
+    } catch (error: any) {
+      console.error("Error submitting vote:", error);
+      res.status(500).json({ message: "Failed to submit vote" });
+    }
+  });
+
+  app.get("/api/vote-results/:voteId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { voteId } = req.params;
+      const results = await storage.getVoteResults(voteId);
+      res.json(results);
+    } catch (error: any) {
+      console.error("Error fetching vote results:", error);
+      res.status(500).json({ message: "Failed to fetch vote results" });
+    }
+  });
+
+  // Points configuration endpoint (for admin use)
+  app.get("/api/points-configuration", isAuthenticated, async (req: any, res) => {
+    try {
+      const configuration = await storage.getPointsConfiguration();
+      res.json(configuration);
+    } catch (error: any) {
+      console.error("Error fetching points configuration:", error);
+      res.status(500).json({ message: "Failed to fetch points configuration" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

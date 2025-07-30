@@ -17,6 +17,14 @@ import {
   marketplaceTransactions,
   marketplaceMessages,
   builderNotifications,
+  builderIdVerification,
+  pointsConfiguration,
+  builderPoints,
+  builderPointsSummary,
+  pointsRewards,
+  pointsRedemptions,
+  builderVotes,
+  builderVoteResponses,
   type User,
   type UpsertUser,
   type Builder,
@@ -49,9 +57,25 @@ import {
   type InsertMarketplaceMessage,
   type BuilderNotification,
   type InsertBuilderNotification,
+  type BuilderIdVerification,
+  type InsertBuilderIdVerification,
+  type PointsConfiguration,
+  type InsertPointsConfiguration,
+  type BuilderPoints,
+  type InsertBuilderPoints,
+  type BuilderPointsSummary,
+  type InsertBuilderPointsSummary,
+  type PointsRewards,
+  type InsertPointsRewards,
+  type PointsRedemptions,
+  type InsertPointsRedemptions,
+  type BuilderVotes,
+  type InsertBuilderVotes,
+  type BuilderVoteResponses,
+  type InsertBuilderVoteResponses,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, asc, sql, like, or } from "drizzle-orm";
+import { eq, and, desc, asc, sql, like, or, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations - for Okta Auth
@@ -1122,6 +1146,416 @@ export class DatabaseStorage implements IStorage {
       hasBuilders: count > 0,
       builderCount: count
     };
+  }
+
+  // Builder Points System Methods
+
+  // ID Verification Methods
+  async createBuilderIdVerification(verification: InsertBuilderIdVerification): Promise<BuilderIdVerification> {
+    const [newVerification] = await db
+      .insert(builderIdVerification)
+      .values(verification)
+      .returning();
+    return newVerification;
+  }
+
+  async getBuilderIdVerification(builderId: number): Promise<BuilderIdVerification | undefined> {
+    const [verification] = await db
+      .select()
+      .from(builderIdVerification)
+      .where(eq(builderIdVerification.builderId, builderId))
+      .orderBy(desc(builderIdVerification.createdAt))
+      .limit(1);
+    return verification;
+  }
+
+  async updateBuilderIdVerification(id: number, updates: Partial<InsertBuilderIdVerification>): Promise<BuilderIdVerification> {
+    const [updatedVerification] = await db
+      .update(builderIdVerification)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(builderIdVerification.id, id))
+      .returning();
+    return updatedVerification;
+  }
+
+  // Points Configuration Methods
+  async getPointsConfiguration(): Promise<PointsConfiguration[]> {
+    return await db
+      .select()
+      .from(pointsConfiguration)
+      .where(eq(pointsConfiguration.isActive, true))
+      .orderBy(pointsConfiguration.category, pointsConfiguration.configKey);
+  }
+
+  async getPointsConfigByKey(configKey: string): Promise<PointsConfiguration | undefined> {
+    const [config] = await db
+      .select()
+      .from(pointsConfiguration)
+      .where(and(
+        eq(pointsConfiguration.configKey, configKey),
+        eq(pointsConfiguration.isActive, true)
+      ))
+      .limit(1);
+    return config;
+  }
+
+  async updatePointsConfiguration(configKey: string, configValue: number): Promise<PointsConfiguration> {
+    const [updatedConfig] = await db
+      .update(pointsConfiguration)
+      .set({ 
+        configValue: configValue.toString(),
+        updatedAt: new Date()
+      })
+      .where(eq(pointsConfiguration.configKey, configKey))
+      .returning();
+    return updatedConfig;
+  }
+
+  // Builder Points Methods
+  async awardBuilderPoints(points: InsertBuilderPoints): Promise<BuilderPoints> {
+    const [newPoints] = await db
+      .insert(builderPoints)
+      .values(points)
+      .returning();
+    
+    // Update summary
+    await this.updateBuilderPointsSummary(points.builderId);
+    return newPoints;
+  }
+
+  async getBuilderPointsHistory(builderId: number, limit = 50): Promise<BuilderPoints[]> {
+    return await db
+      .select()
+      .from(builderPoints)
+      .where(eq(builderPoints.builderId, builderId))
+      .orderBy(desc(builderPoints.awardedAt))
+      .limit(limit);
+  }
+
+  async reverseBuilderPoints(pointsId: number, reversedBy: string, reason: string): Promise<BuilderPoints> {
+    const [reversedPoints] = await db
+      .update(builderPoints)
+      .set({
+        reversedAt: new Date(),
+        reversedBy,
+        reversalReason: reason
+      })
+      .where(eq(builderPoints.id, pointsId))
+      .returning();
+    
+    // Update summary after reversal
+    await this.updateBuilderPointsSummary(reversedPoints.builderId);
+    return reversedPoints;
+  }
+
+  // Builder Points Summary Methods
+  async getBuilderPointsSummary(builderId: number): Promise<BuilderPointsSummary | undefined> {
+    const [summary] = await db
+      .select()
+      .from(builderPointsSummary)
+      .where(eq(builderPointsSummary.builderId, builderId))
+      .limit(1);
+    return summary;
+  }
+
+  async updateBuilderPointsSummary(builderId: number): Promise<BuilderPointsSummary> {
+    // Calculate totals from points ledger
+    const pointsAgg = await db
+      .select({
+        totalPoints: sql<number>`COALESCE(SUM(CASE WHEN reversed_at IS NULL THEN points ELSE 0 END), 0)`.as('totalPoints'),
+        lifetimePoints: sql<number>`COALESCE(SUM(CASE WHEN points > 0 AND reversed_at IS NULL THEN points ELSE 0 END), 0)`.as('lifetimePoints')
+      })
+      .from(builderPoints)
+      .where(eq(builderPoints.builderId, builderId));
+
+    // Calculate redemptions
+    const redemptionsAgg = await db
+      .select({
+        spentPoints: sql<number>`COALESCE(SUM(points_spent), 0)`.as('spentPoints')
+      })
+      .from(pointsRedemptions)
+      .where(and(
+        eq(pointsRedemptions.builderId, builderId),
+        inArray(pointsRedemptions.status, ['approved', 'shipped', 'delivered'])
+      ));
+
+    // Get completed orders count and revenue
+    const ordersAgg = await db
+      .select({
+        piecesBuilt: sql<number>`COUNT(*)`.as('piecesBuilt'),
+        revenueGenerated: sql<number>`COALESCE(SUM(budget::decimal), 0)`.as('revenueGenerated')
+      })
+      .from(orders)
+      .where(and(
+        eq(orders.builderId, builderId),
+        eq(orders.status, 'completed')
+      ));
+
+    // Calculate active months (rough estimate based on order history)
+    const firstOrderDate = await db
+      .select({ firstOrder: sql<Date>`MIN(created_at)`.as('firstOrder') })
+      .from(orders)
+      .where(eq(orders.builderId, builderId));
+
+    const monthsSinceFirst = firstOrderDate[0]?.firstOrder 
+      ? Math.max(1, Math.ceil((Date.now() - firstOrderDate[0].firstOrder.getTime()) / (1000 * 60 * 60 * 24 * 30)))
+      : 0;
+
+    const totalPoints = parseFloat(pointsAgg[0]?.totalPoints?.toString() || '0');
+    const spentPoints = parseFloat(redemptionsAgg[0]?.spentPoints?.toString() || '0');
+    const availablePoints = totalPoints - spentPoints;
+    const lifetimePoints = parseFloat(pointsAgg[0]?.lifetimePoints?.toString() || '0');
+    const piecesBuilt = parseInt(ordersAgg[0]?.piecesBuilt?.toString() || '0');
+    const revenueGenerated = parseFloat(ordersAgg[0]?.revenueGenerated?.toString() || '0');
+
+    // Calculate tier based on lifetime points
+    const currentTier = this.calculateBuilderTier(lifetimePoints);
+    const votingPower = this.calculateVotingPower(availablePoints, currentTier);
+
+    // Upsert summary
+    const [updatedSummary] = await db
+      .insert(builderPointsSummary)
+      .values({
+        builderId,
+        totalPoints: totalPoints.toString(),
+        availablePoints: availablePoints.toString(),
+        lifetimePoints: lifetimePoints.toString(),
+        piecesBuilt,
+        revenueGenerated: revenueGenerated.toString(),
+        activeMonths: monthsSinceFirst,
+        currentTier,
+        votingPower: votingPower.toString(),
+        lastCalculatedAt: new Date()
+      })
+      .onConflictDoUpdate({
+        target: builderPointsSummary.builderId,
+        set: {
+          totalPoints: totalPoints.toString(),
+          availablePoints: availablePoints.toString(),
+          lifetimePoints: lifetimePoints.toString(),
+          piecesBuilt,
+          revenueGenerated: revenueGenerated.toString(),
+          activeMonths: monthsSinceFirst,
+          currentTier,
+          votingPower: votingPower.toString(),
+          lastCalculatedAt: new Date(),
+          updatedAt: new Date()
+        }
+      })
+      .returning();
+
+    return updatedSummary;
+  }
+
+  private calculateBuilderTier(lifetimePoints: number): string {
+    if (lifetimePoints >= 50000) return 'Diamond';
+    if (lifetimePoints >= 25000) return 'Platinum';
+    if (lifetimePoints >= 10000) return 'Gold';
+    if (lifetimePoints >= 5000) return 'Silver';
+    return 'Bronze';
+  }
+
+  private calculateVotingPower(availablePoints: number, tier: string): number {
+    const tierMultiplier = {
+      'Bronze': 1.0,
+      'Silver': 1.2,
+      'Gold': 1.5,
+      'Platinum': 2.0,
+      'Diamond': 3.0
+    };
+    return Math.floor(availablePoints * (tierMultiplier[tier as keyof typeof tierMultiplier] || 1.0));
+  }
+
+  // Rewards Methods
+  async getPointsRewards(category?: string, isSpecialEvent?: boolean): Promise<PointsRewards[]> {
+    const conditions = [eq(pointsRewards.isActive, true)];
+    
+    if (category) {
+      conditions.push(eq(pointsRewards.category, category));
+    }
+    
+    if (isSpecialEvent !== undefined) {
+      conditions.push(eq(pointsRewards.isSpecialEvent, isSpecialEvent));
+    }
+
+    return await db
+      .select()
+      .from(pointsRewards)
+      .where(and(...conditions))
+      .orderBy(pointsRewards.pointsCost, pointsRewards.title);
+  }
+
+  async getPointsReward(id: number): Promise<PointsRewards | undefined> {
+    const [reward] = await db
+      .select()
+      .from(pointsRewards)
+      .where(eq(pointsRewards.id, id))
+      .limit(1);
+    return reward;
+  }
+
+  async createPointsRedemption(redemption: InsertPointsRedemptions): Promise<PointsRedemptions> {
+    // Generate unique redemption code
+    const redemptionCode = `BIBF-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+    
+    const [newRedemption] = await db
+      .insert(pointsRedemptions)
+      .values({
+        ...redemption,
+        redemptionCode
+      })
+      .returning();
+    
+    // Update builder points summary
+    await this.updateBuilderPointsSummary(redemption.builderId);
+    return newRedemption;
+  }
+
+  async getBuilderRedemptions(builderId: number): Promise<PointsRedemptions[]> {
+    return await db
+      .select()
+      .from(pointsRedemptions)
+      .where(eq(pointsRedemptions.builderId, builderId))
+      .orderBy(desc(pointsRedemptions.createdAt));
+  }
+
+  async updateRedemptionStatus(id: number, status: string, updates: Partial<InsertPointsRedemptions> = {}): Promise<PointsRedemptions> {
+    const [updatedRedemption] = await db
+      .update(pointsRedemptions)
+      .set({
+        status,
+        ...updates,
+        updatedAt: new Date()
+      })
+      .where(eq(pointsRedemptions.id, id))
+      .returning();
+    return updatedRedemption;
+  }
+
+  // Voting Methods
+  async getActiveVotes(builderId?: number): Promise<BuilderVotes[]> {
+    const now = new Date();
+    let conditions = [
+      eq(builderVotes.isActive, true),
+      sql`${builderVotes.endDate} > ${now}`
+    ];
+
+    if (builderId) {
+      // Check if builder meets minimum requirements
+      const summary = await this.getBuilderPointsSummary(builderId);
+      if (summary) {
+        // Additional filtering based on tier/points could be added here
+      }
+    }
+
+    return await db
+      .select()
+      .from(builderVotes)
+      .where(and(...conditions))
+      .orderBy(builderVotes.endDate);
+  }
+
+  async getBuilderVoteResponse(voteId: string, builderId: number): Promise<BuilderVoteResponses | undefined> {
+    const [response] = await db
+      .select()
+      .from(builderVoteResponses)
+      .where(and(
+        eq(builderVoteResponses.voteId, voteId),
+        eq(builderVoteResponses.builderId, builderId)
+      ))
+      .limit(1);
+    return response;
+  }
+
+  async submitBuilderVote(vote: InsertBuilderVoteResponses): Promise<BuilderVoteResponses> {
+    const [newVote] = await db
+      .insert(builderVoteResponses)
+      .values(vote)
+      .returning();
+    return newVote;
+  }
+
+  async getVoteResults(voteId: string): Promise<any> {
+    const results = await db
+      .select({
+        selectedOption: builderVoteResponses.selectedOption,
+        totalVotes: sql<number>`COUNT(*)`.as('totalVotes'),
+        totalVotingPower: sql<number>`SUM(voting_power_used)`.as('totalVotingPower')
+      })
+      .from(builderVoteResponses)
+      .where(eq(builderVoteResponses.voteId, voteId))
+      .groupBy(builderVoteResponses.selectedOption)
+      .orderBy(sql`SUM(voting_power_used) DESC`);
+
+    return results;
+  }
+
+  // Points Calculation Methods (called automatically when orders are completed, revenue is generated, etc.)
+  async calculateAndAwardOrderCompletionPoints(orderId: number): Promise<void> {
+    const order = await this.getOrder(orderId);
+    if (!order || !order.builderId || order.status !== 'completed') return;
+
+    // Get configuration values
+    const piecesBuiltMultiplier = await this.getPointsConfigByKey('pieces_built_multiplier');
+    const revenuePercentage = await this.getPointsConfigByKey('revenue_percentage');
+    
+    const piecesPoints = parseFloat(piecesBuiltMultiplier?.configValue || '100');
+    const revenuePoints = Math.floor((parseFloat(order.budget || '0') * parseFloat(revenuePercentage?.configValue || '0.05')));
+
+    // Award points for completing a piece
+    await this.awardBuilderPoints({
+      builderId: order.builderId,
+      pointType: 'pieces_built',
+      points: piecesPoints.toString(),
+      description: `Completed furniture piece: ${order.title}`,
+      referenceId: orderId.toString(),
+      referenceTable: 'orders',
+      calculationMethod: `pieces_built_multiplier: ${piecesPoints}`
+    });
+
+    // Award points for revenue generated
+    if (revenuePoints > 0) {
+      await this.awardBuilderPoints({
+        builderId: order.builderId,
+        pointType: 'revenue_generated',
+        points: revenuePoints.toString(),
+        description: `Revenue generated from order: $${order.budget}`,
+        referenceId: orderId.toString(),
+        referenceTable: 'orders',
+        calculationMethod: `budget * revenue_percentage: ${order.budget} * ${revenuePercentage?.configValue}`
+      });
+    }
+
+    // Check for tier bonuses
+    await this.checkAndAwardTierBonus(order.builderId);
+  }
+
+  private async checkAndAwardTierBonus(builderId: number): Promise<void> {
+    const summary = await this.getBuilderPointsSummary(builderId);
+    if (!summary) return;
+
+    const newTier = this.calculateBuilderTier(parseFloat(summary.lifetimePoints));
+    
+    // If tier has upgraded, award bonus points
+    if (newTier !== summary.currentTier) {
+      const tierBonuses = {
+        'Silver': 500,
+        'Gold': 1500,
+        'Platinum': 5000,
+        'Diamond': 15000
+      };
+
+      const bonusPoints = tierBonuses[newTier as keyof typeof tierBonuses];
+      if (bonusPoints) {
+        await this.awardBuilderPoints({
+          builderId,
+          pointType: 'tier_bonus',
+          points: bonusPoints.toString(),
+          description: `Tier upgrade bonus: Reached ${newTier} tier`,
+          calculationMethod: `Tier upgrade to ${newTier}`
+        });
+      }
+    }
   }
 }
 

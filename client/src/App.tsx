@@ -14,6 +14,7 @@ import BuilderProfile from "@/pages/builder-profile";
 import OrderTracking from "@/pages/order-tracking";
 import Checkout from "@/pages/checkout";
 import BuilderDashboard from "@/pages/builder-dashboard";
+import BuilderPoints from "@/pages/builder-points";
 import CreateOrder from "@/pages/create-order";
 import PortfolioManagement from "@/pages/portfolio-management";
 import PaymentMilestones from "@/pages/payment-milestones";
@@ -52,6 +53,7 @@ function Router() {
       <Route path="/portfolio" component={PortfolioManagement} />
       <Route path="/checkout" component={Checkout} />
       <Route path="/builder-dashboard" component={BuilderDashboard} />
+      <Route path="/builder-points" component={BuilderPoints} />
       <Route path="/become-builder" component={BuilderSignup} />
       <Route path="/claim-builder" component={ClaimBuilderProfile} />
       <Route path="/claim-pending" component={ClaimPending} />
