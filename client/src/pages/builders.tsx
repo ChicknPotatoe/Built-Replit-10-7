@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Header } from "@/components/header";
+import { AdvancedSearch } from "@/components/advanced-search";
 import { BuilderCard } from "@/components/builder-card";
 import BuilderMap from "@/components/builder-map-new";
 import { Search, Map, List, Filter, SlidersHorizontal } from "lucide-react";
@@ -78,106 +79,59 @@ export default function Builders() {
           </p>
         </div>
 
-        {/* Search and Filters */}
-        <Card className="mb-8">
-          <CardContent className="p-6">
-            <div className="space-y-4">
-              {/* Search Row */}
-              <div className="flex flex-col sm:flex-row gap-4">
-                <div className="flex-1">
-                  <Input
-                    placeholder="Search builders, specialties, or projects..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full"
-                  />
-                </div>
-                <div className="flex-1">
-                  <Input
-                    placeholder="Enter location or zip code"
-                    value={locationFilter}
-                    onChange={(e) => setLocationFilter(e.target.value)}
-                    className="w-full"
-                  />
-                </div>
-                <Select value={radius} onValueChange={setRadius}>
-                  <SelectTrigger className="w-full sm:w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="5">5 miles</SelectItem>
-                    <SelectItem value="10">10 miles</SelectItem>
-                    <SelectItem value="25">25 miles</SelectItem>
-                    <SelectItem value="50">50 miles</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button onClick={handleSearch} className="bg-primary hover:bg-primary/90">
-                  <Search className="h-4 w-4 mr-2" />
-                  Search
-                </Button>
-              </div>
-
-              {/* Filter Row */}
-              <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="rating">Top Rated</SelectItem>
-                      <SelectItem value="price">Price: Low to High</SelectItem>
-                      <SelectItem value="name">Name A-Z</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  
-                  <Select value={maturityFilter} onValueChange={setMaturityFilter}>
-                    <SelectTrigger className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Levels</SelectItem>
-                      <SelectItem value="Expert">Expert</SelectItem>
-                      <SelectItem value="Professional">Professional</SelectItem>
-                      <SelectItem value="Amateur">Amateur</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  
-                  <Button variant="outline" onClick={handleClearFilters}>
-                    <SlidersHorizontal className="h-4 w-4 mr-2" />
-                    Clear Filters
-                  </Button>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant={!showMap ? "default" : "outline"}
-                    onClick={() => setShowMap(false)}
-                    size="sm"
-                  >
-                    <List className="h-4 w-4 mr-1" />
-                    List
-                  </Button>
-                  <Button
-                    variant={showMap ? "default" : "outline"}
-                    onClick={() => setShowMap(true)}
-                    size="sm"
-                  >
-                    <Map className="h-4 w-4 mr-1" />
-                    Map
-                  </Button>
-                </div>
-              </div>
+        {/* Advanced Search */}
+        <div className="mb-8">
+          <AdvancedSearch
+            onSearch={(params) => {
+              setSearchQuery(params.query || '');
+              setLocationFilter(params.location || '');
+              setRadius(params.radius || '25');
+              setMaturityFilter(params.maturity || 'all');
+              setSortBy(params.sortBy || 'rating');
+              refetch();
+            }}
+            searchTypes={['builders', 'specialties', 'materials']}
+            additionalFilters={[
+              {
+                key: 'maturity',
+                label: 'Experience Level',
+                type: 'select',
+                options: [
+                  { value: 'all', label: 'All Levels' },
+                  { value: 'Expert', label: 'Expert' },
+                  { value: 'Professional', label: 'Professional' },
+                  { value: 'Amateur', label: 'Amateur' }
+                ]
+              }
+            ]}
+          />
+          
+          <div className="flex items-center justify-between mt-4">
+            <p className="text-sm text-neutral-light">
+              {builders?.length || 0} builders found
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant={!showMap ? "default" : "outline"}
+                onClick={() => setShowMap(false)}
+                size="sm"
+              >
+                <List className="h-4 w-4 mr-1" />
+                List
+              </Button>
+              <Button
+                variant={showMap ? "default" : "outline"}
+                onClick={() => setShowMap(true)}
+                size="sm"
+              >
+                <Map className="h-4 w-4 mr-1" />
+                Map
+              </Button>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Results */}
-        <div className="mb-4">
-          <p className="text-sm text-neutral-light">
-            {builders?.length || 0} builders found
-          </p>
+          </div>
         </div>
+
+
 
         {/* Content */}
         {showMap ? (

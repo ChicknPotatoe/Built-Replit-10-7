@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/header";
 import { OrderTimeline } from "@/components/order-timeline";
+import { OrderMilestoneTracker } from "@/components/order-milestone-tracker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -151,6 +152,49 @@ export default function Orders() {
                   <div>
                     <h4 className="font-medium text-neutral mb-2">Description</h4>
                     <p className="text-sm text-neutral-light">{order.description}</p>
+                  </div>
+                  
+                  {/* Order Progress Tracker */}
+                  <div className="border-t pt-4">
+                    <OrderMilestoneTracker
+                      orderId={order.id}
+                      totalAmount={order.budget}
+                      milestones={[
+                        { 
+                          id: 'order', 
+                          title: 'Order Placed', 
+                          description: 'Order submitted and confirmed',
+                          amount: Math.round(order.budget * 0.25),
+                          status: 'completed', 
+                          estimatedDays: 1,
+                          completedAt: new Date(order.createdAt)
+                        },
+                        { 
+                          id: 'design', 
+                          title: 'Design & Quote', 
+                          description: 'Design review and quote approval',
+                          amount: Math.round(order.budget * 0.25),
+                          status: order.status === 'pending' ? 'pending' : 'completed',
+                          estimatedDays: 3
+                        },
+                        { 
+                          id: 'production', 
+                          title: 'Production', 
+                          description: 'Furniture construction in progress',
+                          amount: Math.round(order.budget * 0.4),
+                          status: order.status === 'in_progress' ? 'in_progress' : order.status === 'completed' ? 'completed' : 'pending',
+                          estimatedDays: 14
+                        },
+                        { 
+                          id: 'delivery', 
+                          title: 'Delivery', 
+                          description: 'Final delivery and completion',
+                          amount: Math.round(order.budget * 0.1),
+                          status: order.status === 'completed' ? 'completed' : 'pending',
+                          estimatedDays: 1
+                        }
+                      ]}
+                    />
                   </div>
 
                   <div className="flex gap-3 pt-4">

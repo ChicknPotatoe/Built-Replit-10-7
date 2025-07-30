@@ -11,6 +11,8 @@ import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
 import { VideoBackground } from "@/components/video-background";
 import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart } from "lucide-react";
+import { VoiceRecorder } from "@/components/voice-recorder";
+import { PhotoUpload } from "@/components/photo-upload";
 
 export default function Landing() {
   const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
@@ -347,36 +349,10 @@ export default function Landing() {
                 {expandedOption === 'voice' && (
                   <div className="px-6 pb-6 border-t border-gray-100">
                     <div className="pt-6 space-y-4">
-                      <div className="flex items-center justify-center">
-                        <button
-                          onClick={isRecording ? stopRecording : startRecording}
-                          className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${
-                            isRecording 
-                              ? 'bg-red-500 hover:bg-red-600 pulse' 
-                              : 'bg-secondary hover:bg-secondary/90'
-                          }`}
-                          disabled={isProcessing}
-                        >
-                          {isProcessing ? (
-                            <Loader2 className="h-8 w-8 text-white animate-spin" />
-                          ) : isRecording ? (
-                            <MicOff className="h-8 w-8 text-white" />
-                          ) : (
-                            <Mic className="h-8 w-8 text-white" />
-                          )}
-                        </button>
-                      </div>
-                      
-                      <div className="text-center">
-                        <p className="text-sm text-gray-600">
-                          {isRecording 
-                            ? "Recording... Click to stop" 
-                            : isProcessing 
-                            ? "Processing your request..." 
-                            : "Click to start recording"
-                          }
-                        </p>
-                      </div>
+                      <VoiceRecorder 
+                        onRecordingComplete={(blob) => setAudioBlob(blob)}
+                        isAnalyzing={speechAnalysisMutation.isPending}
+                      />
                       
                       {transcription && (
                         <div className="p-4 bg-gray-50 rounded-lg">
@@ -438,46 +414,10 @@ export default function Landing() {
                 {expandedOption === 'photos' && (
                   <div className="px-6 pb-6 border-t border-gray-100">
                     <div className="pt-6 space-y-4">
-                      <div className="flex justify-center">
-                        <button
-                          onClick={() => fileInputRef.current?.click()}
-                          className="w-20 h-20 rounded-full border-2 border-dashed border-gray-300 hover:border-wood flex items-center justify-center transition-all shadow-sm hover:shadow-md text-gray-600 hover:text-wood"
-                        >
-                          <Upload className="h-8 w-8" />
-                        </button>
-                      </div>
-                      
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        onChange={handleImageUpload}
-                        className="hidden"
+                      <PhotoUpload 
+                        onPhotosSelected={(files) => setUploadedImages(files)}
+                        maxFiles={3}
                       />
-                      
-                      <p className="text-sm text-gray-600 text-center">
-                        Click to upload photos (up to 3 images)
-                      </p>
-                      
-                      {uploadedImages.length > 0 && (
-                        <div className="space-y-2">
-                          <p className="text-sm text-gray-800 font-medium text-center">
-                            {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} uploaded
-                          </p>
-                          <div className="grid grid-cols-3 gap-2 max-w-xs mx-auto">
-                            {uploadedImages.map((file, index) => (
-                              <div key={index} className="relative">
-                                <img
-                                  src={URL.createObjectURL(file)}
-                                  alt={`Upload ${index + 1}`}
-                                  className="w-full h-16 object-cover rounded border"
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                       
                       <Input
                         placeholder="Enter ZIP code"

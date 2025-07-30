@@ -5,6 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
 import { User, Settings, LogOut, Bell, Menu, X } from "lucide-react";
+import { MobileNav } from "./mobile-nav";
 import { Link } from "wouter";
 
 export function UnifiedHeader() {
