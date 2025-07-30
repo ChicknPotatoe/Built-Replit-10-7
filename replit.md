@@ -6,6 +6,18 @@ Built In By For is a full-stack web application that connects customers with loc
 
 ## Recent Changes
 
+### January 30, 2025
+- **Comprehensive Vesting Schedule System**: Implemented complete points vesting functionality with configurable schedules
+- **Vesting Schedule Configuration**: Added admin interface for creating and managing vesting schedules with cliff periods, duration, and frequency settings
+- **Vesting Assignment Management**: Created system for assigning builders to vesting schedules with automated calculation tracking
+- **Three Vesting Types Supported**: Linear vesting (gradual over time), cliff vesting (all-or-nothing after period), and milestone-based vesting
+- **Automated Vesting Processing**: Built calculation engine that processes all active vesting schedules with proper time calculations
+- **Database Schema Enhancements**: Added vesting_schedules and builder_vesting_assignments tables with proper relationships
+- **Admin Vesting Interface**: Enhanced admin points page with dedicated vesting schedules tab showing schedules and assignments
+- **Sample Vesting Data**: Populated system with example schedules (Bronze, Silver, Gold, Diamond tiers) and sample assignments
+- **Vesting API Routes**: Implemented complete REST API for vesting schedule CRUD operations and processing
+- **Real-time Vesting Updates**: Added vesting calculation tracking with last update timestamps and progress indicators
+
 ### January 19, 2025
 - **Complete Marketplace Functionality**: Implemented full secondary marketplace for buying/selling already-built furniture pieces
 - **"Your Built Pieces" Section**: Added buyer portal showing completed furniture with estimated resale values and "List for Sale" buttons

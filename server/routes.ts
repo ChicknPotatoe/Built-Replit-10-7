@@ -1813,6 +1813,123 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Vesting Schedule Management Routes
+
+  // Get all vesting schedules
+  app.get("/api/admin/vesting/schedules", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const schedules = await storage.getVestingSchedules();
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching vesting schedules:", error);
+      res.status(500).json({ error: "Failed to fetch vesting schedules" });
+    }
+  });
+
+  // Create new vesting schedule
+  app.post("/api/admin/vesting/schedules", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const schedule = await storage.createVestingSchedule(req.body);
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error creating vesting schedule:", error);
+      res.status(500).json({ error: "Failed to create vesting schedule" });
+    }
+  });
+
+  // Update vesting schedule
+  app.put("/api/admin/vesting/schedules/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const scheduleId = parseInt(req.params.id);
+      const schedule = await storage.updateVestingSchedule(scheduleId, req.body);
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error updating vesting schedule:", error);
+      res.status(500).json({ error: "Failed to update vesting schedule" });
+    }
+  });
+
+  // Delete vesting schedule
+  app.delete("/api/admin/vesting/schedules/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const scheduleId = parseInt(req.params.id);
+      await storage.deleteVestingSchedule(scheduleId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting vesting schedule:", error);
+      res.status(500).json({ error: "Failed to delete vesting schedule" });
+    }
+  });
+
+  // Get builder vesting assignments
+  app.get("/api/admin/vesting/assignments", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const builderId = req.query.builderId ? parseInt(req.query.builderId as string) : undefined;
+      const assignments = await storage.getBuilderVestingAssignments(builderId);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Error fetching vesting assignments:", error);
+      res.status(500).json({ error: "Failed to fetch vesting assignments" });
+    }
+  });
+
+  // Create builder vesting assignment
+  app.post("/api/admin/vesting/assignments", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const assignment = await storage.createBuilderVestingAssignment(req.body);
+      res.json(assignment);
+    } catch (error) {
+      console.error("Error creating vesting assignment:", error);
+      res.status(500).json({ error: "Failed to create vesting assignment" });
+    }
+  });
+
+  // Process all vesting calculations
+  app.post("/api/admin/vesting/process", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      await storage.processAllVestingSchedules();
+      res.json({ success: true, message: "Vesting calculations processed successfully" });
+    } catch (error) {
+      console.error("Error processing vesting schedules:", error);
+      res.status(500).json({ error: "Failed to process vesting schedules" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

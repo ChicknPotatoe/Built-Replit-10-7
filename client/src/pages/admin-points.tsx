@@ -53,11 +53,41 @@ interface BuilderPointsSummary {
   verificationStatus: string;
 }
 
+interface VestingSchedule {
+  id: number;
+  scheduleName: string;
+  vestingType: 'cliff' | 'linear' | 'milestone';
+  cliffPeriodMonths: number;
+  totalVestingMonths: number;
+  vestingPercentage: number;
+  milestoneCriteria?: any;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface VestingAssignment {
+  id: number;
+  builderId: number;
+  builderName: string;
+  vestingScheduleId: number;
+  scheduleName: string;
+  vestingType: string;
+  startDate: string;
+  totalPointsAllocated: number;
+  vestedPoints: number;
+  unvestedPoints: number;
+  lastVestingCalculation?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export default function AdminPoints() {
   const { toast } = useToast();
   const [selectedTab, setSelectedTab] = useState("transactions");
   const [reviewDialog, setReviewDialog] = useState<{ open: boolean; transaction?: PointsTransaction }>({ open: false });
   const [configDialog, setConfigDialog] = useState<{ open: boolean; config?: PointsConfiguration }>({ open: false });
+  const [vestingDialog, setVestingDialog] = useState<{ open: boolean; schedule?: VestingSchedule }>({ open: false });
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
   // Fetch pending transactions
@@ -83,6 +113,24 @@ export default function AdminPoints() {
     queryKey: ['/api/admin/points/builders'],
     queryFn: async () => {
       const response = await apiRequest('GET', '/api/admin/points/builders');
+      return await response.json();
+    }
+  });
+
+  // Fetch vesting schedules
+  const { data: vestingSchedules, isLoading: vestingLoading } = useQuery({
+    queryKey: ['/api/admin/vesting/schedules'],
+    queryFn: async () => {
+      const response = await apiRequest('GET', '/api/admin/vesting/schedules');
+      return await response.json();
+    }
+  });
+
+  // Fetch vesting assignments
+  const { data: vestingAssignments, isLoading: assignmentsLoading } = useQuery({
+    queryKey: ['/api/admin/vesting/assignments'],
+    queryFn: async () => {
+      const response = await apiRequest('GET', '/api/admin/vesting/assignments');
       return await response.json();
     }
   });
@@ -163,6 +211,72 @@ export default function AdminPoints() {
     },
   });
 
+  // Vesting schedule mutations
+  const createVestingScheduleMutation = useMutation({
+    mutationFn: async (schedule: Partial<VestingSchedule>) => {
+      const response = await apiRequest('POST', '/api/admin/vesting/schedules', schedule);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/vesting/schedules'] });
+      setVestingDialog({ open: false });
+      toast({
+        title: "Schedule Created",
+        description: "Vesting schedule has been created successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Creation Failed",
+        description: "Failed to create vesting schedule.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateVestingScheduleMutation = useMutation({
+    mutationFn: async (schedule: Partial<VestingSchedule>) => {
+      const response = await apiRequest('PUT', `/api/admin/vesting/schedules/${schedule.id}`, schedule);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/vesting/schedules'] });
+      setVestingDialog({ open: false });
+      toast({
+        title: "Schedule Updated",
+        description: "Vesting schedule has been updated successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update vesting schedule.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const processVestingMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', '/api/admin/vesting/process');
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/vesting/assignments'] });
+      toast({
+        title: "Vesting Processed",
+        description: "All vesting calculations have been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Processing Failed",
+        description: "Failed to process vesting calculations.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'pending':
@@ -204,7 +318,7 @@ export default function AdminPoints() {
         </div>
 
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="transactions" className="flex items-center gap-2">
               <FileText className="w-4 h-4" />
               Transactions
@@ -216,6 +330,10 @@ export default function AdminPoints() {
             <TabsTrigger value="configuration" className="flex items-center gap-2">
               <Settings className="w-4 h-4" />
               Configuration
+            </TabsTrigger>
+            <TabsTrigger value="vesting" className="flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              Vesting Schedules
             </TabsTrigger>
             <TabsTrigger value="analytics" className="flex items-center gap-2">
               <Trophy className="w-4 h-4" />
@@ -445,6 +563,141 @@ export default function AdminPoints() {
             )}
           </TabsContent>
 
+          {/* Vesting Schedules Tab */}
+          <TabsContent value="vesting" className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Vesting Schedules</h2>
+              <div className="flex gap-3">
+                <Button 
+                  onClick={() => processVestingMutation.mutate()}
+                  disabled={processVestingMutation.isPending}
+                  variant="outline"
+                >
+                  <Clock className="w-4 h-4 mr-2" />
+                  {processVestingMutation.isPending ? 'Processing...' : 'Process All Vesting'}
+                </Button>
+                <Button onClick={() => setVestingDialog({ open: true })}>
+                  <Star className="w-4 h-4 mr-2" />
+                  Create Schedule
+                </Button>
+              </div>
+            </div>
+
+            {/* Vesting Schedules */}
+            <div className="space-y-4">
+              {vestingLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
+                </div>
+              ) : (
+                <div className="grid gap-4">
+                  {vestingSchedules?.map((schedule: VestingSchedule) => (
+                    <Card key={schedule.id} className="hover:shadow-md transition-shadow">
+                      <CardContent className="p-6">
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-4 mb-2">
+                              <h3 className="font-semibold">{schedule.scheduleName}</h3>
+                              <Badge className={schedule.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}>
+                                {schedule.isActive ? 'Active' : 'Inactive'}
+                              </Badge>
+                              <Badge variant="outline">
+                                {schedule.vestingType.charAt(0).toUpperCase() + schedule.vestingType.slice(1)}
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                              <div>
+                                <span className="text-neutral-light">Cliff Period:</span>
+                                <p className="font-medium">{schedule.cliffPeriodMonths} months</p>
+                              </div>
+                              <div>
+                                <span className="text-neutral-light">Total Duration:</span>
+                                <p className="font-medium">{schedule.totalVestingMonths} months</p>
+                              </div>
+                              <div>
+                                <span className="text-neutral-light">Vesting %:</span>
+                                <p className="font-medium">{schedule.vestingPercentage}%</p>
+                              </div>
+                              <div>
+                                <span className="text-neutral-light">Created:</span>
+                                <p className="font-medium">{new Date(schedule.createdAt).toLocaleDateString()}</p>
+                              </div>
+                            </div>
+                          </div>
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => setVestingDialog({ open: true, schedule })}
+                          >
+                            <Settings className="w-4 h-4 mr-1" />
+                            Edit
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Vesting Assignments */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold">Builder Vesting Assignments</h3>
+              {assignmentsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin w-6 h-6 border-4 border-primary border-t-transparent rounded-full" />
+                </div>
+              ) : (
+                <div className="grid gap-4">
+                  {vestingAssignments?.map((assignment: VestingAssignment) => (
+                    <Card key={assignment.id} className="hover:shadow-md transition-shadow">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-4 mb-2">
+                              <h4 className="font-medium">{assignment.builderName}</h4>
+                              <Badge variant="outline">{assignment.scheduleName}</Badge>
+                              <Badge className={assignment.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}>
+                                {assignment.isActive ? 'Active' : 'Inactive'}
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 text-sm">
+                              <div>
+                                <span className="text-neutral-light">Total Allocated:</span>
+                                <p className="font-medium">{assignment.totalPointsAllocated.toLocaleString()}</p>
+                              </div>
+                              <div>
+                                <span className="text-neutral-light">Vested:</span>
+                                <p className="font-medium text-green-600">{assignment.vestedPoints.toLocaleString()}</p>
+                              </div>
+                              <div>
+                                <span className="text-neutral-light">Unvested:</span>
+                                <p className="font-medium text-orange-600">{assignment.unvestedPoints.toLocaleString()}</p>
+                              </div>
+                              <div>
+                                <span className="text-neutral-light">Start Date:</span>
+                                <p className="font-medium">{new Date(assignment.startDate).toLocaleDateString()}</p>
+                              </div>
+                              <div>
+                                <span className="text-neutral-light">Last Update:</span>
+                                <p className="font-medium">
+                                  {assignment.lastVestingCalculation 
+                                    ? new Date(assignment.lastVestingCalculation).toLocaleDateString()
+                                    : 'Never'
+                                  }
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
           {/* Analytics Tab */}
           <TabsContent value="analytics" className="space-y-6">
             <h2 className="text-xl font-semibold">Points System Analytics</h2>
@@ -656,6 +909,130 @@ export default function AdminPoints() {
                 </DialogFooter>
               </form>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Vesting Schedule Dialog */}
+        <Dialog open={vestingDialog.open} onOpenChange={(open) => setVestingDialog({ open })}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>
+                {vestingDialog.schedule ? 'Edit Vesting Schedule' : 'Create Vesting Schedule'}
+              </DialogTitle>
+              <DialogDescription>
+                Configure points vesting schedule parameters
+              </DialogDescription>
+            </DialogHeader>
+            
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const scheduleData = {
+                scheduleName: formData.get('scheduleName') as string,
+                vestingType: formData.get('vestingType') as 'cliff' | 'linear' | 'milestone',
+                cliffPeriodMonths: parseInt(formData.get('cliffPeriodMonths') as string),
+                totalVestingMonths: parseInt(formData.get('totalVestingMonths') as string),
+                vestingPercentage: parseFloat(formData.get('vestingPercentage') as string),
+                isActive: formData.get('isActive') === 'true'
+              };
+
+              if (vestingDialog.schedule) {
+                updateVestingScheduleMutation.mutate({
+                  ...scheduleData,
+                  id: vestingDialog.schedule.id
+                });
+              } else {
+                createVestingScheduleMutation.mutate(scheduleData);
+              }
+            }}>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="scheduleName">Schedule Name</Label>
+                  <Input 
+                    id="scheduleName" 
+                    name="scheduleName" 
+                    defaultValue={vestingDialog.schedule?.scheduleName}
+                    placeholder="e.g., Standard Builder Vesting"
+                    required 
+                  />
+                </div>
+                
+                <div>
+                  <Label htmlFor="vestingType">Vesting Type</Label>
+                  <Select name="vestingType" defaultValue={vestingDialog.schedule?.vestingType || 'linear'}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="linear">Linear Vesting</SelectItem>
+                      <SelectItem value="cliff">Cliff Vesting</SelectItem>
+                      <SelectItem value="milestone">Milestone Based</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="cliffPeriodMonths">Cliff Period (Months)</Label>
+                    <Input 
+                      id="cliffPeriodMonths" 
+                      name="cliffPeriodMonths" 
+                      type="number" 
+                      min="0"
+                      defaultValue={vestingDialog.schedule?.cliffPeriodMonths || 0}
+                      required 
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="totalVestingMonths">Total Duration (Months)</Label>
+                    <Input 
+                      id="totalVestingMonths" 
+                      name="totalVestingMonths" 
+                      type="number" 
+                      min="1"
+                      defaultValue={vestingDialog.schedule?.totalVestingMonths || 48}
+                      required 
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="vestingPercentage">Vesting Percentage</Label>
+                  <Input 
+                    id="vestingPercentage" 
+                    name="vestingPercentage" 
+                    type="number" 
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    defaultValue={vestingDialog.schedule?.vestingPercentage || 100}
+                    required 
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="isActive">Status</Label>
+                  <Select name="isActive" defaultValue={vestingDialog.schedule?.isActive?.toString() || 'true'}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="true">Active</SelectItem>
+                      <SelectItem value="false">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              <DialogFooter className="mt-6">
+                <Button 
+                  type="submit" 
+                  disabled={createVestingScheduleMutation.isPending || updateVestingScheduleMutation.isPending}
+                >
+                  {vestingDialog.schedule ? 'Update Schedule' : 'Create Schedule'}
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
       </div>

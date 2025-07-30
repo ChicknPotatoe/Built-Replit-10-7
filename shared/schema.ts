@@ -552,6 +552,35 @@ export const builderVoteResponses = pgTable("builder_vote_responses", {
   index("unique_builder_vote").on(table.voteId, table.builderId)
 ]);
 
+// Vesting schedules configuration
+export const vestingSchedules = pgTable("vesting_schedules", {
+  id: serial("id").primaryKey(),
+  scheduleName: varchar("schedule_name").notNull(),
+  vestingType: varchar("vesting_type").notNull(), // 'cliff', 'linear', 'milestone'
+  cliffPeriodMonths: integer("cliff_period_months").default(0),
+  totalVestingMonths: integer("total_vesting_months").notNull(),
+  vestingPercentage: decimal("vesting_percentage", { precision: 5, scale: 2 }).default("100.00"),
+  milestoneCriteria: jsonb("milestone_criteria"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Builder vesting assignments
+export const builderVestingAssignments = pgTable("builder_vesting_assignments", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
+  vestingScheduleId: integer("vesting_schedule_id").notNull().references(() => vestingSchedules.id),
+  startDate: timestamp("start_date").notNull(),
+  totalPointsAllocated: decimal("total_points_allocated", { precision: 10, scale: 2 }).notNull(),
+  vestedPoints: decimal("vested_points", { precision: 10, scale: 2 }).default("0"),
+  unvestedPoints: decimal("unvested_points", { precision: 10, scale: 2 }).default("0"),
+  lastVestingCalculation: timestamp("last_vesting_calculation"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const builderNotificationsRelations = relations(builderNotifications, ({ one }) => ({
   user: one(users, { fields: [builderNotifications.userId], references: [users.id] }),
 }));
@@ -658,6 +687,16 @@ export const builderVoteResponsesRelations = relations(builderVoteResponses, ({ 
   builder: one(builders, { fields: [builderVoteResponses.builderId], references: [builders.id] }),
 }));
 
+// Vesting schedule relations
+export const vestingSchedulesRelations = relations(vestingSchedules, ({ many }) => ({
+  assignments: many(builderVestingAssignments),
+}));
+
+export const builderVestingAssignmentsRelations = relations(builderVestingAssignments, ({ one }) => ({
+  builder: one(builders, { fields: [builderVestingAssignments.builderId], references: [builders.id] }),
+  vestingSchedule: one(vestingSchedules, { fields: [builderVestingAssignments.vestingScheduleId], references: [vestingSchedules.id] }),
+}));
+
 // Points system type exports
 export type PointsConfiguration = typeof pointsConfiguration.$inferSelect;
 export type InsertPointsConfiguration = typeof pointsConfiguration.$inferInsert;
@@ -682,6 +721,12 @@ export type InsertBuilderVotes = typeof builderVotes.$inferInsert;
 
 export type BuilderVoteResponses = typeof builderVoteResponses.$inferSelect;
 export type InsertBuilderVoteResponses = typeof builderVoteResponses.$inferInsert;
+
+export type VestingSchedule = typeof vestingSchedules.$inferSelect;
+export type InsertVestingSchedule = typeof vestingSchedules.$inferInsert;
+
+export type BuilderVestingAssignment = typeof builderVestingAssignments.$inferSelect;
+export type InsertBuilderVestingAssignment = typeof builderVestingAssignments.$inferInsert;
 
 export const insertPortfolioItemSchema = createInsertSchema(portfolioItems).omit({
   id: true,

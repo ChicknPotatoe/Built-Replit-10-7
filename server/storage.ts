@@ -25,6 +25,8 @@ import {
   pointsRedemptions,
   builderVotes,
   builderVoteResponses,
+  vestingSchedules,
+  builderVestingAssignments,
   type User,
   type UpsertUser,
   type Builder,
@@ -73,6 +75,10 @@ import {
   type InsertBuilderVotes,
   type BuilderVoteResponses,
   type InsertBuilderVoteResponses,
+  type VestingSchedule,
+  type InsertVestingSchedule,
+  type BuilderVestingAssignment,
+  type InsertBuilderVestingAssignment,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, sql, like, or, inArray } from "drizzle-orm";
@@ -193,6 +199,16 @@ export interface IStorage {
   updatePointsConfiguration(configId: number, updateData: Partial<PointsConfiguration>): Promise<PointsConfiguration>;
   getBuilderPointsSummariesForAdmin(): Promise<any[]>;
   adjustBuilderPoints(builderId: number, adjustmentData: { points: number; reason: string; adjustedBy: number; adjustedAt: Date }): Promise<any>;
+  
+  // Vesting Schedule operations
+  getVestingSchedules(): Promise<VestingSchedule[]>;
+  createVestingSchedule(schedule: InsertVestingSchedule): Promise<VestingSchedule>;
+  updateVestingSchedule(id: number, schedule: Partial<VestingSchedule>): Promise<VestingSchedule>;
+  deleteVestingSchedule(id: number): Promise<void>;
+  getBuilderVestingAssignments(builderId?: number): Promise<any[]>;
+  createBuilderVestingAssignment(assignment: InsertBuilderVestingAssignment): Promise<BuilderVestingAssignment>;
+  updateVestingCalculation(assignmentId: number): Promise<void>;
+  processAllVestingSchedules(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1698,6 +1714,137 @@ export class DatabaseStorage implements IStorage {
     await this.updateBuilderPointsSummary(builderId);
 
     return transactionResult.rows[0];
+  }
+
+  // Vesting Schedule implementation methods
+  async getVestingSchedules(): Promise<VestingSchedule[]> {
+    return await db.select().from(vestingSchedules).orderBy(desc(vestingSchedules.createdAt));
+  }
+
+  async createVestingSchedule(schedule: InsertVestingSchedule): Promise<VestingSchedule> {
+    const [newSchedule] = await db.insert(vestingSchedules).values(schedule).returning();
+    return newSchedule;
+  }
+
+  async updateVestingSchedule(id: number, schedule: Partial<VestingSchedule>): Promise<VestingSchedule> {
+    const [updated] = await db
+      .update(vestingSchedules)
+      .set({ ...schedule, updatedAt: new Date() })
+      .where(eq(vestingSchedules.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteVestingSchedule(id: number): Promise<void> {
+    await db.delete(vestingSchedules).where(eq(vestingSchedules.id, id));
+  }
+
+  async getBuilderVestingAssignments(builderId?: number): Promise<any[]> {
+    let query = db.select({
+      id: builderVestingAssignments.id,
+      builderId: builderVestingAssignments.builderId,
+      builderName: builders.businessName,
+      vestingScheduleId: builderVestingAssignments.vestingScheduleId,
+      scheduleName: vestingSchedules.scheduleName,
+      vestingType: vestingSchedules.vestingType,
+      startDate: builderVestingAssignments.startDate,
+      totalPointsAllocated: builderVestingAssignments.totalPointsAllocated,
+      vestedPoints: builderVestingAssignments.vestedPoints,
+      unvestedPoints: builderVestingAssignments.unvestedPoints,
+      lastVestingCalculation: builderVestingAssignments.lastVestingCalculation,
+      isActive: builderVestingAssignments.isActive,
+      createdAt: builderVestingAssignments.createdAt
+    })
+      .from(builderVestingAssignments)
+      .leftJoin(builders, eq(builderVestingAssignments.builderId, builders.id))
+      .leftJoin(vestingSchedules, eq(builderVestingAssignments.vestingScheduleId, vestingSchedules.id));
+
+    if (builderId) {
+      query = query.where(eq(builderVestingAssignments.builderId, builderId));
+    }
+
+    return await query.orderBy(desc(builderVestingAssignments.createdAt));
+  }
+
+  async createBuilderVestingAssignment(assignment: InsertBuilderVestingAssignment): Promise<BuilderVestingAssignment> {
+    const [newAssignment] = await db.insert(builderVestingAssignments).values({
+      ...assignment,
+      unvestedPoints: assignment.totalPointsAllocated
+    }).returning();
+    return newAssignment;
+  }
+
+  async updateVestingCalculation(assignmentId: number): Promise<void> {
+    const [assignment] = await db
+      .select({
+        id: builderVestingAssignments.id,
+        builderId: builderVestingAssignments.builderId,
+        startDate: builderVestingAssignments.startDate,
+        totalPointsAllocated: builderVestingAssignments.totalPointsAllocated,
+        vestedPoints: builderVestingAssignments.vestedPoints,
+        scheduleId: builderVestingAssignments.vestingScheduleId,
+        vestingType: vestingSchedules.vestingType,
+        cliffPeriodMonths: vestingSchedules.cliffPeriodMonths,
+        totalVestingMonths: vestingSchedules.totalVestingMonths,
+        vestingPercentage: vestingSchedules.vestingPercentage
+      })
+      .from(builderVestingAssignments)
+      .leftJoin(vestingSchedules, eq(builderVestingAssignments.vestingScheduleId, vestingSchedules.id))
+      .where(eq(builderVestingAssignments.id, assignmentId));
+
+    if (!assignment) return;
+
+    const now = new Date();
+    const startDate = new Date(assignment.startDate);
+    const monthsElapsed = this.calculateMonthsBetween(startDate, now);
+    
+    let newVestedPoints = 0;
+    const totalPoints = parseFloat(assignment.totalPointsAllocated);
+    const vestingPercentage = parseFloat(assignment.vestingPercentage) / 100;
+
+    // Calculate vested points based on vesting type
+    if (assignment.vestingType === 'cliff') {
+      // Cliff vesting - all or nothing after cliff period
+      if (monthsElapsed >= (assignment.cliffPeriodMonths || 0)) {
+        newVestedPoints = totalPoints * vestingPercentage;
+      }
+    } else if (assignment.vestingType === 'linear') {
+      // Linear vesting - gradual over time after cliff
+      if (monthsElapsed >= (assignment.cliffPeriodMonths || 0)) {
+        const vestingMonthsElapsed = monthsElapsed - (assignment.cliffPeriodMonths || 0);
+        const vestingRatio = Math.min(vestingMonthsElapsed / assignment.totalVestingMonths, 1);
+        newVestedPoints = totalPoints * vestingPercentage * vestingRatio;
+      }
+    }
+
+    const newUnvestedPoints = totalPoints - newVestedPoints;
+
+    await db
+      .update(builderVestingAssignments)
+      .set({
+        vestedPoints: newVestedPoints.toString(),
+        unvestedPoints: newUnvestedPoints.toString(),
+        lastVestingCalculation: now,
+        updatedAt: now
+      })
+      .where(eq(builderVestingAssignments.id, assignmentId));
+  }
+
+  async processAllVestingSchedules(): Promise<void> {
+    const activeAssignments = await db
+      .select({ id: builderVestingAssignments.id })
+      .from(builderVestingAssignments)
+      .where(eq(builderVestingAssignments.isActive, true));
+
+    for (const assignment of activeAssignments) {
+      await this.updateVestingCalculation(assignment.id);
+    }
+  }
+
+  private calculateMonthsBetween(startDate: Date, endDate: Date): number {
+    const yearDiff = endDate.getFullYear() - startDate.getFullYear();
+    const monthDiff = endDate.getMonth() - startDate.getMonth();
+    return yearDiff * 12 + monthDiff;
   }
 }
 
