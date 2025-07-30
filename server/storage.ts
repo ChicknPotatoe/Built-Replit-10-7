@@ -205,10 +205,17 @@ export interface IStorage {
   createVestingSchedule(schedule: InsertVestingSchedule): Promise<VestingSchedule>;
   updateVestingSchedule(id: number, schedule: Partial<VestingSchedule>): Promise<VestingSchedule>;
   deleteVestingSchedule(id: number): Promise<void>;
-  getBuilderVestingAssignments(builderId?: number): Promise<any[]>;
+  getAllBuilderVestingAssignments(builderId?: number): Promise<any[]>;
   createBuilderVestingAssignment(assignment: InsertBuilderVestingAssignment): Promise<BuilderVestingAssignment>;
   updateVestingCalculation(assignmentId: number): Promise<void>;
   processAllVestingSchedules(): Promise<void>;
+  
+  // Builder Equity Dashboard operations
+  getBuilderEquityData(builderId: number): Promise<any>;
+  getBuilderPointsHistory(builderId: number): Promise<any[]>;
+  getBuilderVestingAssignments(builderId: number): Promise<any[]>;
+  getBuilderDividendHistory(builderId: number): Promise<any[]>;
+  createBuybackRequest(builderId: number, points: number): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1739,7 +1746,7 @@ export class DatabaseStorage implements IStorage {
     await db.delete(vestingSchedules).where(eq(vestingSchedules.id, id));
   }
 
-  async getBuilderVestingAssignments(builderId?: number): Promise<any[]> {
+  async getAllBuilderVestingAssignments(builderId?: number): Promise<any[]> {
     let query = db.select({
       id: builderVestingAssignments.id,
       builderId: builderVestingAssignments.builderId,
@@ -1845,6 +1852,168 @@ export class DatabaseStorage implements IStorage {
     const yearDiff = endDate.getFullYear() - startDate.getFullYear();
     const monthDiff = endDate.getMonth() - startDate.getMonth();
     return yearDiff * 12 + monthDiff;
+  }
+
+  // Builder Equity Dashboard implementation methods
+  async getBuilderEquityData(builderId: number): Promise<any> {
+    // Get builder points summary
+    const [pointsSummary] = await db
+      .select()
+      .from(builderPointsSummary)
+      .where(eq(builderPointsSummary.builderId, builderId));
+
+    // Get vesting assignments
+    const vestingAssignments = await db
+      .select({
+        totalAllocated: builderVestingAssignments.totalPointsAllocated,
+        vested: builderVestingAssignments.vestedPoints,
+        unvested: builderVestingAssignments.unvestedPoints,
+        nextVestingDate: builderVestingAssignments.startDate,
+        scheduleType: vestingSchedules.vestingType,
+        totalVestingMonths: vestingSchedules.totalVestingMonths
+      })
+      .from(builderVestingAssignments)
+      .leftJoin(vestingSchedules, eq(builderVestingAssignments.vestingScheduleId, vestingSchedules.id))
+      .where(and(
+        eq(builderVestingAssignments.builderId, builderId),
+        eq(builderVestingAssignments.isActive, true)
+      ));
+
+    // Calculate totals from vesting assignments
+    const totalVested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.vested), 0);
+    const totalUnvested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.unvested), 0);
+
+    // Get monthly earnings (last 6 months)
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    const monthlyEarnings = await db
+      .select({
+        month: sql`DATE_TRUNC('month', ${builderPoints.createdAt})`,
+        points: sql`SUM(${builderPoints.points})`,
+      })
+      .from(builderPoints)
+      .where(
+        and(
+          eq(builderPoints.builderId, builderId),
+          sql`${builderPoints.createdAt} >= ${sixMonthsAgo}`
+        )
+      )
+      .groupBy(sql`DATE_TRUNC('month', ${builderPoints.createdAt})`)
+      .orderBy(sql`DATE_TRUNC('month', ${builderPoints.createdAt})`);
+
+    // Format monthly earnings for chart
+    const formattedEarnings = monthlyEarnings.map(earning => ({
+      month: new Date(earning.month).toLocaleDateString('en-US', { month: 'short' }),
+      points: parseFloat(earning.points),
+      value: parseFloat(earning.points) * 10 // Point value
+    }));
+
+    // Mock company valuation and point value for now
+    const companyValuation = 10000000; // $10M
+    const pointValue = 10.00;
+    const totalPoints = totalVested + totalUnvested;
+    const equityPercentage = (totalPoints / 1000000) * 100; // Assuming 1M total points outstanding
+
+    // Calculate next vesting date
+    let nextVestingDate = null;
+    if (vestingAssignments.length > 0) {
+      const assignment = vestingAssignments[0];
+      const startDate = new Date(assignment.nextVestingDate);
+      const monthsToAdd = assignment.totalVestingMonths || 48;
+      nextVestingDate = new Date(startDate);
+      nextVestingDate.setMonth(nextVestingDate.getMonth() + monthsToAdd);
+    }
+
+    return {
+      balance: {
+        totalPoints,
+        vestedPoints: totalVested,
+        unvestedPoints: totalUnvested,
+        lockedPoints: 0,
+        equityPercentage: equityPercentage / 100,
+        vestedEquityPercentage: (totalVested / 1000000) * 100 / 100
+      },
+      companyValuation,
+      pointValue,
+      nextVestingDate: nextVestingDate?.toISOString(),
+      monthlyEarnings: formattedEarnings
+    };
+  }
+
+  async getBuilderPointsHistory(builderId: number): Promise<any[]> {
+    return await db
+      .select({
+        id: builderPoints.id,
+        points: builderPoints.points,
+        pointType: builderPoints.pointType,
+        description: builderPoints.description,
+        createdAt: builderPoints.createdAt,
+        status: builderPoints.status
+      })
+      .from(builderPoints)
+      .where(eq(builderPoints.builderId, builderId))
+      .orderBy(desc(builderPoints.createdAt))
+      .limit(50);
+  }
+
+  async getBuilderVestingAssignments(builderId: number): Promise<any[]> {
+    return await db
+      .select({
+        id: builderVestingAssignments.id,
+        scheduleName: vestingSchedules.scheduleName,
+        vestingType: vestingSchedules.vestingType,
+        startDate: builderVestingAssignments.startDate,
+        totalPointsAllocated: builderVestingAssignments.totalPointsAllocated,
+        vestedPoints: builderVestingAssignments.vestedPoints,
+        unvestedPoints: builderVestingAssignments.unvestedPoints,
+        lastVestingCalculation: builderVestingAssignments.lastVestingCalculation,
+        isActive: builderVestingAssignments.isActive
+      })
+      .from(builderVestingAssignments)
+      .leftJoin(vestingSchedules, eq(builderVestingAssignments.vestingScheduleId, vestingSchedules.id))
+      .where(eq(builderVestingAssignments.builderId, builderId))
+      .orderBy(desc(builderVestingAssignments.createdAt));
+  }
+
+  async getBuilderDividendHistory(builderId: number): Promise<any[]> {
+    // For now, return mock data as dividend system isn't implemented yet
+    // In production, this would query actual dividend distribution records
+    return [
+      {
+        date: '2025-06-30',
+        pointsHeld: 6500,
+        grossAmount: 650,
+        taxWithheld: 162.50,
+        netAmount: 487.50
+      },
+      {
+        date: '2025-03-31',
+        pointsHeld: 5000,
+        grossAmount: 500,
+        taxWithheld: 125,
+        netAmount: 375
+      }
+    ];
+  }
+
+  async createBuybackRequest(builderId: number, points: number): Promise<any> {
+    // In production, this would create a buyback request record
+    // For now, we'll create a points transaction record for tracking
+    const [transaction] = await db
+      .insert(builderPoints)
+      .values({
+        builderId,
+        points: -points, // Negative points for buyback
+        pointType: 'buyback_request',
+        description: `Buyback request for ${points} points`,
+        status: 'pending',
+        referenceTable: 'buyback_requests',
+        referenceId: Date.now().toString()
+      })
+      .returning();
+
+    return transaction;
   }
 }
 

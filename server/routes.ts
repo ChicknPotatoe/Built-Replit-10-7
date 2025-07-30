@@ -1930,6 +1930,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Builder Equity Dashboard Routes
+
+  // Get builder equity data
+  app.get("/api/builder/equity", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const builder = await storage.getBuilderByUserId(user.id);
+      if (!builder) {
+        return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      const equityData = await storage.getBuilderEquityData(builder.id);
+      res.json(equityData);
+    } catch (error) {
+      console.error("Error fetching builder equity data:", error);
+      res.status(500).json({ error: "Failed to fetch equity data" });
+    }
+  });
+
+  // Get builder points history
+  app.get("/api/builder/points/history", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const builder = await storage.getBuilderByUserId(user.id);
+      if (!builder) {
+        return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      const history = await storage.getBuilderPointsHistory(builder.id);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching points history:", error);
+      res.status(500).json({ error: "Failed to fetch points history" });
+    }
+  });
+
+  // Get builder vesting assignments
+  app.get("/api/builder/vesting", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const builder = await storage.getBuilderByUserId(user.id);
+      if (!builder) {
+        return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      const assignments = await storage.getBuilderVestingAssignments(builder.id);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Error fetching vesting assignments:", error);
+      res.status(500).json({ error: "Failed to fetch vesting assignments" });
+    }
+  });
+
+  // Get builder dividend history
+  app.get("/api/builder/dividends", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const builder = await storage.getBuilderByUserId(user.id);
+      if (!builder) {
+        return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      const dividends = await storage.getBuilderDividendHistory(builder.id);
+      res.json(dividends);
+    } catch (error) {
+      console.error("Error fetching dividend history:", error);
+      res.status(500).json({ error: "Failed to fetch dividend history" });
+    }
+  });
+
+  // Submit buyback request
+  app.post("/api/builder/buyback", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const builder = await storage.getBuilderByUserId(user.id);
+      if (!builder) {
+        return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      const { points } = req.body;
+      if (!points || points <= 0) {
+        return res.status(400).json({ error: "Invalid points amount" });
+      }
+
+      // Verify builder has sufficient vested points
+      const equityData = await storage.getBuilderEquityData(builder.id);
+      if (points > equityData.balance.vestedPoints) {
+        return res.status(400).json({ error: "Insufficient vested points" });
+      }
+
+      const buybackRequest = await storage.createBuybackRequest(builder.id, points);
+      res.json(buybackRequest);
+    } catch (error) {
+      console.error("Error creating buyback request:", error);
+      res.status(500).json({ error: "Failed to create buyback request" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -196,6 +196,12 @@ export default function BuilderDashboard() {
                   Points & Rewards
                 </Button>
               </a>
+              <a href="/builder-equity">
+                <Button variant="outline" className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4" />
+                  Equity Dashboard
+                </Button>
+              </a>
             </div>
           </div>
         </div>
