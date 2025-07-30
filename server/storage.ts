@@ -185,6 +185,14 @@ export interface IStorage {
   
   // Built pieces tracking for users (from completed orders)
   getUserBuiltPieces(userId: string): Promise<Order[]>;
+  
+  // Admin Points System operations
+  getPointsTransactionsForAdmin(status?: string): Promise<any[]>;
+  reviewPointsTransaction(transactionId: number, reviewData: { status: string; notes?: string; reviewedBy: number; reviewedAt: Date }): Promise<any>;
+  getPointsConfiguration(): Promise<PointsConfiguration[]>;
+  updatePointsConfiguration(configId: number, updateData: Partial<PointsConfiguration>): Promise<PointsConfiguration>;
+  getBuilderPointsSummariesForAdmin(): Promise<any[]>;
+  adjustBuilderPoints(builderId: number, adjustmentData: { points: number; reason: string; adjustedBy: number; adjustedAt: Date }): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1556,6 +1564,140 @@ export class DatabaseStorage implements IStorage {
         });
       }
     }
+  }
+
+  // Admin Points System implementation methods
+  async getPointsTransactionsForAdmin(status?: string): Promise<any[]> {
+    const query = db.select({
+      id: sql`points_transactions.id`,
+      builderId: sql`points_transactions.builder_id`,
+      builderName: sql`builders.business_name`,
+      pointType: sql`points_transactions.point_type`,
+      points: sql`points_transactions.points`,
+      description: sql`points_transactions.description`,
+      status: sql`points_transactions.status`,
+      referenceId: sql`points_transactions.reference_id`,
+      referenceTable: sql`points_transactions.reference_table`,
+      createdAt: sql`points_transactions.created_at`,
+      reviewedBy: sql`points_transactions.reviewed_by`,
+      reviewedAt: sql`points_transactions.reviewed_at`,
+      reviewNotes: sql`points_transactions.review_notes`
+    })
+      .from(sql`points_transactions`)
+      .leftJoin(sql`builders`, sql`points_transactions.builder_id = builders.id`);
+
+    if (status) {
+      query.where(sql`points_transactions.status = ${status}`);
+    }
+
+    return await query.orderBy(sql`points_transactions.created_at DESC`);
+  }
+
+  async reviewPointsTransaction(transactionId: number, reviewData: { status: string; notes?: string; reviewedBy: number; reviewedAt: Date }): Promise<any> {
+    const result = await db.execute(sql`
+      UPDATE points_transactions 
+      SET status = ${reviewData.status}, 
+          reviewed_by = ${reviewData.reviewedBy.toString()}, 
+          reviewed_at = ${reviewData.reviewedAt.toISOString()},
+          review_notes = ${reviewData.notes || null}
+      WHERE id = ${transactionId}
+      RETURNING *
+    `);
+
+    // If approved, apply the points to the builder's summary
+    if (reviewData.status === 'approved') {
+      const transaction = result.rows[0];
+      if (transaction) {
+        await this.applyApprovedPointsTransaction(transaction);
+      }
+    }
+
+    return result.rows[0];
+  }
+
+  private async applyApprovedPointsTransaction(transaction: any): Promise<void> {
+    const points = parseFloat(transaction.points);
+    const builderId = parseInt(transaction.builder_id);
+
+    // Update builder points summary
+    await db.execute(sql`
+      UPDATE builder_points_summary 
+      SET total_points = total_points + ${points},
+          available_points = available_points + ${points},
+          lifetime_points = lifetime_points + ${points > 0 ? points : 0},
+          last_calculated_at = NOW()
+      WHERE builder_id = ${builderId}
+    `);
+
+    // Recalculate tier and voting power
+    await this.updateBuilderPointsSummary(builderId);
+  }
+
+  async getPointsConfiguration(): Promise<PointsConfiguration[]> {
+    const result = await db.execute(sql`
+      SELECT * FROM points_configuration 
+      ORDER BY category, config_key
+    `);
+    return result.rows as PointsConfiguration[];
+  }
+
+  async updatePointsConfiguration(configId: number, updateData: Partial<PointsConfiguration>): Promise<PointsConfiguration> {
+    const result = await db.execute(sql`
+      UPDATE points_configuration 
+      SET config_value = ${updateData.configValue || 0},
+          description = ${updateData.description || ''},
+          is_active = ${updateData.isActive !== undefined ? updateData.isActive : true},
+          updated_at = NOW()
+      WHERE id = ${configId}
+      RETURNING *
+    `);
+    return result.rows[0] as PointsConfiguration;
+  }
+
+  async getBuilderPointsSummariesForAdmin(): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT 
+        bps.id,
+        bps.builder_id as "builderId",
+        b.business_name as "builderName",
+        bps.total_points as "totalPoints",
+        bps.available_points as "availablePoints",
+        bps.lifetime_points as "lifetimePoints",
+        bps.pieces_built as "piecesBuilt",
+        bps.revenue_generated as "revenueGenerated",
+        bps.current_tier as "currentTier",
+        bps.active_months as "activeMonths",
+        biv.verification_status as "verificationStatus"
+      FROM builder_points_summary bps
+      LEFT JOIN builders b ON bps.builder_id = b.id
+      LEFT JOIN builder_id_verification biv ON b.id = biv.builder_id
+      ORDER BY bps.lifetime_points DESC
+    `);
+    return result.rows;
+  }
+
+  async adjustBuilderPoints(builderId: number, adjustmentData: { points: number; reason: string; adjustedBy: number; adjustedAt: Date }): Promise<any> {
+    // Create a transaction record
+    const transactionResult = await db.execute(sql`
+      INSERT INTO points_transactions (builder_id, point_type, points, description, status, reviewed_by, reviewed_at)
+      VALUES (${builderId}, 'manual_adjustment', ${adjustmentData.points}, ${adjustmentData.reason}, 'approved', ${adjustmentData.adjustedBy.toString()}, ${adjustmentData.adjustedAt.toISOString()})
+      RETURNING *
+    `);
+
+    // Apply the adjustment immediately since it's admin-approved
+    await db.execute(sql`
+      UPDATE builder_points_summary 
+      SET total_points = total_points + ${adjustmentData.points},
+          available_points = available_points + ${adjustmentData.points},
+          lifetime_points = lifetime_points + ${adjustmentData.points > 0 ? adjustmentData.points : 0},
+          last_calculated_at = NOW()
+      WHERE builder_id = ${builderId}
+    `);
+
+    // Recalculate tier and voting power
+    await this.updateBuilderPointsSummary(builderId);
+
+    return transactionResult.rows[0];
   }
 }
 

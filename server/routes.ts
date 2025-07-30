@@ -1690,6 +1690,129 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin Points System Routes
+  
+  // Get all points transactions for admin review
+  app.get("/api/admin/points/transactions", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const status = req.query.status as string;
+      const transactions = await storage.getPointsTransactionsForAdmin(status !== 'all' ? status : undefined);
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching admin transactions:", error);
+      res.status(500).json({ error: "Failed to fetch transactions" });
+    }
+  });
+
+  // Review and approve/reject points transaction
+  app.post("/api/admin/points/transactions/:id/review", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const transactionId = parseInt(req.params.id);
+      const { status, notes } = req.body;
+
+      const result = await storage.reviewPointsTransaction(transactionId, {
+        status,
+        notes,
+        reviewedBy: user.id,
+        reviewedAt: new Date()
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error reviewing transaction:", error);
+      res.status(500).json({ error: "Failed to review transaction" });
+    }
+  });
+
+  // Get points configuration for admin
+  app.get("/api/admin/points/configuration", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const configurations = await storage.getPointsConfiguration();
+      res.json(configurations);
+    } catch (error) {
+      console.error("Error fetching configuration:", error);
+      res.status(500).json({ error: "Failed to fetch configuration" });
+    }
+  });
+
+  // Update points configuration
+  app.put("/api/admin/points/configuration/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const configId = parseInt(req.params.id);
+      const updateData = req.body;
+
+      const result = await storage.updatePointsConfiguration(configId, {
+        ...updateData,
+        updatedAt: new Date()
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error updating configuration:", error);
+      res.status(500).json({ error: "Failed to update configuration" });
+    }
+  });
+
+  // Get builder points summaries for admin
+  app.get("/api/admin/points/builders", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const builderSummaries = await storage.getBuilderPointsSummariesForAdmin();
+      res.json(builderSummaries);
+    } catch (error) {
+      console.error("Error fetching builder summaries:", error);
+      res.status(500).json({ error: "Failed to fetch builder summaries" });
+    }
+  });
+
+  // Manual points adjustment
+  app.post("/api/admin/points/adjust", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user?.auth0Id);
+      if (!user?.isAdmin) {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const { builderId, points, reason } = req.body;
+
+      const result = await storage.adjustBuilderPoints(builderId, {
+        points,
+        reason,
+        adjustedBy: user.id,
+        adjustedAt: new Date()
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error adjusting points:", error);
+      res.status(500).json({ error: "Failed to adjust points" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

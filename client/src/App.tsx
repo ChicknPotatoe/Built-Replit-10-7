@@ -23,6 +23,7 @@ import TestLogin from "@/pages/test-login";
 import AuthSetup from "@/pages/auth-setup";
 import Auth0BrandingGuide from "@/pages/auth0-branding-guide";
 import AdminDashboard from "@/pages/admin-dashboard";
+import AdminPoints from "@/pages/admin-points";
 import Orders from "@/pages/orders";
 import Profile from "@/pages/profile";
 import Settings from "@/pages/settings";
@@ -58,6 +59,7 @@ function Router() {
       <Route path="/claim-builder" component={ClaimBuilderProfile} />
       <Route path="/claim-pending" component={ClaimPending} />
       <Route path="/admin" component={AdminDashboard} />
+      <Route path="/admin/points" component={AdminPoints} />
       <Route path="/profile" component={Profile} />
       <Route path="/settings" component={Settings} />
       <Route path="/browse-furniture" component={BrowseFurniture} />
