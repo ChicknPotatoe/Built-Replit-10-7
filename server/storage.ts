@@ -16,6 +16,7 @@ import {
   marketplaceInquiries,
   marketplaceTransactions,
   marketplaceMessages,
+  builderNotifications,
   type User,
   type UpsertUser,
   type Builder,
@@ -46,6 +47,8 @@ import {
   type InsertMarketplaceTransaction,
   type MarketplaceMessage,
   type InsertMarketplaceMessage,
+  type BuilderNotification,
+  type InsertBuilderNotification,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, sql, like, or } from "drizzle-orm";
@@ -149,6 +152,12 @@ export interface IStorage {
   // Marketplace message operations
   getMarketplaceMessages(inquiryId: number): Promise<MarketplaceMessage[]>;
   createMarketplaceMessage(message: InsertMarketplaceMessage): Promise<MarketplaceMessage>;
+  
+  // Builder notification operations
+  createBuilderNotification(notification: InsertBuilderNotification): Promise<BuilderNotification>;
+  getBuilderNotifications(userId: string): Promise<BuilderNotification[]>;
+  updateBuilderNotification(id: number, notification: Partial<InsertBuilderNotification>): Promise<BuilderNotification>;
+  checkBuilderAvailability(zipCode: string, radius: number): Promise<{ hasBuilders: boolean; builderCount: number }>;
   
   // Built pieces tracking for users (from completed orders)
   getUserBuiltPieces(userId: string): Promise<Order[]>;
@@ -1061,6 +1070,58 @@ export class DatabaseStorage implements IStorage {
         eq(orders.status, "completed")
       ))
       .orderBy(desc(orders.actualCompletion));
+  }
+
+  // Builder notification operations
+  async createBuilderNotification(notification: InsertBuilderNotification): Promise<BuilderNotification> {
+    const [newNotification] = await db
+      .insert(builderNotifications)
+      .values(notification)
+      .returning();
+    return newNotification;
+  }
+
+  async getBuilderNotifications(userId: string): Promise<BuilderNotification[]> {
+    return await db
+      .select()
+      .from(builderNotifications)
+      .where(and(
+        eq(builderNotifications.userId, userId),
+        eq(builderNotifications.isActive, true)
+      ))
+      .orderBy(desc(builderNotifications.createdAt));
+  }
+
+  async updateBuilderNotification(id: number, notification: Partial<InsertBuilderNotification>): Promise<BuilderNotification> {
+    const [updatedNotification] = await db
+      .update(builderNotifications)
+      .set({
+        ...notification,
+        updatedAt: new Date(),
+      })
+      .where(eq(builderNotifications.id, id))
+      .returning();
+    return updatedNotification;
+  }
+
+  async checkBuilderAvailability(zipCode: string, radius: number): Promise<{ hasBuilders: boolean; builderCount: number }> {
+    // In a real implementation, we'd use geographic distance calculations
+    // For now, check if any verified builders exist in the same ZIP code area
+    const builderCount = await db
+      .select({ count: sql<number>`count(*)`.as('count') })
+      .from(builders)
+      .where(and(
+        eq(builders.zipCode, zipCode),
+        eq(builders.isActive, true),
+        eq(builders.verified, true),
+        eq(builders.status, 'verified')
+      ));
+
+    const count = builderCount[0]?.count || 0;
+    return {
+      hasBuilders: count > 0,
+      builderCount: count
+    };
   }
 }
 

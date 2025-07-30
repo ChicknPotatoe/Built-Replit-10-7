@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
+import { BuilderAvailabilityModal } from "@/components/builder-availability-modal";
 import { 
   Wand2, 
   FileText, 
@@ -58,6 +59,11 @@ export default function CreateOrder() {
     materials: string[];
     dimensions: string;
   } | null>(null);
+  
+  // Builder availability modal state
+  const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
+  const [currentZipCode, setCurrentZipCode] = useState('');
+  const [orderData, setOrderData] = useState<any>(null);
 
   const form = useForm<OrderFormData>({
     resolver: zodResolver(orderFormSchema),
@@ -106,8 +112,35 @@ export default function CreateOrder() {
     }
   }, [form, toast]);
 
+  // Check builder availability before creating order
+  const checkAvailabilityMutation = useMutation({
+    mutationFn: async (data: { zipCode: string; radius?: number }) => {
+      const response = await apiRequest("POST", "/api/check-builder-availability", data);
+      return response.json();
+    }
+  });
+
   const createOrderMutation = useMutation({
     mutationFn: async (data: FormData) => {
+      // First check builder availability
+      const zipCode = data.get('zipCode') as string;
+      if (zipCode) {
+        const availability = await checkAvailabilityMutation.mutateAsync({ zipCode });
+        
+        if (!availability.hasBuilders) {
+          // Store order data for potential notification creation
+          setOrderData({
+            title: data.get('title'),
+            description: data.get('description'),
+            category: data.get('category'),
+            budget: data.get('budget') ? parseFloat(data.get('budget') as string) : undefined
+          });
+          setCurrentZipCode(zipCode);
+          setShowAvailabilityModal(true);
+          throw new Error('NO_BUILDERS_AVAILABLE');
+        }
+      }
+      
       const response = await fetch('/api/orders', {
         method: 'POST',
         body: data,
@@ -125,10 +158,15 @@ export default function CreateOrder() {
       queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
       setLocation(`/orders/${order.id}`);
     },
-    onError: (error) => {
+    onError: (error: any) => {
+      // Don't show error toast for no builders available case - modal handles this
+      if (error.message === 'NO_BUILDERS_AVAILABLE') {
+        return;
+      }
+      
       toast({
         title: 'Error Creating Order',
-        description: error.message,
+        description: error.message || 'Please try again.',
         variant: 'destructive',
       });
     },
@@ -570,6 +608,16 @@ export default function CreateOrder() {
           </Card>
         </TabsContent>
       </Tabs>
+      
+      {/* Builder Availability Modal */}
+      <BuilderAvailabilityModal
+        isOpen={showAvailabilityModal}
+        onClose={() => setShowAvailabilityModal(false)}
+        zipCode={currentZipCode}
+        furnitureType={orderData?.category}
+        budget={orderData?.budget}
+        description={orderData?.description}
+      />
     </div>
   );
 }

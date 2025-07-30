@@ -3,7 +3,7 @@ import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
-import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema } from "@shared/schema";
+import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema } from "@shared/schema";
 import Stripe from "stripe";
 import multer from "multer";
 import path from "path";
@@ -1341,6 +1341,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching user marketplace listings:', error);
       res.status(500).json({ message: 'Failed to fetch listings' });
+    }
+  });
+
+  // Builder Notification endpoints for when no builders are available
+  app.post("/api/builder-notifications", isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertBuilderNotificationSchema.parse({
+        ...req.body,
+        userId: req.user.claims.sub
+      });
+      
+      // First check if builders are actually available in the area
+      const availability = await storage.checkBuilderAvailability(
+        validatedData.zipCode, 
+        validatedData.radius || 25
+      );
+      
+      if (availability.hasBuilders) {
+        return res.status(400).json({ 
+          message: "Builders are available in this area",
+          builderCount: availability.builderCount
+        });
+      }
+      
+      const notification = await storage.createBuilderNotification(validatedData);
+      res.status(201).json(notification);
+    } catch (error: any) {
+      console.error("Error creating builder notification:", error);
+      res.status(500).json({ message: "Failed to create notification" });
+    }
+  });
+
+  app.get("/api/builder-notifications", isAuthenticated, async (req: any, res) => {
+    try {
+      const notifications = await storage.getBuilderNotifications(req.user.claims.sub);
+      res.json(notifications);
+    } catch (error: any) {
+      console.error("Error fetching builder notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  app.put("/api/builder-notifications/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const notificationId = parseInt(req.params.id);
+      const updates = req.body;
+      
+      const notification = await storage.updateBuilderNotification(notificationId, updates);
+      res.json(notification);
+    } catch (error: any) {
+      console.error("Error updating builder notification:", error);
+      res.status(500).json({ message: "Failed to update notification" });
+    }
+  });
+
+  app.post("/api/check-builder-availability", async (req, res) => {
+    try {
+      const { zipCode, radius = 25 } = req.body;
+      
+      if (!zipCode) {
+        return res.status(400).json({ message: "ZIP code is required" });
+      }
+      
+      const availability = await storage.checkBuilderAvailability(zipCode, radius);
+      res.json(availability);
+    } catch (error: any) {
+      console.error("Error checking builder availability:", error);
+      res.status(500).json({ message: "Failed to check availability" });
     }
   });
 

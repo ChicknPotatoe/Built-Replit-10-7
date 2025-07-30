@@ -382,6 +382,25 @@ export const furnitureRatingsRelations = relations(furnitureRatings, ({ one }) =
   user: one(users, { fields: [furnitureRatings.userId], references: [users.id] }),
 }));
 
+// Builder availability notifications
+export const builderNotifications = pgTable("builder_notifications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  zipCode: varchar("zip_code").notNull(),
+  radius: integer("radius").notNull().default(25), // miles
+  furnitureType: varchar("furniture_type"),
+  budget: decimal("budget", { precision: 10, scale: 2 }),
+  description: text("description"),
+  isActive: boolean("is_active").default(true),
+  notifiedAt: timestamp("notified_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const builderNotificationsRelations = relations(builderNotifications, ({ one }) => ({
+  user: one(users, { fields: [builderNotifications.userId], references: [users.id] }),
+}));
+
 export const marketplaceListingsRelations = relations(marketplaceListings, ({ one, many }) => ({
   seller: one(users, { fields: [marketplaceListings.sellerId], references: [users.id] }),
   builder: one(builders, { fields: [marketplaceListings.builderId], references: [builders.id] }),
@@ -592,3 +611,13 @@ export type MarketplaceTransaction = typeof marketplaceTransactions.$inferSelect
 export type InsertMarketplaceTransaction = z.infer<typeof insertMarketplaceTransactionSchema>;
 export type MarketplaceMessage = typeof marketplaceMessages.$inferSelect;
 export type InsertMarketplaceMessage = z.infer<typeof insertMarketplaceMessageSchema>;
+
+export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  notifiedAt: true,
+});
+
+export type BuilderNotification = typeof builderNotifications.$inferSelect;
+export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
