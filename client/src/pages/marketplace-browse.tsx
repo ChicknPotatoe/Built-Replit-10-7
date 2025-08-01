@@ -10,22 +10,24 @@ import { Wrapper, Status } from '@googlemaps/react-wrapper';
 import { MapPin, Star, Filter, Grid, List, Search, Heart, MessageCircle } from "lucide-react";
 
 interface MarketplaceListing {
-  id: string;
+  id: number;
   title: string;
-  price: number;
-  location: string;
-  latitude: number;
-  longitude: number;
+  askingPrice: string;
+  zipCode: string;
   images: string[];
-  seller: string;
-  rating: number;
+  sellerId: string;
   description: string;
   category: string;
   condition: string;
   dimensions: string;
-  materials: string[];
-  deliveryOptions: string[];
-  distance: string;
+  materials: string;
+  deliveryMethod: string;
+  deliveryCost: string;
+  deliveryRadius: number;
+  views: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface MarketplaceBrowseProps {
@@ -178,11 +180,12 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
   const [showFilters, setShowFilters] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 2000]);
-  const [sortBy, setSortBy] = useState<string>('distance');
+  const [sortBy, setSortBy] = useState<string>('newest');
 
   // Load marketplace listings from API
-  const { data: listings = mockListings, isLoading } = useQuery({
+  const { data: listings = [], isLoading } = useQuery({
     queryKey: ['/api/marketplace/listings', searchZip],
+    queryFn: () => fetch(`/api/marketplace/listings?zipCode=${searchZip}`).then(res => res.json()),
     enabled: !!searchZip,
   });
 
@@ -190,7 +193,8 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
     if (categoryFilter !== 'all' && listing.category.toLowerCase() !== categoryFilter.toLowerCase()) {
       return false;
     }
-    if (listing.price < priceRange[0] || listing.price > priceRange[1]) {
+    const price = parseFloat(listing.askingPrice);
+    if (price < priceRange[0] || price > priceRange[1]) {
       return false;
     }
     return true;
@@ -199,14 +203,14 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
   const sortedListings = [...filteredListings].sort((a, b) => {
     switch (sortBy) {
       case 'price-low':
-        return a.price - b.price;
+        return parseFloat(a.askingPrice) - parseFloat(b.askingPrice);
       case 'price-high':
-        return b.price - a.price;
-      case 'rating':
-        return b.rating - a.rating;
-      case 'distance':
+        return parseFloat(b.askingPrice) - parseFloat(a.askingPrice);
+      case 'views':
+        return b.views - a.views;
+      case 'newest':
       default:
-        return parseFloat(a.distance) - parseFloat(b.distance);
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     }
   });
 
@@ -294,10 +298,10 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="distance">Distance</SelectItem>
+                          <SelectItem value="newest">Newest First</SelectItem>
                           <SelectItem value="price-low">Price: Low to High</SelectItem>
                           <SelectItem value="price-high">Price: High to Low</SelectItem>
-                          <SelectItem value="rating">Highest Rated</SelectItem>
+                          <SelectItem value="views">Most Viewed</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -373,21 +377,20 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between mb-2">
                         <h3 className="font-semibold text-neutral line-clamp-2">{listing.title}</h3>
-                        <span className="text-lg font-bold text-primary">${listing.price}</span>
+                        <span className="text-lg font-bold text-primary">${parseFloat(listing.askingPrice).toLocaleString()}</span>
                       </div>
                       
                       <div className="flex items-center text-sm text-neutral-light mb-2">
                         <MapPin className="h-3 w-3 mr-1" />
-                        <span>{listing.location} • {listing.distance}</span>
+                        <span>{listing.zipCode} • {listing.condition}</span>
                       </div>
                       
                       <div className="flex items-center mb-3">
-                        <div className="flex items-center">
-                          <Star className="h-4 w-4 text-yellow-400 fill-current" />
-                          <span className="text-sm font-medium ml-1">{listing.rating}</span>
-                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {listing.category}
+                        </Badge>
                         <span className="text-sm text-neutral-light mx-2">•</span>
-                        <span className="text-sm text-neutral-light">{listing.seller}</span>
+                        <span className="text-sm text-neutral-light">{listing.views} views</span>
                       </div>
                       
                       <p className="text-sm text-neutral-light mb-4 line-clamp-2">{listing.description}</p>
