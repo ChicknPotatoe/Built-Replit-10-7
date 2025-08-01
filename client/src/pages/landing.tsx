@@ -10,7 +10,7 @@ import BuilderMap from "@/components/builder-map";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
 import { VideoBackground } from "@/components/video-background";
-import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart } from "lucide-react";
+import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart, Palette, Vote, DollarSign } from "lucide-react";
 import { VoiceRecorder } from "@/components/voice-recorder";
 import { PhotoUpload } from "@/components/photo-upload";
 
@@ -482,6 +482,74 @@ export default function Landing() {
                         className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
                       >
                         Start Browsing
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            
+            {/* Collaborate Section */}  
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-0">
+                <button
+                  onClick={() => setExpandedOption(expandedOption === 'collaborate' ? null : 'collaborate')}
+                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mr-4">
+                      <Users className="h-6 w-6 text-blue-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Collaborate</h3>
+                      <p className="text-neutral-light mt-1">Plan your project together with real-time collaboration</p>
+                    </div>
+                  </div>
+                  {expandedOption === 'collaborate' ? (
+                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+                
+                {expandedOption === 'collaborate' && (
+                  <div className="px-6 pb-6 border-t border-gray-100">
+                    <div className="pt-6 space-y-4">
+                      <div className="grid grid-cols-2 gap-4 text-sm text-gray-600">
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-blue-500" />
+                          <span>Project timeline</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Palette className="h-4 w-4 text-blue-500" />
+                          <span>Design board</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Vote className="h-4 w-4 text-blue-500" />
+                          <span>Group decisions</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <DollarSign className="h-4 w-4 text-blue-500" />
+                          <span>Budget tracking</span>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-600 text-center bg-blue-50 p-3 rounded-lg">
+                        Work together in real-time to plan every detail of your furniture project
+                      </p>
+                      
+                      <Input
+                        placeholder="Enter ZIP code"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
+                      />
+                      
+                      <Button 
+                        onClick={() => window.location.href = "/project-planner-mockup"}
+                        variant="outline"
+                        className="w-full h-11 rounded-lg border-blue-600/30 text-blue-600 hover:bg-blue-50 hover:border-blue-600/50"
+                      >
+                        Start Collaborative Project
                       </Button>
                     </div>
                   </div>

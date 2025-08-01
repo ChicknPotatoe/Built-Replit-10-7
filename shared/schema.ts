@@ -116,6 +116,92 @@ export const orderUpdates = pgTable("order_updates", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Collaborative Projects - New feature for group furniture planning
+export const collaborativeProjects = pgTable("collaborative_projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: varchar("title").notNull(),
+  description: text("description"),
+  ownerId: varchar("owner_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "set null" }),
+  status: varchar("status").notNull().default("planning"), // planning, in_progress, completed, cancelled
+  budget: decimal("budget", { precision: 10, scale: 2 }),
+  estimatedBudget: decimal("estimated_budget", { precision: 10, scale: 2 }),
+  currentPhase: varchar("current_phase").default("consultation"), // consultation, design_planning, material_selection, building_process, delivery_setup
+  progressPercentage: integer("progress_percentage").default(0),
+  timeline: jsonb("timeline"), // Array of project phases with dates and status
+  specifications: jsonb("specifications"), // Detailed project specs (dimensions, materials, etc.)
+  inviteCode: varchar("invite_code").unique(), // For sharing project with collaborators
+  settings: jsonb("settings").default('{}'), // Project-specific settings
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Project Collaborators - People involved in collaborative projects
+export const projectCollaborators = pgTable("project_collaborators", {
+  id: serial("id").primaryKey(),
+  projectId: uuid("project_id").references(() => collaborativeProjects.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  role: varchar("role").notNull().default("collaborator"), // owner, builder, designer, collaborator
+  permissions: jsonb("permissions").default('{"view": true, "comment": true, "vote": true}'),
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+// Project Decisions - Voting system for collaborative decisions
+export const projectDecisions = pgTable("project_decisions", {
+  id: serial("id").primaryKey(),
+  projectId: uuid("project_id").references(() => collaborativeProjects.id, { onDelete: "cascade" }).notNull(),
+  title: varchar("title").notNull(),
+  description: text("description"),
+  options: jsonb("options").notNull(), // Array of decision options
+  votes: jsonb("votes").default('{}'), // Object mapping userId to voted option
+  status: varchar("status").default("voting"), // voting, decided, archived
+  decidedOption: varchar("decided_option"),
+  deadline: timestamp("deadline"),
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Project Design Board - Inspiration and design elements
+export const projectDesignBoard = pgTable("project_design_board", {
+  id: serial("id").primaryKey(),
+  projectId: uuid("project_id").references(() => collaborativeProjects.id, { onDelete: "cascade" }).notNull(),
+  type: varchar("type").notNull(), // "inspiration", "reference", "spec", "model"
+  title: varchar("title"),
+  description: text("description"),
+  imageUrl: varchar("image_url"),
+  fileUrl: varchar("file_url"),
+  metadata: jsonb("metadata"), // Additional data like dimensions, colors, etc.
+  addedBy: varchar("added_by").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  tags: text("tags").array(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Project Budget Items - Detailed budget tracking
+export const projectBudgetItems = pgTable("project_budget_items", {
+  id: serial("id").primaryKey(),
+  projectId: uuid("project_id").references(() => collaborativeProjects.id, { onDelete: "cascade" }).notNull(),
+  category: varchar("category").notNull(), // "design", "materials", "labor", "delivery", "other"
+  item: varchar("item").notNull(),
+  estimatedCost: decimal("estimated_cost", { precision: 10, scale: 2 }),
+  actualCost: decimal("actual_cost", { precision: 10, scale: 2 }),
+  status: varchar("status").default("estimated"), // estimated, quoted, approved, paid
+  notes: text("notes"),
+  addedBy: varchar("added_by").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Project Timeline Activities - Activity feed for collaborative projects
+export const projectActivities = pgTable("project_activities", {
+  id: serial("id").primaryKey(),
+  projectId: uuid("project_id").references(() => collaborativeProjects.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  activityType: varchar("activity_type").notNull(), // "created", "joined", "voted", "added_design", "updated_budget", "comment", "phase_change"
+  description: text("description").notNull(),
+  metadata: jsonb("metadata"), // Additional activity-specific data
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Messages between buyers and builders with photo uploads
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
@@ -671,6 +757,73 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
   updatedAt: true,
 });
 
+// Collaborative project schemas
+export const insertCollaborativeProjectSchema = createInsertSchema(collaborativeProjects).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertProjectCollaboratorSchema = createInsertSchema(projectCollaborators).omit({
+  id: true,
+  joinedAt: true,
+});
+
+export const insertProjectDecisionSchema = createInsertSchema(projectDecisions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertProjectDesignBoardSchema = createInsertSchema(projectDesignBoard).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertProjectBudgetItemSchema = createInsertSchema(projectBudgetItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertProjectActivitySchema = createInsertSchema(projectActivities).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Types
+export type UpsertUser = z.infer<typeof upsertUserSchema>;
+export type User = typeof users.$inferSelect;
+
+export type InsertBuilder = z.infer<typeof insertBuilderSchema>;
+export type Builder = typeof builders.$inferSelect;
+
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type Order = typeof orders.$inferSelect;
+
+export type PortfolioItem = typeof portfolioItems.$inferSelect;
+export type Message = typeof messages.$inferSelect;
+export type OrderUpdate = typeof orderUpdates.$inferSelect;
+export type Review = typeof reviews.$inferSelect;
+
+// Collaborative project types
+export type InsertCollaborativeProject = z.infer<typeof insertCollaborativeProjectSchema>;
+export type CollaborativeProject = typeof collaborativeProjects.$inferSelect;
+
+export type InsertProjectCollaborator = z.infer<typeof insertProjectCollaboratorSchema>;
+export type ProjectCollaborator = typeof projectCollaborators.$inferSelect;
+
+export type InsertProjectDecision = z.infer<typeof insertProjectDecisionSchema>;
+export type ProjectDecision = typeof projectDecisions.$inferSelect;
+
+export type InsertProjectDesignBoard = z.infer<typeof insertProjectDesignBoardSchema>;
+export type ProjectDesignBoard = typeof projectDesignBoard.$inferSelect;
+
+export type InsertProjectBudgetItem = z.infer<typeof insertProjectBudgetItemSchema>;
+export type ProjectBudgetItem = typeof projectBudgetItems.$inferSelect;
+
+export type InsertProjectActivity = z.infer<typeof insertProjectActivitySchema>;
+export type ProjectActivity = typeof projectActivities.$inferSelect;
+
 // Points system relations
 export const pointsConfigurationRelations = relations(pointsConfiguration, ({ one }) => ({
   // No direct relations
@@ -686,6 +839,42 @@ export const builderPointsRelations = relations(builderPoints, ({ one }) => ({
 
 export const builderPointsSummaryRelations = relations(builderPointsSummary, ({ one }) => ({
   builder: one(builders, { fields: [builderPointsSummary.builderId], references: [builders.id] }),
+}));
+
+// Collaborative project relations
+export const collaborativeProjectsRelations = relations(collaborativeProjects, ({ one, many }) => ({
+  owner: one(users, { fields: [collaborativeProjects.ownerId], references: [users.id] }),
+  builder: one(builders, { fields: [collaborativeProjects.builderId], references: [builders.id] }),
+  collaborators: many(projectCollaborators),
+  decisions: many(projectDecisions),
+  designBoard: many(projectDesignBoard),
+  budgetItems: many(projectBudgetItems),
+  activities: many(projectActivities),
+}));
+
+export const projectCollaboratorsRelations = relations(projectCollaborators, ({ one }) => ({
+  project: one(collaborativeProjects, { fields: [projectCollaborators.projectId], references: [collaborativeProjects.id] }),
+  user: one(users, { fields: [projectCollaborators.userId], references: [users.id] }),
+}));
+
+export const projectDecisionsRelations = relations(projectDecisions, ({ one }) => ({
+  project: one(collaborativeProjects, { fields: [projectDecisions.projectId], references: [collaborativeProjects.id] }),
+  creator: one(users, { fields: [projectDecisions.createdBy], references: [users.id] }),
+}));
+
+export const projectDesignBoardRelations = relations(projectDesignBoard, ({ one }) => ({
+  project: one(collaborativeProjects, { fields: [projectDesignBoard.projectId], references: [collaborativeProjects.id] }),
+  addedByUser: one(users, { fields: [projectDesignBoard.addedBy], references: [users.id] }),
+}));
+
+export const projectBudgetItemsRelations = relations(projectBudgetItems, ({ one }) => ({
+  project: one(collaborativeProjects, { fields: [projectBudgetItems.projectId], references: [collaborativeProjects.id] }),
+  addedByUser: one(users, { fields: [projectBudgetItems.addedBy], references: [users.id] }),
+}));
+
+export const projectActivitiesRelations = relations(projectActivities, ({ one }) => ({
+  project: one(collaborativeProjects, { fields: [projectActivities.projectId], references: [collaborativeProjects.id] }),
+  user: one(users, { fields: [projectActivities.userId], references: [users.id] }),
 }));
 
 export const pointsRewardsRelations = relations(pointsRewards, ({ many }) => ({
@@ -767,20 +956,10 @@ export const insertReviewSchema = createInsertSchema(reviews).omit({
   createdAt: true,
 });
 
-// Types
-export type UpsertUser = z.infer<typeof upsertUserSchema>;
-export type User = typeof users.$inferSelect;
-export type Builder = typeof builders.$inferSelect;
-export type InsertBuilder = z.infer<typeof insertBuilderSchema>;
-export type Order = typeof orders.$inferSelect;
-export type InsertOrder = z.infer<typeof insertOrderSchema>;
-export type PortfolioItem = typeof portfolioItems.$inferSelect;
+// Additional insert schemas
 export type InsertPortfolioItem = z.infer<typeof insertPortfolioItemSchema>;
-export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
-export type OrderUpdate = typeof orderUpdates.$inferSelect;
 export type InsertOrderUpdate = z.infer<typeof insertOrderUpdateSchema>;
-export type Review = typeof reviews.$inferSelect;
 export type InsertReview = z.infer<typeof insertReviewSchema>;
 
 export const insertFurnitureRatingSchema = createInsertSchema(furnitureRatings).omit({
@@ -889,8 +1068,7 @@ export type InsertMarketplaceInquiry = z.infer<typeof insertMarketplaceInquirySc
 export type MarketplaceTransaction = typeof marketplaceTransactions.$inferSelect;
 export type InsertMarketplaceTransaction = z.infer<typeof insertMarketplaceTransactionSchema>;
 
-export type Message = typeof messages.$inferSelect;
-export type InsertMessage = typeof messages.$inferInsert;
+// (Message type already defined above)
 export type MarketplaceMessage = typeof marketplaceMessages.$inferSelect;
 export type InsertMarketplaceMessage = z.infer<typeof insertMarketplaceMessageSchema>;
 
@@ -951,20 +1129,12 @@ export const insertBuilderVoteResponsesSchema = createInsertSchema(builderVoteRe
   createdAt: true,
 });
 
-// Points System Types
-export type BuilderIdVerification = typeof builderIdVerification.$inferSelect;
-export type InsertBuilderIdVerification = z.infer<typeof insertBuilderIdVerificationSchema>;
-export type PointsConfiguration = typeof pointsConfiguration.$inferSelect;
-export type InsertPointsConfiguration = z.infer<typeof insertPointsConfigurationSchema>;
-export type BuilderPoints = typeof builderPoints.$inferSelect;
-export type InsertBuilderPoints = z.infer<typeof insertBuilderPointsSchema>;
-export type BuilderPointsSummary = typeof builderPointsSummary.$inferSelect;
-export type InsertBuilderPointsSummary = z.infer<typeof insertBuilderPointsSummarySchema>;
-export type PointsRewards = typeof pointsRewards.$inferSelect;
-export type InsertPointsRewards = z.infer<typeof insertPointsRewardsSchema>;
-export type PointsRedemptions = typeof pointsRedemptions.$inferSelect;
-export type InsertPointsRedemptions = z.infer<typeof insertPointsRedemptionsSchema>;
-export type BuilderVotes = typeof builderVotes.$inferSelect;
-export type InsertBuilderVotes = z.infer<typeof insertBuilderVotesSchema>;
-export type BuilderVoteResponses = typeof builderVoteResponses.$inferSelect;
-export type InsertBuilderVoteResponses = z.infer<typeof insertBuilderVoteResponsesSchema>;
+// Additional Points System Insert Types (with Zod validation)
+export type InsertBuilderIdVerificationZod = z.infer<typeof insertBuilderIdVerificationSchema>;
+export type InsertPointsConfigurationZod = z.infer<typeof insertPointsConfigurationSchema>;
+export type InsertBuilderPointsZod = z.infer<typeof insertBuilderPointsSchema>;
+export type InsertBuilderPointsSummaryZod = z.infer<typeof insertBuilderPointsSummarySchema>;
+export type InsertPointsRewardsZod = z.infer<typeof insertPointsRewardsSchema>;
+export type InsertPointsRedemptionsZod = z.infer<typeof insertPointsRedemptionsSchema>;
+export type InsertBuilderVotesZod = z.infer<typeof insertBuilderVotesSchema>;
+export type InsertBuilderVoteResponsesZod = z.infer<typeof insertBuilderVoteResponsesSchema>;

@@ -6,6 +6,13 @@ Built In By For is a full-stack web application that connects customers with loc
 
 ## Recent Changes
 
+### February 1, 2025
+- **"Collaborate" as 5th Ordering Method**: Added comprehensive collaborative project planning as the fifth option on landing page
+- **Complete Collaborative Database Schema**: Implemented full database schema for collaborative projects with phases, tasks, decisions, voting, documents, and activity tracking
+- **Wanderlog-Inspired Real-time Collaboration**: Built comprehensive collaborative project planner with visual timeline, design board, group decisions, budget tracking, and document management
+- **Fixed Schema Duplicate Types**: Cleaned up TypeScript type duplications and successfully pushed collaborative project schema to database
+- **Landing Page Integration**: Added "Collaborate" option with Users icon, feature highlights (timeline, design board, decisions, budget), and direct link to project planner
+
 ### January 31, 2025
 - **Complete Messaging System**: Implemented comprehensive order messaging with photo upload capabilities using object storage
 - **Real-time Order Communication**: Added messaging components with timeline view, automatic polling, and photo attachment support
