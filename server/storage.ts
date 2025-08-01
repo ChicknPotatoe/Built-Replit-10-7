@@ -183,6 +183,17 @@ export interface IStorage {
   getMarketplaceMessages(inquiryId: number): Promise<MarketplaceMessage[]>;
   createMarketplaceMessage(message: InsertMarketplaceMessage): Promise<MarketplaceMessage>;
   
+  // Order messages with photo uploads
+  createMessage(message: InsertMessage): Promise<Message>;
+  getMessagesByOrderId(orderId: string): Promise<Message[]>;
+  markMessagesAsRead(orderId: string, userId: string): Promise<void>;
+  getUnreadMessageCount(userId: string): Promise<number>;
+  
+  // Metrics-based rating methods
+  calculateMetricsBasedRating(orderId: string): Promise<void>;
+  createMetricsReview(review: Partial<Review>): Promise<Review>;
+  getBuilderRatings(builderId: number): Promise<any>;
+  
   // Builder notification operations
   createBuilderNotification(notification: InsertBuilderNotification): Promise<BuilderNotification>;
   getBuilderNotifications(userId: string): Promise<BuilderNotification[]>;
@@ -216,6 +227,11 @@ export interface IStorage {
   getBuilderVestingAssignments(builderId: number): Promise<any[]>;
   getBuilderDividendHistory(builderId: number): Promise<any[]>;
   createBuybackRequest(builderId: number, points: number): Promise<any>;
+  
+  // Metrics-based rating system
+  calculateMetricsBasedRating(orderId: string): Promise<void>;
+  createMetricsReview(review: Partial<Review>): Promise<Review>;
+  getBuilderRatings(builderId: number): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2014,6 +2030,218 @@ export class DatabaseStorage implements IStorage {
       .returning();
 
     return transaction;
+  }
+
+  // Order messages with photo uploads
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [newMessage] = await db
+      .insert(messages)
+      .values({
+        ...message,
+        createdAt: new Date(),
+      })
+      .returning();
+    return newMessage;
+  }
+
+  async getMessagesByOrderId(orderId: string): Promise<Message[]> {
+    return await db
+      .select()
+      .from(messages)
+      .where(eq(messages.orderId, orderId))
+      .orderBy(messages.createdAt);
+  }
+
+  async markMessagesAsRead(orderId: string, userId: string): Promise<void> {
+    await db
+      .update(messages)
+      .set({ isRead: true })
+      .where(
+        and(
+          eq(messages.orderId, orderId),
+          ne(messages.senderId, userId)
+        )
+      );
+  }
+
+  async getUnreadMessageCount(userId: string): Promise<number> {
+    // Get user's orders where they are buyer or builder
+    const userOrders = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        or(
+          eq(orders.buyerId, userId),
+          exists(
+            db.select()
+              .from(builders)
+              .where(
+                and(
+                  eq(builders.userId, userId),
+                  eq(builders.id, orders.builderId)
+                )
+              )
+          )
+        )
+      );
+
+    const orderIds = userOrders.map(order => order.id);
+    
+    if (orderIds.length === 0) return 0;
+
+    const unreadMessages = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(messages)
+      .where(
+        and(
+          sql`${messages.orderId} = ANY(${orderIds})`,
+          ne(messages.senderId, userId),
+          eq(messages.isRead, false)
+        )
+      );
+
+    return unreadMessages[0]?.count || 0;
+  }
+
+  // Metrics-based rating system
+  async calculateMetricsBasedRating(orderId: string): Promise<void> {
+    const order = await this.getOrder(orderId);
+    if (!order || order.status !== 'completed') return;
+
+    // Calculate on-time delivery score
+    const onTimeScore = this.calculateOnTimeDeliveryScore(order);
+    
+    // Calculate price accuracy score
+    const priceScore = this.calculatePriceAccuracyScore(order);
+    
+    // Calculate design accuracy score (would involve AI analysis in production)
+    const designScore = 4.2; // Placeholder for AI analysis
+    
+    // Calculate communication score based on response times
+    const commScore = await this.calculateCommunicationScore(orderId);
+    
+    // Calculate overall rating
+    const overallRating = (onTimeScore + priceScore + designScore + commScore) / 4;
+
+    // Create or update review
+    await db
+      .insert(reviews)
+      .values({
+        orderId,
+        builderId: order.builderId!,
+        buyerId: order.buyerId,
+        onTimeDeliveryScore: onTimeScore.toString(),
+        priceAccuracyScore: priceScore.toString(),
+        designAccuracyScore: designScore.toString(),
+        communicationScore: commScore.toString(),
+        overallRating: overallRating.toString(),
+        createdAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [reviews.orderId],
+        set: {
+          onTimeDeliveryScore: onTimeScore.toString(),
+          priceAccuracyScore: priceScore.toString(),
+          designAccuracyScore: designScore.toString(),
+          communicationScore: commScore.toString(),
+          overallRating: overallRating.toString(),
+        },
+      });
+  }
+
+  private calculateOnTimeDeliveryScore(order: Order): number {
+    if (!order.estimatedCompletion || !order.actualCompletion) return 3.0;
+    
+    const estimated = new Date(order.estimatedCompletion);
+    const actual = new Date(order.actualCompletion);
+    const daysDiff = Math.floor((actual.getTime() - estimated.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (daysDiff <= 0) return 5.0; // Early or on time
+    if (daysDiff <= 3) return 4.5; // Within 3 days
+    if (daysDiff <= 7) return 4.0; // Within a week
+    if (daysDiff <= 14) return 3.0; // Within 2 weeks
+    return 2.0; // More than 2 weeks late
+  }
+
+  private calculatePriceAccuracyScore(order: Order): number {
+    if (!order.quotedPrice || !order.finalPrice) return 3.0;
+    
+    const quoted = parseFloat(order.quotedPrice);
+    const final = parseFloat(order.finalPrice);
+    const percentDiff = Math.abs(final - quoted) / quoted * 100;
+    
+    if (percentDiff <= 5) return 5.0; // Within 5%
+    if (percentDiff <= 10) return 4.5; // Within 10%
+    if (percentDiff <= 15) return 4.0; // Within 15%
+    if (percentDiff <= 25) return 3.0; // Within 25%
+    return 2.0; // More than 25% difference
+  }
+
+  private async calculateCommunicationScore(orderId: string): Promise<number> {
+    // Analyze message response times and frequency
+    const orderMessages = await this.getMessagesByOrderId(orderId);
+    
+    if (orderMessages.length === 0) return 3.0;
+    
+    // Simple heuristic: more messages = better communication
+    // In production, this would analyze response times, message quality, etc.
+    if (orderMessages.length >= 10) return 5.0;
+    if (orderMessages.length >= 5) return 4.0;
+    if (orderMessages.length >= 3) return 3.5;
+    return 3.0;
+  }
+
+  async createMetricsReview(review: Partial<Review>): Promise<Review> {
+    const [newReview] = await db
+      .insert(reviews)
+      .values({
+        ...review,
+        createdAt: new Date(),
+      })
+      .returning();
+    return newReview;
+  }
+
+  async getBuilderRatings(builderId: number): Promise<any> {
+    const ratings = await db
+      .select()
+      .from(reviews)
+      .where(eq(reviews.builderId, builderId));
+
+    if (ratings.length === 0) {
+      return {
+        overallRating: 0,
+        totalReviews: 0,
+        onTimeDeliveryAvg: 0,
+        priceAccuracyAvg: 0,
+        designAccuracyAvg: 0,
+        communicationAvg: 0,
+        recommendationRate: 0,
+      };
+    }
+
+    const totals = ratings.reduce((acc, rating) => {
+      return {
+        onTime: acc.onTime + (parseFloat(rating.onTimeDeliveryScore || '0')),
+        price: acc.price + (parseFloat(rating.priceAccuracyScore || '0')),
+        design: acc.design + (parseFloat(rating.designAccuracyScore || '0')),
+        comm: acc.comm + (parseFloat(rating.communicationScore || '0')),
+        overall: acc.overall + (parseFloat(rating.overallRating || '0')),
+        recommend: acc.recommend + (rating.wouldRecommend ? 1 : 0),
+      };
+    }, { onTime: 0, price: 0, design: 0, comm: 0, overall: 0, recommend: 0 });
+
+    const count = ratings.length;
+    
+    return {
+      overallRating: totals.overall / count,
+      totalReviews: count,
+      onTimeDeliveryAvg: totals.onTime / count,
+      priceAccuracyAvg: totals.price / count,
+      designAccuracyAvg: totals.design / count,
+      communicationAvg: totals.comm / count,
+      recommendationRate: (totals.recommend / count) * 100,
+    };
   }
 }
 

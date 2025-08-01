@@ -4,6 +4,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
 import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema } from "@shared/schema";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import Stripe from "stripe";
 import multer from "multer";
 import path from "path";
@@ -2045,6 +2046,170 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating buyback request:", error);
       res.status(500).json({ error: "Failed to create buyback request" });
+    }
+  });
+
+  // Order messaging with photo uploads
+  app.get("/api/orders/:orderId/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const { orderId } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify user has access to this order
+      const order = await storage.getOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Check if user is buyer or builder for this order
+      const builder = await storage.getBuilderByUserId(userId);
+      if (order.buyerId !== userId && (!builder || order.builderId !== builder.id)) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+      
+      const messages = await storage.getMessagesByOrderId(orderId);
+      
+      // Mark messages as read for this user
+      await storage.markMessagesAsRead(orderId, userId);
+      
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ error: "Failed to fetch messages" });
+    }
+  });
+
+  app.post("/api/orders/:orderId/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const { orderId } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify user has access to this order
+      const order = await storage.getOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Check if user is buyer or builder for this order
+      const builder = await storage.getBuilderByUserId(userId);
+      if (order.buyerId !== userId && (!builder || order.builderId !== builder.id)) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+      
+      const validatedData = insertMessageSchema.parse({
+        ...req.body,
+        orderId,
+        senderId: userId,
+      });
+      
+      const message = await storage.createMessage(validatedData);
+      res.json(message);
+    } catch (error) {
+      console.error("Error creating message:", error);
+      res.status(500).json({ error: "Failed to create message" });
+    }
+  });
+
+  app.get("/api/messages/unread-count", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const count = await storage.getUnreadMessageCount(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  // Object storage routes
+  app.get("/objects/:objectPath(*)", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const objectStorageService = new ObjectStorageService();
+      
+      const objectFile = await objectStorageService.getObjectEntityFile(req.path);
+      const canAccess = await objectStorageService.canAccessObjectEntity({
+        objectFile,
+        userId: userId,
+      });
+      
+      if (!canAccess) {
+        return res.sendStatus(401);
+      }
+      
+      objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error accessing object:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.sendStatus(404);
+      }
+      return res.sendStatus(500);
+    }
+  });
+
+  app.post("/api/objects/upload", isAuthenticated, async (req, res) => {
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ uploadURL });
+    } catch (error) {
+      console.error("Error generating upload URL:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
+    }
+  });
+
+  app.put("/api/messages/photos", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      
+      if (!req.body.photoURL) {
+        return res.status(400).json({ error: "photoURL is required" });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      const objectPath = await objectStorageService.trySetObjectEntityAclPolicy(
+        req.body.photoURL,
+        {
+          owner: userId,
+          visibility: "private", // Message photos are private by default
+        }
+      );
+
+      res.status(200).json({ objectPath });
+    } catch (error) {
+      console.error("Error setting photo ACL:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Metrics-based rating system
+  app.post("/api/orders/:orderId/calculate-rating", isAuthenticated, async (req: any, res) => {
+    try {
+      const { orderId } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify order exists and user has access
+      const order = await storage.getOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      await storage.calculateMetricsBasedRating(orderId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error calculating rating:", error);
+      res.status(500).json({ error: "Failed to calculate rating" });
+    }
+  });
+
+  app.get("/api/builders/:builderId/ratings", async (req, res) => {
+    try {
+      const { builderId } = req.params;
+      const ratings = await storage.getBuilderRatings(parseInt(builderId));
+      res.json(ratings);
+    } catch (error) {
+      console.error("Error fetching builder ratings:", error);
+      res.status(500).json({ error: "Failed to fetch builder ratings" });
     }
   });
 

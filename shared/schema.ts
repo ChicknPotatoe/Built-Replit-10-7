@@ -116,14 +116,16 @@ export const orderUpdates = pgTable("order_updates", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Messages between buyers and builders
+// Messages between buyers and builders with photo uploads
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
   senderId: varchar("sender_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  receiverId: varchar("receiver_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  senderType: varchar("sender_type", { length: 20 }).notNull(), // 'buyer' or 'builder'
+  messageType: varchar("message_type", { length: 50 }).default('text'), // 'text', 'image', 'milestone', 'system'
   content: text("content").notNull(),
-  imageUrls: text("image_urls").array(),
+  imageUrl: varchar("image_url", { length: 500 }),
+  metadata: jsonb("metadata"), // For storing additional data like milestone info
   isRead: boolean("is_read").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -244,14 +246,32 @@ export const tradeoffAnalyses = pgTable("tradeoff_analyses", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Reviews
+
+
+// Reviews with metrics-based system
 export const reviews = pgTable("reviews", {
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
   builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
   buyerId: varchar("buyer_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  rating: integer("rating").notNull(),
-  comment: text("comment"),
+  
+  // System-calculated metrics (1-5 scale)
+  onTimeDeliveryScore: decimal("on_time_delivery_score", { precision: 3, scale: 2 }),
+  priceAccuracyScore: decimal("price_accuracy_score", { precision: 3, scale: 2 }),
+  designAccuracyScore: decimal("design_accuracy_score", { precision: 3, scale: 2 }),
+  communicationScore: decimal("communication_score", { precision: 3, scale: 2 }),
+  
+  // Customer review - Yes/No question
+  wouldRecommend: boolean("would_recommend"),
+  customerComment: text("customer_comment"),
+  
+  // AI analysis scores
+  aiQualityScore: decimal("ai_quality_score", { precision: 3, scale: 2 }),
+  aiAnalysisData: jsonb("ai_analysis_data"),
+  
+  // Overall calculated rating
+  overallRating: decimal("overall_rating", { precision: 3, scale: 2 }),
+  
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -364,7 +384,6 @@ export const portfolioItemsRelations = relations(portfolioItems, ({ one }) => ({
 export const messagesRelations = relations(messages, ({ one }) => ({
   order: one(orders, { fields: [messages.orderId], references: [orders.id] }),
   sender: one(users, { fields: [messages.senderId], references: [users.id] }),
-  receiver: one(users, { fields: [messages.receiverId], references: [users.id] }),
 }));
 
 export const orderUpdatesRelations = relations(orderUpdates, ({ one }) => ({
@@ -869,6 +888,9 @@ export type MarketplaceInquiry = typeof marketplaceInquiries.$inferSelect;
 export type InsertMarketplaceInquiry = z.infer<typeof insertMarketplaceInquirySchema>;
 export type MarketplaceTransaction = typeof marketplaceTransactions.$inferSelect;
 export type InsertMarketplaceTransaction = z.infer<typeof insertMarketplaceTransactionSchema>;
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = typeof messages.$inferInsert;
 export type MarketplaceMessage = typeof marketplaceMessages.$inferSelect;
 export type InsertMarketplaceMessage = z.infer<typeof insertMarketplaceMessageSchema>;
 
