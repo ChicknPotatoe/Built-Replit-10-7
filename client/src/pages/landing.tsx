@@ -520,6 +520,17 @@ export default function Landing() {
               </Button>
             </div>
           </div>
+          
+          {/* Temporary Demo Link */}
+          <div className="flex justify-center mt-8">
+            <Button
+              onClick={() => window.location.href = "/project-planner-mockup"}
+              variant="outline"
+              className="text-amber-600 border-amber-600 hover:bg-amber-50 hover:border-amber-700 px-8 py-3 rounded-lg font-medium"
+            >
+              🎨 View Project Planner Demo
+            </Button>
+          </div>
         </div>
       </section>
 
