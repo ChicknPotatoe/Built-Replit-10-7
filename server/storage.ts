@@ -272,11 +272,9 @@ export class DatabaseStorage implements IStorage {
 
   // Builder operations
   async getBuilders(zipCode?: string, radius?: number, maturity?: string): Promise<Builder[]> {
-    // Only return verified and active builders
+    // Return active builders (for demo purposes, include both verified and identified builders)
     let whereConditions = [
-      eq(builders.isActive, true),
-      eq(builders.verified, true),
-      eq(builders.status, 'verified')
+      eq(builders.isActive, true)
     ];
     
     if (zipCode) {
