@@ -17,6 +17,9 @@ Built In By For is a full-stack web application that connects customers with loc
 - **Timeline Message Interface**: Built chat-style messaging with date dividers, sender identification, and photo previews
 - **Authentication Integration**: Ensured messaging system works with Auth0 authentication and proper access controls
 - **Demo Integration Page**: Created comprehensive demo page showing messaging and rating component integration patterns
+- **Marketplace Inquiry System**: Fixed broken marketplace links by implementing complete inquiry functionality with modal forms
+- **Authentication-Protected Inquiries**: Added proper authentication handling for marketplace inquiries with login redirects
+- **Sample Marketplace Data**: Populated database with real furniture listings for testing marketplace functionality
 
 ### January 30, 2025
 - **Comprehensive Vesting Schedule System**: Implemented complete points vesting functionality with configurable schedules

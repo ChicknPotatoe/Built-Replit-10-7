@@ -7,7 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { UnifiedHeader } from "@/components/unified-header";
 import { useQuery } from "@tanstack/react-query";
 import { Wrapper, Status } from '@googlemaps/react-wrapper';
-import { MapPin, Star, Filter, Grid, List, Search, Heart, MessageCircle } from "lucide-react";
+import { MapPin, Star, Filter, Grid, List, Search, Heart, MessageCircle, X } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { apiRequest } from "@/lib/queryClient";
 
 interface MarketplaceListing {
   id: number;
@@ -181,6 +185,10 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 2000]);
   const [sortBy, setSortBy] = useState<string>('newest');
+  const [showInquiryModal, setShowInquiryModal] = useState(false);
+  const [inquiryListing, setInquiryListing] = useState<MarketplaceListing | null>(null);
+  const [inquiryMessage, setInquiryMessage] = useState('');
+  const { toast } = useToast();
 
   // Load marketplace listings from API
   const { data: listings = [], isLoading } = useQuery({
@@ -188,6 +196,51 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
     queryFn: () => fetch(`/api/marketplace/listings?zipCode=${searchZip}`).then(res => res.json()),
     enabled: !!searchZip,
   });
+
+  const handleInquire = (listing: MarketplaceListing) => {
+    setInquiryListing(listing);
+    setInquiryMessage(`Hi, I'm interested in your ${listing.title}. Could you provide more details?`);
+    setShowInquiryModal(true);
+  };
+
+  const handleSubmitInquiry = async () => {
+    if (!inquiryListing || !inquiryMessage.trim()) {
+      toast({
+        title: "Missing Information",
+        description: "Please enter a message for your inquiry.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      // Check if user is authenticated by making an API call
+      await apiRequest("POST", "/api/marketplace/inquiries", {
+        listingId: inquiryListing.id,
+        message: inquiryMessage,
+      });
+
+      toast({
+        title: "Inquiry Sent",
+        description: "Your inquiry has been sent to the seller. They will contact you soon.",
+      });
+
+      setShowInquiryModal(false);
+      setInquiryMessage('');
+      setInquiryListing(null);
+    } catch (error: any) {
+      if (error.message.includes('401') || error.message.includes('Unauthorized')) {
+        // Redirect to login
+        window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to send inquiry. Please try again.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
 
   const filteredListings = listings.filter(listing => {
     if (categoryFilter !== 'all' && listing.category.toLowerCase() !== categoryFilter.toLowerCase()) {
@@ -396,7 +449,11 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
                       <p className="text-sm text-neutral-light mb-4 line-clamp-2">{listing.description}</p>
                       
                       <div className="flex gap-2">
-                        <Button size="sm" className="flex-1">
+                        <Button 
+                          size="sm" 
+                          className="flex-1"
+                          onClick={() => handleInquire(listing)}
+                        >
                           <MessageCircle className="h-3 w-3 mr-1" />
                           Inquire
                         </Button>
@@ -409,6 +466,60 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
           </div>
         </div>
       </div>
+
+      {/* Inquiry Modal */}
+      <Dialog open={showInquiryModal} onOpenChange={setShowInquiryModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Send Inquiry</DialogTitle>
+          </DialogHeader>
+          {inquiryListing && (
+            <div className="space-y-4">
+              <div className="flex items-start space-x-3">
+                <img
+                  src={inquiryListing.images[0]}
+                  alt={inquiryListing.title}
+                  className="w-16 h-16 object-cover rounded"
+                />
+                <div className="flex-1">
+                  <h4 className="font-semibold">{inquiryListing.title}</h4>
+                  <p className="text-sm text-neutral-light">
+                    ${parseFloat(inquiryListing.askingPrice).toLocaleString()}
+                  </p>
+                </div>
+              </div>
+              
+              <div>
+                <label className="text-sm font-medium block mb-2">
+                  Your Message
+                </label>
+                <Textarea
+                  value={inquiryMessage}
+                  onChange={(e) => setInquiryMessage(e.target.value)}
+                  placeholder="Tell the seller what you're interested in..."
+                  rows={4}
+                />
+              </div>
+              
+              <div className="flex gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowInquiryModal(false)}
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSubmitInquiry}
+                  className="flex-1"
+                >
+                  Send Inquiry
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
