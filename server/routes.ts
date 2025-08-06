@@ -5,11 +5,13 @@ import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
 import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema } from "@shared/schema";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { setupAdminRoutes } from "./adminRoutes";
 import Stripe from "stripe";
 import multer from "multer";
 import path from "path";
 import { promises as fs } from "fs";
 import OpenAI from "openai";
+import cookieParser from "cookie-parser";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
@@ -66,6 +68,9 @@ const audioUpload = multer({
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   setupAuth0Auth(app);
+
+  // Setup admin routes
+  setupAdminRoutes(app);
 
   // Video serving route
   app.get('/attached_assets/:filename', (req, res) => {

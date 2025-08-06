@@ -438,6 +438,56 @@ export const marketplaceMessages = pgTable("marketplace_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Admin accounts - highly secure admin system
+export const adminAccounts = pgTable("admin_accounts", {
+  id: serial("id").primaryKey(),
+  email: varchar("email", { length: 255 }).unique().notNull(),
+  passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+  name: varchar("name", { length: 100 }).notNull(),
+  role: varchar("role", { length: 50 }).notNull().default("admin"), // admin, super_admin
+  isActive: boolean("is_active").default(true).notNull(),
+  lastLoginAt: timestamp("last_login_at"),
+  createdBy: integer("created_by").references(() => adminAccounts.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Admin sessions for secure login tracking
+export const adminSessions = pgTable("admin_sessions", {
+  id: varchar("id", { length: 128 }).primaryKey(), // session ID
+  adminId: integer("admin_id").references(() => adminAccounts.id, { onDelete: "cascade" }).notNull(),
+  data: jsonb("data"), // session data
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Feature flags system
+export const featureFlags = pgTable("feature_flags", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 100 }).unique().notNull(), // unique identifier like "site_password_protection"
+  name: varchar("name", { length: 200 }).notNull(), // human-readable name
+  description: text("description"), // what this flag controls
+  enabled: boolean("enabled").default(false).notNull(),
+  configData: jsonb("config_data"), // additional configuration if needed
+  createdBy: integer("created_by").references(() => adminAccounts.id),
+  updatedBy: integer("updated_by").references(() => adminAccounts.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Admin activity log for audit trail
+export const adminActivityLog = pgTable("admin_activity_log", {
+  id: serial("id").primaryKey(),
+  adminId: integer("admin_id").references(() => adminAccounts.id, { onDelete: "cascade" }).notNull(),
+  action: varchar("action", { length: 100 }).notNull(), // login, logout, create_admin, delete_admin, update_feature_flag
+  targetType: varchar("target_type", { length: 50 }), // admin_account, feature_flag
+  targetId: varchar("target_id", { length: 50 }), // ID of affected resource
+  details: jsonb("details"), // additional action details
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   builderProfile: many(builders),
@@ -739,6 +789,29 @@ export const tradeoffAnalysesRelations = relations(tradeoffAnalyses, ({ one }) =
   order: one(orders, { fields: [tradeoffAnalyses.orderId], references: [orders.id] }),
 }));
 
+// Admin relations
+export const adminAccountsRelations = relations(adminAccounts, ({ one, many }) => ({
+  createdBy: one(adminAccounts, { fields: [adminAccounts.createdBy], references: [adminAccounts.id], relationName: "createdBy" }),
+  createdAdmins: many(adminAccounts, { relationName: "createdBy" }),
+  sessions: many(adminSessions),
+  activityLogs: many(adminActivityLog),
+  createdFeatureFlags: many(featureFlags, { relationName: "createdBy" }),
+  updatedFeatureFlags: many(featureFlags, { relationName: "updatedBy" }),
+}));
+
+export const adminSessionsRelations = relations(adminSessions, ({ one }) => ({
+  admin: one(adminAccounts, { fields: [adminSessions.adminId], references: [adminAccounts.id] }),
+}));
+
+export const featureFlagsRelations = relations(featureFlags, ({ one }) => ({
+  createdBy: one(adminAccounts, { fields: [featureFlags.createdBy], references: [adminAccounts.id], relationName: "createdBy" }),
+  updatedBy: one(adminAccounts, { fields: [featureFlags.updatedBy], references: [adminAccounts.id], relationName: "updatedBy" }),
+}));
+
+export const adminActivityLogRelations = relations(adminActivityLog, ({ one }) => ({
+  admin: one(adminAccounts, { fields: [adminActivityLog.adminId], references: [adminAccounts.id] }),
+}));
+
 // Schemas
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -823,6 +896,36 @@ export type ProjectBudgetItem = typeof projectBudgetItems.$inferSelect;
 
 export type InsertProjectActivity = z.infer<typeof insertProjectActivitySchema>;
 export type ProjectActivity = typeof projectActivities.$inferSelect;
+
+// Admin schemas
+export const insertAdminAccountSchema = createInsertSchema(adminAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lastLoginAt: true,
+});
+
+export const insertFeatureFlagSchema = createInsertSchema(featureFlags).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAdminActivityLogSchema = createInsertSchema(adminActivityLog).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Admin types
+export type InsertAdminAccount = z.infer<typeof insertAdminAccountSchema>;
+export type AdminAccount = typeof adminAccounts.$inferSelect;
+export type AdminSession = typeof adminSessions.$inferSelect;
+
+export type InsertFeatureFlag = z.infer<typeof insertFeatureFlagSchema>;
+export type FeatureFlag = typeof featureFlags.$inferSelect;
+
+export type InsertAdminActivityLog = z.infer<typeof insertAdminActivityLogSchema>;
+export type AdminActivityLog = typeof adminActivityLog.$inferSelect;
 
 // Points system relations
 export const pointsConfigurationRelations = relations(pointsConfiguration, ({ one }) => ({
