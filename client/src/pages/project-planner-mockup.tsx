@@ -9,7 +9,7 @@ import { Calendar, Users, MapPin, Camera, MessageCircle, Clock, DollarSign, Pale
 
 export default function ProjectPlannerMockup() {
   const [activeTab, setActiveTab] = useState("timeline");
-  const [selectedPhase, setSelectedPhase] = useState("design");
+  const [selectedPhase, setSelectedPhase] = useState("consultation");
 
   // Mock data for demonstration
   const projectData = {
@@ -17,11 +17,13 @@ export default function ProjectPlannerMockup() {
     progress: 45,
     budget: { used: 3200, total: 7500 },
     timeline: [
-      { phase: "consultation", name: "Initial Consultation", status: "completed", date: "Jan 15", duration: "2 weeks" },
-      { phase: "design", name: "Design & Planning", status: "active", date: "Jan 29", duration: "3 weeks" },
-      { phase: "materials", name: "Material Selection", status: "pending", date: "Feb 19", duration: "1 week" },
-      { phase: "build", name: "Building Process", status: "pending", date: "Feb 26", duration: "6 weeks" },
-      { phase: "delivery", name: "Delivery & Setup", status: "pending", date: "Apr 9", duration: "1 week" }
+      { phase: "consultation", name: "Initial Consultation", status: "active", date: "Jan 15", duration: "1 week", description: "Meet with builder, discuss requirements, measurements, and initial design concepts" },
+      { phase: "design", name: "Design Development", status: "pending", date: "Jan 22", duration: "2 weeks", description: "Create detailed drawings, finalize dimensions, and select joinery methods" },
+      { phase: "materials", name: "Material Sourcing", status: "pending", date: "Feb 5", duration: "1 week", description: "Source and order wood, hardware, and finishing materials" },
+      { phase: "preparation", name: "Shop Preparation", status: "pending", date: "Feb 12", duration: "3 days", description: "Mill lumber, prepare joints, and set up jigs and fixtures" },
+      { phase: "construction", name: "Construction Phase", status: "pending", date: "Feb 15", duration: "4 weeks", description: "Cut joints, assemble components, and shape final form" },
+      { phase: "finishing", name: "Finishing & Detail", status: "pending", date: "Mar 15", duration: "1 week", description: "Sand, stain/paint, apply protective finish, and install hardware" },
+      { phase: "delivery", name: "Delivery & Setup", status: "pending", date: "Mar 22", duration: "2 days", description: "Transport piece safely and set up in final location" }
     ],
     collaborators: [
       { name: "Sarah Johnson", role: "Customer", avatar: "/api/placeholder/32/32", online: true },
@@ -129,6 +131,7 @@ export default function ProjectPlannerMockup() {
                               <div>
                                 <h3 className="font-medium text-gray-900 dark:text-white">{phase.name}</h3>
                                 <p className="text-sm text-gray-500">{phase.date} • {phase.duration}</p>
+                                <p className="text-xs text-gray-400 mt-1">{phase.description}</p>
                               </div>
                             </div>
                             <Badge variant={
@@ -149,25 +152,149 @@ export default function ProjectPlannerMockup() {
               <div>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Design & Planning</CardTitle>
+                    <CardTitle>{projectData.timeline.find(p => p.phase === selectedPhase)?.name || "Phase Details"}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
                       <div>
                         <h4 className="font-medium mb-2">Tasks</h4>
                         <div className="space-y-2">
-                          <div className="flex items-center space-x-2">
-                            <CheckCircle className="w-4 h-4 text-green-500" />
-                            <span className="text-sm">Initial measurements</span>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Clock className="w-4 h-4 text-amber-500" />
-                            <span className="text-sm">3D modeling</span>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <AlertCircle className="w-4 h-4 text-gray-400" />
-                            <span className="text-sm">Material quotes</span>
-                          </div>
+                          {selectedPhase === "consultation" && (
+                            <>
+                              <div className="flex items-center space-x-2">
+                                <Clock className="w-4 h-4 text-amber-500" />
+                                <span className="text-sm">Schedule initial meeting</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <Clock className="w-4 h-4 text-amber-500" />
+                                <span className="text-sm">Discuss project requirements</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Take room measurements</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Review style preferences</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Establish budget range</span>
+                              </div>
+                            </>
+                          )}
+                          {selectedPhase === "design" && (
+                            <>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Create detailed drawings</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">3D modeling and visualization</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Select joinery methods</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Finalize dimensions</span>
+                              </div>
+                            </>
+                          )}
+                          {selectedPhase === "materials" && (
+                            <>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Source lumber and wood</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Order hardware and fasteners</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Select finishing materials</span>
+                              </div>
+                            </>
+                          )}
+                          {selectedPhase === "preparation" && (
+                            <>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Mill lumber to size</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Prepare joint cutting jigs</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Set up shop fixtures</span>
+                              </div>
+                            </>
+                          )}
+                          {selectedPhase === "construction" && (
+                            <>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Cut all joints and connections</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Assemble main components</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Shape and refine final form</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Test fit and adjustments</span>
+                              </div>
+                            </>
+                          )}
+                          {selectedPhase === "finishing" && (
+                            <>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Progressive sanding</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Apply stain or paint</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Install hardware</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Apply protective finish</span>
+                              </div>
+                            </>
+                          )}
+                          {selectedPhase === "delivery" && (
+                            <>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Protect for transport</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Coordinate delivery timing</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Set up in final location</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <AlertCircle className="w-4 h-4 text-gray-400" />
+                                <span className="text-sm">Final quality inspection</span>
+                              </div>
+                            </>
+                          )}
                         </div>
                       </div>
                       
