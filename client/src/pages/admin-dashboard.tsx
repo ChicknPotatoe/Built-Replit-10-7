@@ -132,10 +132,11 @@ export default function AdminDashboard() {
         </div>
 
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-7">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
+            <TabsTrigger value="builders">Builders</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
             <TabsTrigger value="flags">Feature Flags</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -407,6 +408,36 @@ export default function AdminDashboard() {
                     Control platform features and system behavior through feature flags and configuration settings.
                   </p>
                   <Button data-testid="button-manage-flags">Manage Feature Flags</Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="builders">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Hammer className="h-5 w-5" />
+                  Builder Management
+                </CardTitle>
+                <CardDescription>
+                  Comprehensive builder management with table view showing verification status, contact details, and admin controls
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <Hammer className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Builder Management Interface</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Full builder management interface with table view, verification controls, and administrative functions including adding unverified builders and disabling builders from search results.
+                  </p>
+                  <a 
+                    href="/admin/builders" 
+                    className="inline-flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                    data-testid="link-builder-management"
+                  >
+                    Open Builder Management
+                  </a>
                 </div>
               </CardContent>
             </Card>

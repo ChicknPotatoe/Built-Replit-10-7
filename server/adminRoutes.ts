@@ -529,4 +529,171 @@ export function setupAdminRoutes(app: Express) {
       res.status(500).json({ error: "Failed to load site activity" });
     }
   });
+
+  // Builder Management Routes
+  
+  // Get all builders for admin management
+  app.get('/api/admin/builders', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const allBuilders = await db.select().from(builders).orderBy(builders.businessName);
+      res.json({ builders: allBuilders });
+    } catch (error) {
+      console.error('Error fetching builders for admin:', error);
+      res.status(500).json({ error: 'Failed to fetch builders' });
+    }
+  });
+
+  // Add new unverified builder
+  app.post('/api/admin/builders', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const adminUser = req.adminUser!;
+      
+      // Create a temporary user ID for this builder
+      const tempUserId = `temp_builder_${Date.now()}`;
+      
+      const builderData = {
+        userId: tempUserId,
+        businessName: req.body.businessName,
+        location: req.body.location,
+        zipCode: req.body.zipCode,
+        bio: req.body.bio,
+        specialties: req.body.specialties || [],
+        websiteUrl: req.body.websiteUrl,
+        instagramUrl: req.body.instagramUrl,
+        tiktokUrl: req.body.tiktokUrl,
+        foundedYear: req.body.foundedYear,
+        maturity: req.body.maturity || 'Professional',
+        verified: false,
+        isActive: true,
+        status: 'identified',
+        adminNotes: `Added by admin ${adminUser.email}. ${req.body.adminNotes || ''}`,
+      };
+
+      const [newBuilder] = await db.insert(builders).values(builderData).returning();
+      
+      // Log admin activity
+      await AdminAuthService.logActivity(
+        adminUser.id,
+        "create_builder",
+        "builder",
+        newBuilder.id.toString(),
+        { builderName: builderData.businessName },
+        req
+      );
+
+      res.status(201).json({ builder: newBuilder });
+    } catch (error) {
+      console.error('Error adding builder:', error);
+      res.status(500).json({ error: 'Failed to add builder' });
+    }
+  });
+
+  // Update builder status and properties
+  app.put('/api/admin/builders/:builderId', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const adminUser = req.adminUser!;
+      const builderId = parseInt(req.params.builderId);
+      const updates = req.body;
+
+      // Add admin tracking information
+      if (updates.isDisabled) {
+        updates.disabledAt = new Date();
+        updates.disabledBy = adminUser.id;
+      } else if (updates.isDisabled === false) {
+        updates.disabledAt = null;
+        updates.disabledBy = null;
+        updates.disabledReason = null;
+      }
+
+      const [updatedBuilder] = await db.update(builders)
+        .set({
+          ...updates,
+          updatedAt: new Date(),
+        })
+        .where(eq(builders.id, builderId))
+        .returning();
+      
+      if (!updatedBuilder) {
+        return res.status(404).json({ error: 'Builder not found' });
+      }
+
+      // Log admin activity
+      let action = 'update_builder';
+      if (updates.verified !== undefined) {
+        action = updates.verified ? 'verify_builder' : 'unverify_builder';
+      } else if (updates.isDisabled !== undefined) {
+        action = updates.isDisabled ? 'disable_builder' : 'enable_builder';
+      } else if (updates.isActive !== undefined) {
+        action = updates.isActive ? 'activate_builder' : 'deactivate_builder';
+      }
+
+      await AdminAuthService.logActivity(
+        adminUser.id,
+        action,
+        "builder",
+        builderId.toString(),
+        { updates },
+        req
+      );
+
+      res.json({ builder: updatedBuilder });
+    } catch (error) {
+      console.error('Error updating builder:', error);
+      res.status(500).json({ error: 'Failed to update builder' });
+    }
+  });
+
+  // Get builder details for admin
+  app.get('/api/admin/builders/:builderId', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      const [builder] = await db.select()
+        .from(builders)
+        .where(eq(builders.id, builderId))
+        .limit(1);
+      
+      if (!builder) {
+        return res.status(404).json({ error: 'Builder not found' });
+      }
+
+      res.json({ builder });
+    } catch (error) {
+      console.error('Error fetching builder details:', error);
+      res.status(500).json({ error: 'Failed to fetch builder details' });
+    }
+  });
+
+  // Delete builder (soft delete - set as inactive and disabled)
+  app.delete('/api/admin/builders/:builderId', requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const adminUser = req.adminUser!;
+      const builderId = parseInt(req.params.builderId);
+      
+      await db.update(builders)
+        .set({
+          isActive: false,
+          isDisabled: true,
+          disabledReason: `Deleted by admin ${adminUser.email}`,
+          disabledAt: new Date(),
+          disabledBy: adminUser.id,
+          updatedAt: new Date(),
+        })
+        .where(eq(builders.id, builderId));
+      
+      // Log admin activity
+      await AdminAuthService.logActivity(
+        adminUser.id,
+        "delete_builder",
+        "builder",
+        builderId.toString(),
+        {},
+        req
+      );
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting builder:', error);
+      res.status(500).json({ error: 'Failed to delete builder' });
+    }
+  });
 }

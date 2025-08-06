@@ -26,6 +26,7 @@ import Auth0BrandingGuide from "@/pages/auth0-branding-guide";
 import AdminLogin from "@/pages/admin-login";
 import AdminDashboard from "@/pages/admin-dashboard";
 import AdminPoints from "@/pages/admin-points";
+import AdminBuilders from "@/pages/admin-builders";
 import Orders from "@/pages/orders";
 import Profile from "@/pages/profile";
 import Settings from "@/pages/settings";
@@ -66,6 +67,7 @@ function Router() {
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/points" component={AdminPoints} />
+      <Route path="/admin/builders" component={AdminBuilders} />
       <Route path="/profile" component={Profile} />
       <Route path="/settings" component={Settings} />
       <Route path="/browse-furniture" component={BrowseFurniture} />

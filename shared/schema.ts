@@ -62,12 +62,17 @@ export const builders = pgTable("builders", {
   claimedAt: timestamp("claimed_at"),
   claimedBy: varchar("claimed_by").references(() => users.id),
   instagramUrl: varchar("instagram_url"),
+  tiktokUrl: varchar("tiktok_url"), // Added TikTok field
   foundedYear: integer("founded_year"),
   businessPhone: varchar("business_phone"),
   businessAddress: varchar("business_address"),
   websiteUrl: varchar("website_url"),
   additionalInfo: text("additional_info"),
   adminNotes: text("admin_notes"),
+  isDisabled: boolean("is_disabled").default(false), // Admin control: completely disable builder from all results
+  disabledReason: text("disabled_reason"), // Admin notes on why builder was disabled
+  disabledAt: timestamp("disabled_at"), // When builder was disabled
+  disabledBy: integer("disabled_by"), // Which admin disabled the builder
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
