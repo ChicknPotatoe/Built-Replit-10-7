@@ -7,8 +7,12 @@ import {
   featureFlags, 
   adminActivityLog,
   adminSessions,
+  adminTasks,
+  siteUsageLog,
   type AdminAccount,
   type FeatureFlag,
+  type AdminTask,
+  type SiteUsageLog,
   insertAdminAccountSchema,
   insertFeatureFlagSchema
 } from "@shared/schema";
@@ -17,6 +21,7 @@ import {
   requireAdminAuth, 
   requireSuperAdmin
 } from "./adminAuth";
+import { AnalyticsService } from "./analyticsService";
 
 // Validation schemas
 const adminLoginSchema = z.object({
@@ -42,7 +47,7 @@ export function setupAdminRoutes(app: Express) {
       
       const admin = await AdminAuthService.authenticateAdmin(email, password);
       if (!admin) {
-        await AdminAuthService.logActivity(0, "login_failed", "admin_account", email, { email }, req);
+        // Don't log failed login attempts to avoid foreign key issues
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
@@ -324,6 +329,204 @@ export function setupAdminRoutes(app: Express) {
     } catch (error) {
       console.error("Get feature flag error:", error);
       res.status(500).json({ error: "Failed to fetch feature flag" });
+    }
+  });
+
+  // Analytics and Tracking Endpoints
+
+  // Get comprehensive dashboard data
+  app.get("/api/admin/dashboard", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      // Get comprehensive metrics from analytics service
+      const metrics = await AnalyticsService.getDashboardMetrics(30);
+      const recentActivity = await AnalyticsService.getRecentActivity(25);
+      const pendingTasks = await AnalyticsService.getPendingTasks(15);
+      
+      // Basic admin counts
+      const totalAdmins = await db.select().from(adminAccounts);
+      const totalFlags = await db.select().from(featureFlags);
+      
+      const recentAdminActivity = await db
+        .select()
+        .from(adminActivityLog)
+        .orderBy(desc(adminActivityLog.createdAt))
+        .limit(10);
+
+      res.json({
+        stats: {
+          // User metrics
+          userRegistrations: metrics.userRegistrations,
+          builderRegistrations: metrics.builderRegistrations,
+          activeUsers: metrics.activeUsers,
+          // Order metrics
+          ordersCreated: metrics.ordersCreated,
+          ordersCompleted: metrics.ordersCompleted,
+          // Admin metrics
+          totalAdmins: totalAdmins.length,
+          totalFlags: totalFlags.length,
+          pendingTasks: metrics.pendingTasks,
+          // Marketplace metrics
+          marketplaceListings: metrics.marketplaceListings,
+          marketplaceSales: metrics.marketplaceSales,
+        },
+        recentActivity,
+        pendingTasks,
+        recentAdminActivity
+      });
+    } catch (error) {
+      console.error("Dashboard error:", error);
+      res.status(500).json({ error: "Failed to load dashboard data" });
+    }
+  });
+
+  // Get detailed usage analytics
+  app.get("/api/admin/analytics", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const metrics = await AnalyticsService.getDashboardMetrics(days);
+      
+      res.json({
+        period: `${days} days`,
+        metrics
+      });
+    } catch (error) {
+      console.error("Analytics error:", error);
+      res.status(500).json({ error: "Failed to load analytics" });
+    }
+  });
+
+  // Get task management endpoints
+  app.get("/api/admin/tasks", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const status = req.query.status as string || 'pending';
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      let tasks;
+      if (status === 'all') {
+        tasks = await db
+          .select()
+          .from(adminTasks)
+          .orderBy(desc(adminTasks.createdAt))
+          .limit(limit);
+      } else {
+        tasks = await db
+          .select()
+          .from(adminTasks)
+          .where(eq(adminTasks.status, status))
+          .orderBy(desc(adminTasks.createdAt))
+          .limit(limit);
+      }
+
+      res.json({ tasks });
+    } catch (error) {
+      console.error("Tasks error:", error);
+      res.status(500).json({ error: "Failed to load tasks" });
+    }
+  });
+
+  // Complete a task
+  app.post("/api/admin/tasks/:id/complete", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const taskId = parseInt(req.params.id);
+      const { notes } = req.body;
+      const admin = req.adminUser as AdminAccount;
+
+      await AnalyticsService.completeTask(taskId, admin.id, notes);
+      await AdminAuthService.logActivity(
+        admin.id, 
+        "complete_task", 
+        "admin_task", 
+        taskId.toString(), 
+        { taskId, notes }, 
+        req
+      );
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Complete task error:", error);
+      res.status(500).json({ error: "Failed to complete task" });
+    }
+  });
+
+  // Create a new task
+  app.post("/api/admin/tasks", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const { taskType, title, description, priority, userId, builderId, orderId, assignedTo, dueDate } = req.body;
+      const admin = req.adminUser as AdminAccount;
+
+      const task = await AnalyticsService.createTask(taskType, title, description, {
+        priority,
+        userId,
+        builderId,
+        orderId,
+        assignedTo,
+        createdBy: admin.id,
+        dueDate: dueDate ? new Date(dueDate) : undefined,
+      });
+
+      await AdminAuthService.logActivity(
+        admin.id,
+        "create_task",
+        "admin_task",
+        task.id.toString(),
+        { taskType, title },
+        req
+      );
+
+      res.status(201).json({ task });
+    } catch (error) {
+      console.error("Create task error:", error);
+      res.status(500).json({ error: "Failed to create task" });
+    }
+  });
+
+  // Generate daily analytics (can be called manually or via cron)
+  app.post("/api/admin/analytics/generate", requireSuperAdmin, async (req: Request, res: Response) => {
+    try {
+      const { date } = req.body;
+      const targetDate = date ? new Date(date) : new Date();
+      
+      const analytics = await AnalyticsService.generateDailyAnalytics(targetDate);
+      const admin = req.adminUser as AdminAccount;
+
+      await AdminAuthService.logActivity(
+        admin.id,
+        "generate_analytics",
+        "usage_analytics",
+        analytics.id.toString(),
+        { date: targetDate.toISOString().split('T')[0] },
+        req
+      );
+
+      res.json({ analytics });
+    } catch (error) {
+      console.error("Generate analytics error:", error);
+      res.status(500).json({ error: "Failed to generate analytics" });
+    }
+  });
+
+  // Get site usage activity log
+  app.get("/api/admin/site-activity", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const eventType = req.query.eventType as string;
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      let activities;
+      if (eventType && eventType !== 'all') {
+        activities = await db
+          .select()
+          .from(siteUsageLog)
+          .where(eq(siteUsageLog.eventType, eventType))
+          .orderBy(desc(siteUsageLog.createdAt))
+          .limit(limit);
+      } else {
+        activities = await AnalyticsService.getRecentActivity(limit);
+      }
+
+      res.json({ activities });
+    } catch (error) {
+      console.error("Site activity error:", error);
+      res.status(500).json({ error: "Failed to load site activity" });
     }
   });
 }

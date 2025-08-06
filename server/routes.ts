@@ -6,6 +6,7 @@ import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
 import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema } from "@shared/schema";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
+import { AnalyticsService } from "./analyticsService";
 import Stripe from "stripe";
 import multer from "multer";
 import path from "path";

@@ -10,6 +10,7 @@ import {
   decimal,
   boolean,
   uuid,
+  date,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
@@ -488,6 +489,83 @@ export const adminActivityLog = pgTable("admin_activity_log", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Site Usage Analytics - Track key user activities
+export const siteUsageLog = pgTable("site_usage_log", {
+  id: serial("id").primaryKey(),
+  eventType: varchar("event_type", { length: 100 }).notNull(), // user_registered, builder_registered, order_created, order_completed, etc.
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null"}), // Optional - for logged in events
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "set null"}), // Optional - for builder events
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null"}), // Optional - for order events
+  sessionId: varchar("session_id", { length: 128 }), // Track anonymous sessions
+  metadata: jsonb("metadata"), // Additional event-specific data (location, referrer, device, etc.)
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Admin Tasks - Track pending admin actions
+export const adminTasks = pgTable("admin_tasks", {
+  id: serial("id").primaryKey(),
+  taskType: varchar("task_type", { length: 100 }).notNull(), // verify_builder, review_report, moderate_content, etc.
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description"),
+  priority: varchar("priority", { length: 20 }).default("medium").notNull(), // low, medium, high, urgent
+  status: varchar("status", { length: 50 }).default("pending").notNull(), // pending, in_progress, completed, cancelled
+  
+  // Related entities
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }), // User involved in task
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }), // Builder involved in task
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }), // Order involved in task
+  
+  // Task management
+  assignedTo: integer("assigned_to").references(() => adminAccounts.id),
+  createdBy: integer("created_by").references(() => adminAccounts.id),
+  completedBy: integer("completed_by").references(() => adminAccounts.id),
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  
+  // Additional data
+  metadata: jsonb("metadata"), // Task-specific data
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Usage Analytics Summary - Daily/weekly/monthly aggregates for reporting
+export const usageAnalytics = pgTable("usage_analytics", {
+  id: serial("id").primaryKey(),
+  date: date("date").notNull(),
+  period: varchar("period", { length: 20 }).notNull(), // daily, weekly, monthly
+  
+  // User metrics
+  newUserRegistrations: integer("new_user_registrations").default(0),
+  newBuilderRegistrations: integer("new_builder_registrations").default(0),
+  activeUsers: integer("active_users").default(0), // Users who performed any action
+  activeBuilders: integer("active_builders").default(0),
+  
+  // Order metrics  
+  ordersCreated: integer("orders_created").default(0),
+  ordersCompleted: integer("orders_completed").default(0),
+  ordersCancelled: integer("orders_cancelled").default(0),
+  totalOrderValue: decimal("total_order_value", { precision: 12, scale: 2 }).default("0.00"),
+  
+  // Builder metrics
+  buildersVerified: integer("builders_verified").default(0),
+  builderApplications: integer("builder_applications").default(0),
+  
+  // Marketplace metrics
+  marketplaceListings: integer("marketplace_listings").default(0),
+  marketplaceSales: integer("marketplace_sales").default(0),
+  marketplaceSalesValue: decimal("marketplace_sales_value", { precision: 12, scale: 2 }).default("0.00"),
+  
+  // Site metrics
+  pageViews: integer("page_views").default(0),
+  uniqueVisitors: integer("unique_visitors").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   builderProfile: many(builders),
@@ -916,6 +994,22 @@ export const insertAdminActivityLogSchema = createInsertSchema(adminActivityLog)
   createdAt: true,
 });
 
+export const insertSiteUsageLogSchema = createInsertSchema(siteUsageLog).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAdminTaskSchema = createInsertSchema(adminTasks).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUsageAnalyticsSchema = createInsertSchema(usageAnalytics).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Admin types
 export type InsertAdminAccount = z.infer<typeof insertAdminAccountSchema>;
 export type AdminAccount = typeof adminAccounts.$inferSelect;
@@ -926,6 +1020,15 @@ export type FeatureFlag = typeof featureFlags.$inferSelect;
 
 export type InsertAdminActivityLog = z.infer<typeof insertAdminActivityLogSchema>;
 export type AdminActivityLog = typeof adminActivityLog.$inferSelect;
+
+export type InsertSiteUsageLog = z.infer<typeof insertSiteUsageLogSchema>;
+export type SiteUsageLog = typeof siteUsageLog.$inferSelect;
+
+export type InsertAdminTask = z.infer<typeof insertAdminTaskSchema>;
+export type AdminTask = typeof adminTasks.$inferSelect;
+
+export type InsertUsageAnalytics = z.infer<typeof insertUsageAnalyticsSchema>;
+export type UsageAnalytics = typeof usageAnalytics.$inferSelect;
 
 // Points system relations
 export const pointsConfigurationRelations = relations(pointsConfiguration, ({ one }) => ({

@@ -1,164 +1,143 @@
-import React, { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { useLocation } from "wouter";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Shield, Lock } from "lucide-react";
+import { Loader2, Shield } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
-const loginSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(1, "Password is required"),
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
-
 export default function AdminLogin() {
-  const [, setLocation] = useLocation();
+  const [, navigate] = useLocation();
   const { toast } = useToast();
-  const [error, setError] = useState("");
-
-  const form = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: {
-      email: "",
-      password: "",
-    },
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
   });
 
   const loginMutation = useMutation({
-    mutationFn: async (data: LoginFormData) => {
-      const response = await apiRequest("POST", "/api/admin/login", data);
+    mutationFn: async (credentials: { email: string; password: string }) => {
+      const response = await apiRequest("POST", "/api/admin/login", credentials);
       return response.json();
     },
     onSuccess: (data) => {
-      if (data.success) {
-        toast({
-          title: "Login Successful",
-          description: "Welcome to the admin dashboard",
-        });
-        setLocation("/admin/dashboard");
-      } else {
-        setError(data.error || "Login failed");
+      toast({
+        title: "Login successful",
+        description: "Welcome to the admin dashboard.",
+      });
+      // Store auth token if provided
+      if (data.token) {
+        localStorage.setItem('admin_token', data.token);
       }
+      navigate("/admin/dashboard");
     },
     onError: (error: any) => {
-      const errorMessage = error.message || "Login failed. Please check your credentials.";
-      setError(errorMessage);
       toast({
-        title: "Login Failed",
-        description: errorMessage,
+        title: "Login failed",
+        description: error.message || "Invalid email or password.",
         variant: "destructive",
       });
     },
   });
 
-  const onSubmit = (data: LoginFormData) => {
-    setError("");
-    loginMutation.mutate(data);
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.email || !formData.password) {
+      toast({
+        title: "Validation error",
+        description: "Please enter both email and password.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    loginMutation.mutate(formData);
+  };
+
+  const handleInputChange = (field: keyof typeof formData) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData(prev => ({ ...prev, [field]: e.target.value }));
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <div className="bg-amber-100 dark:bg-amber-900 p-3 rounded-full">
-              <Shield className="w-8 h-8 text-amber-600 dark:text-amber-400" />
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-4 w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+            <Shield className="h-6 w-6 text-white" />
+          </div>
+          <CardTitle className="text-2xl">Admin Login</CardTitle>
+          <CardDescription>
+            Access the Built In By For administrative dashboard
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email Address</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={handleInputChange("email")}
+                placeholder="admin@buildinbyfor.com"
+                disabled={loginMutation.isPending}
+                data-testid="input-admin-email"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={formData.password}
+                onChange={handleInputChange("password")}
+                placeholder="Enter your password"
+                disabled={loginMutation.isPending}
+                data-testid="input-admin-password"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={loginMutation.isPending}
+              data-testid="button-admin-login"
+            >
+              {loginMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing In...
+                </>
+              ) : (
+                "Sign In"
+              )}
+            </Button>
+          </form>
+
+          <div className="mt-6 p-4 bg-slate-50 rounded-lg">
+            <h4 className="text-sm font-medium text-slate-700 mb-2">Demo Credentials:</h4>
+            <div className="text-xs text-slate-600 space-y-1">
+              <div><strong>Email:</strong> admin@buildinbyfor.com</div>
+              <div><strong>Password:</strong> Admin123!</div>
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white font-['Playfair_Display']">
-            Admin Access
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
-            Secure administrative controls for Built In By For
-          </p>
-        </div>
 
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center space-x-2">
-              <Lock className="w-5 h-5" />
-              <span>Administrator Login</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {error && (
-              <Alert variant="destructive" className="mb-6">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email Address</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder="admin@example.com"
-                          {...field}
-                          data-testid="input-admin-email"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Password</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="Enter your password"
-                          {...field}
-                          data-testid="input-admin-password"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={loginMutation.isPending}
-                  data-testid="button-admin-login"
-                >
-                  {loginMutation.isPending ? "Signing In..." : "Sign In"}
-                </Button>
-              </form>
-            </Form>
-
-            <div className="mt-6 p-4 bg-amber-50 dark:bg-amber-950 rounded-lg">
-              <div className="flex items-start space-x-2">
-                <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                <div className="text-sm text-amber-800 dark:text-amber-200">
-                  <p className="font-medium mb-1">Security Notice</p>
-                  <p>Admin access is restricted and monitored. All activity is logged for security purposes.</p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          <div className="mt-4 text-center">
+            <button
+              onClick={() => navigate("/")}
+              className="text-sm text-muted-foreground hover:text-primary"
+              data-testid="link-back-to-home"
+            >
+              ← Back to Home
+            </button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

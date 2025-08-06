@@ -1,363 +1,472 @@
-import React, { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "wouter";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 import { 
-  Settings, 
-  Shield, 
   Users, 
-  Activity, 
-  LogOut, 
-  Plus,
-  Trash2,
-  Eye,
-  EyeOff,
-  Lock
+  Hammer, 
+  ShoppingBag, 
+  CheckCircle,
+  AlertTriangle,
+  TrendingUp,
+  Calendar,
+  Activity,
+  Settings,
+  Flag,
+  ClipboardList,
+  BarChart3
 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { AdminAccount, FeatureFlag, AdminActivityLog } from "@shared/schema";
 
-interface AdminUser {
+interface DashboardStats {
+  userRegistrations: number;
+  builderRegistrations: number;
+  activeUsers: number;
+  ordersCreated: number;
+  ordersCompleted: number;
+  totalAdmins: number;
+  totalFlags: number;
+  pendingTasks: number;
+  marketplaceListings: number;
+  marketplaceSales: number;
+}
+
+interface AdminTask {
   id: number;
-  email: string;
-  name: string;
-  role: string;
+  taskType: string;
+  title: string;
+  description: string;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  status: string;
+  createdAt: string;
+  dueDate?: string;
+}
+
+interface ActivityLog {
+  id: number;
+  eventType: string;
+  userId?: string;
+  builderId?: number;
+  orderId?: string;
+  metadata?: any;
+  createdAt: string;
 }
 
 export default function AdminDashboard() {
-  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
+  const [selectedTask, setSelectedTask] = useState<AdminTask | null>(null);
 
-  // Check authentication and get current admin user
-  const { data: adminUser, isLoading: userLoading } = useQuery({
-    queryKey: ["/api/admin/me"],
-    retry: false,
+  // Fetch dashboard data
+  const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
+    queryKey: ['/api/admin/dashboard'],
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  useEffect(() => {
-    if (!userLoading && !adminUser) {
-      setLocation("/admin/login");
-    } else if (adminUser) {
-      setCurrentUser(adminUser);
-    }
-  }, [adminUser, userLoading, setLocation]);
-
-  // Get feature flags
-  const { data: featureFlags, isLoading: flagsLoading } = useQuery({
-    queryKey: ["/api/admin/feature-flags"],
-    enabled: !!adminUser,
+  // Fetch tasks
+  const { data: tasksData, isLoading: tasksLoading } = useQuery({
+    queryKey: ['/api/admin/tasks'],
+    queryParams: { status: 'pending', limit: 20 },
   });
 
-  // Get admin accounts (for super admins)
-  const { data: adminAccounts, isLoading: accountsLoading } = useQuery({
-    queryKey: ["/api/admin/accounts"],
-    enabled: !!adminUser && adminUser.role === 'super_admin',
-  });
-
-  // Get activity log
-  const { data: activityLog, isLoading: activityLoading } = useQuery({
-    queryKey: ["/api/admin/activity"],
-    enabled: !!adminUser,
-  });
-
-  // Logout mutation
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/admin/logout");
+  // Complete task mutation
+  const completeTaskMutation = useMutation({
+    mutationFn: async ({ taskId, notes }: { taskId: number; notes?: string }) => {
+      await apiRequest('POST', `/api/admin/tasks/${taskId}/complete`, { notes });
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/dashboard'] });
       toast({
-        title: "Logged Out",
-        description: "You have been logged out successfully",
+        title: "Task completed",
+        description: "The task has been marked as complete.",
       });
-      setLocation("/admin/login");
+      setSelectedTask(null);
     },
-    onError: () => {
-      // Force logout even if API call fails
-      setLocation("/admin/login");
-    },
-  });
-
-  // Update feature flag mutation
-  const updateFeatureFlagMutation = useMutation({
-    mutationFn: async ({ id, enabled, configData }: { id: number; enabled: boolean; configData?: any }) => {
-      const response = await apiRequest("PATCH", `/api/admin/feature-flags/${id}`, {
-        enabled,
-        configData,
-      });
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-flags"] });
+    onError: (error) => {
       toast({
-        title: "Feature Flag Updated",
-        description: "The feature flag has been updated successfully",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Update Failed",
-        description: error.message || "Failed to update feature flag",
+        title: "Error",
+        description: "Failed to complete task. Please try again.",
         variant: "destructive",
       });
     },
   });
 
-  // Delete admin mutation
-  const deleteAdminMutation = useMutation({
-    mutationFn: async (adminId: number) => {
-      await apiRequest("DELETE", `/api/admin/accounts/${adminId}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/accounts"] });
-      toast({
-        title: "Admin Deleted",
-        description: "The admin account has been deleted successfully",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Delete Failed",
-        description: error.message || "Failed to delete admin account",
-        variant: "destructive",
-      });
-    },
-  });
+  const stats: DashboardStats = dashboardData?.stats || {};
+  const recentActivity: ActivityLog[] = dashboardData?.recentActivity || [];
+  const pendingTasks: AdminTask[] = dashboardData?.pendingTasks || [];
 
-  const handleFeatureFlagToggle = (flag: FeatureFlag) => {
-    updateFeatureFlagMutation.mutate({
-      id: flag.id,
-      enabled: !flag.enabled,
-      configData: flag.configData,
-    });
-  };
-
-  const handleDeleteAdmin = (adminId: number) => {
-    if (confirm("Are you sure you want to delete this admin account? This action cannot be undone.")) {
-      deleteAdminMutation.mutate(adminId);
-    }
-  };
-
-  if (userLoading) {
+  if (dashboardLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+      <div className="flex items-center justify-center h-screen">
         <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
       </div>
     );
   }
 
-  if (!currentUser) {
-    return null;
-  }
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'urgent': return 'destructive';
+      case 'high': return 'destructive';
+      case 'medium': return 'default';
+      case 'low': return 'secondary';
+      default: return 'default';
+    }
+  };
+
+  const formatEventType = (eventType: string) => {
+    return eventType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Header */}
-      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="bg-amber-100 dark:bg-amber-900 p-2 rounded-lg">
-              <Shield className="w-6 h-6 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-gray-900 dark:text-white font-['Playfair_Display']">
-                Admin Dashboard
-              </h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Built In By For • Administrative Controls
-              </p>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-4">
-            <div className="text-right">
-              <p className="text-sm font-medium text-gray-900 dark:text-white">{currentUser.name}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{currentUser.role}</p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => logoutMutation.mutate()}
-              disabled={logoutMutation.isPending}
-              data-testid="button-admin-logout"
-            >
-              <LogOut className="w-4 h-4 mr-2" />
-              {logoutMutation.isPending ? "Logging out..." : "Logout"}
-            </Button>
-          </div>
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+          <p className="text-gray-600 mt-2">Built In By For - Administrative Controls</p>
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        <Tabs defaultValue="feature-flags" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="feature-flags">Feature Flags</TabsTrigger>
-            {currentUser.role === 'super_admin' && (
-              <TabsTrigger value="admin-accounts">Admin Accounts</TabsTrigger>
-            )}
-            <TabsTrigger value="activity">Activity Log</TabsTrigger>
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-6">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger value="tasks">Tasks</TabsTrigger>
+            <TabsTrigger value="activity">Activity</TabsTrigger>
+            <TabsTrigger value="flags">Feature Flags</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
 
-          {/* Feature Flags Tab */}
-          <TabsContent value="feature-flags" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Settings className="w-5 h-5" />
-                  <span>Feature Flags</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {flagsLoading ? (
-                  <div className="text-center py-8">
-                    <div className="animate-spin w-6 h-6 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {featureFlags?.map((flag: FeatureFlag) => (
-                      <div key={flag.id} className="flex items-center justify-between p-4 border rounded-lg">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-3">
-                            <h3 className="font-medium text-gray-900 dark:text-white">{flag.name}</h3>
-                            <Badge variant={flag.enabled ? "default" : "secondary"}>
-                              {flag.enabled ? "Enabled" : "Disabled"}
+          <TabsContent value="overview" className="space-y-6">
+            {/* Key Metrics */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Users</CardTitle>
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{stats.userRegistrations || 0}</div>
+                  <p className="text-xs text-muted-foreground">Active user accounts</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Builders</CardTitle>
+                  <Hammer className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{stats.builderRegistrations || 0}</div>
+                  <p className="text-xs text-muted-foreground">Registered builders</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Orders</CardTitle>
+                  <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{stats.ordersCreated || 0}</div>
+                  <p className="text-xs text-muted-foreground">{stats.ordersCompleted || 0} completed</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Pending Tasks</CardTitle>
+                  <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{stats.pendingTasks || 0}</div>
+                  <p className="text-xs text-muted-foreground">Require attention</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Urgent Tasks & Recent Activity */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Urgent Tasks */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <ClipboardList className="h-5 w-5" />
+                    Urgent Tasks
+                  </CardTitle>
+                  <CardDescription>Tasks that require immediate attention</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {pendingTasks
+                      .filter(task => task.priority === 'urgent' || task.priority === 'high')
+                      .slice(0, 5)
+                      .map(task => (
+                        <div key={task.id} className="flex items-start justify-between p-3 border rounded-lg">
+                          <div className="flex-1">
+                            <h4 className="font-medium text-sm">{task.title}</h4>
+                            <p className="text-xs text-muted-foreground mt-1">{task.description}</p>
+                            <Badge variant={getPriorityColor(task.priority)} className="mt-2">
+                              {task.priority}
                             </Badge>
                           </div>
-                          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                            {flag.description}
+                          <Button 
+                            size="sm" 
+                            onClick={() => setSelectedTask(task)}
+                            data-testid={`button-view-task-${task.id}`}
+                          >
+                            View
+                          </Button>
+                        </div>
+                      ))}
+                    {pendingTasks.filter(task => task.priority === 'urgent' || task.priority === 'high').length === 0 && (
+                      <div className="text-center py-6 text-muted-foreground">
+                        <CheckCircle className="h-8 w-8 mx-auto mb-2" />
+                        <p>No urgent tasks at this time</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Recent Activity */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Activity className="h-5 w-5" />
+                    Recent Activity
+                  </CardTitle>
+                  <CardDescription>Latest platform activities</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {recentActivity.slice(0, 8).map(activity => (
+                      <div key={activity.id} className="flex items-start gap-3 p-2 border-l-2 border-gray-200 pl-4">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{formatEventType(activity.eventType)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {activity.userId && `User: ${activity.userId.substring(0, 8)}`}
+                            {activity.builderId && ` | Builder: ${activity.builderId}`}
+                            {activity.orderId && ` | Order: ${activity.orderId.substring(0, 8)}`}
                           </p>
-                          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                            Key: {flag.key}
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(activity.createdAt).toLocaleString()}
                           </p>
                         </div>
-                        <Switch
-                          checked={flag.enabled}
-                          onCheckedChange={() => handleFeatureFlagToggle(flag)}
-                          disabled={updateFeatureFlagMutation.isPending}
-                          data-testid={`switch-${flag.key}`}
-                        />
                       </div>
                     ))}
                   </div>
-                )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Marketplace Overview */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5" />
+                  Marketplace Overview
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <div className="text-2xl font-bold">{stats.marketplaceListings || 0}</div>
+                    <div className="text-sm text-muted-foreground">Active Listings</div>
+                  </div>
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <div className="text-2xl font-bold">{stats.marketplaceSales || 0}</div>
+                    <div className="text-sm text-muted-foreground">Completed Sales</div>
+                  </div>
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <div className="text-2xl font-bold">{stats.activeUsers || 0}</div>
+                    <div className="text-sm text-muted-foreground">Active Users</div>
+                  </div>
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <div className="text-2xl font-bold">
+                      {stats.ordersCompleted && stats.ordersCreated 
+                        ? Math.round((stats.ordersCompleted / stats.ordersCreated) * 100)
+                        : 0}%
+                    </div>
+                    <div className="text-sm text-muted-foreground">Completion Rate</div>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
-          {/* Admin Accounts Tab (Super Admin Only) */}
-          {currentUser.role === 'super_admin' && (
-            <TabsContent value="admin-accounts" className="mt-6">
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="flex items-center space-x-2">
-                      <Users className="w-5 h-5" />
-                      <span>Admin Accounts</span>
-                    </CardTitle>
-                    <Button size="sm" data-testid="button-create-admin">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Create Admin
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {accountsLoading ? (
-                    <div className="text-center py-8">
-                      <div className="animate-spin w-6 h-6 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {adminAccounts?.map((admin: AdminAccount) => (
-                        <div key={admin.id} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-3">
-                              <h3 className="font-medium text-gray-900 dark:text-white">{admin.name}</h3>
-                              <Badge variant={admin.isActive ? "default" : "secondary"}>
-                                {admin.isActive ? "Active" : "Inactive"}
-                              </Badge>
-                              <Badge variant="outline">{admin.role}</Badge>
-                            </div>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                              {admin.email}
-                            </p>
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                              Last login: {admin.lastLoginAt ? new Date(admin.lastLoginAt).toLocaleDateString() : 'Never'}
-                            </p>
-                          </div>
-                          {admin.id !== currentUser.id && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleDeleteAdmin(admin.id)}
-                              disabled={deleteAdminMutation.isPending}
-                              data-testid={`button-delete-admin-${admin.id}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-          )}
-
-          {/* Activity Log Tab */}
-          <TabsContent value="activity" className="mt-6">
+          <TabsContent value="analytics">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Activity className="w-5 h-5" />
-                  <span>Activity Log</span>
-                </CardTitle>
+                <CardTitle>Platform Analytics</CardTitle>
+                <CardDescription>Detailed analytics and usage metrics</CardDescription>
               </CardHeader>
               <CardContent>
-                {activityLoading ? (
-                  <div className="text-center py-8">
-                    <div className="animate-spin w-6 h-6 border-4 border-primary border-t-transparent rounded-full mx-auto" />
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {activityLog?.map((activity: any) => (
-                      <div key={activity.id} className="flex items-center justify-between p-3 border rounded-lg text-sm">
+                <div className="text-center py-8">
+                  <BarChart3 className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Advanced Analytics</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Comprehensive analytics dashboard with detailed insights, user behavior tracking, and performance metrics.
+                  </p>
+                  <Button data-testid="button-view-analytics">View Detailed Analytics</Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="tasks">
+            <Card>
+              <CardHeader>
+                <CardTitle>Task Management</CardTitle>
+                <CardDescription>Manage administrative tasks and workflows</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {pendingTasks.map(task => (
+                    <div key={task.id} className="border rounded-lg p-4">
+                      <div className="flex items-start justify-between">
                         <div className="flex-1">
-                          <div className="flex items-center space-x-2">
-                            <span className="font-medium text-gray-900 dark:text-white">
-                              {activity.adminName}
-                            </span>
-                            <span className="text-gray-500 dark:text-gray-400">•</span>
-                            <span className="text-gray-600 dark:text-gray-300">{activity.action}</span>
-                            {activity.targetType && (
-                              <>
-                                <span className="text-gray-500 dark:text-gray-400">•</span>
-                                <span className="text-gray-500 dark:text-gray-400">
-                                  {activity.targetType}: {activity.targetId}
-                                </span>
-                              </>
-                            )}
+                          <h4 className="font-medium">{task.title}</h4>
+                          <p className="text-sm text-muted-foreground mt-1">{task.description}</p>
+                          <div className="flex items-center gap-2 mt-2">
+                            <Badge variant={getPriorityColor(task.priority)}>
+                              {task.priority}
+                            </Badge>
+                            <Badge variant="outline">
+                              {task.taskType.replace(/_/g, ' ')}
+                            </Badge>
                           </div>
-                          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                            {new Date(activity.createdAt).toLocaleString()} • IP: {activity.ipAddress}
-                          </p>
                         </div>
+                        <Button 
+                          onClick={() => completeTaskMutation.mutate({ taskId: task.id })}
+                          disabled={completeTaskMutation.isPending}
+                          data-testid={`button-complete-task-${task.id}`}
+                        >
+                          {completeTaskMutation.isPending ? "Completing..." : "Complete"}
+                        </Button>
                       </div>
-                    ))}
-                  </div>
-                )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="activity">
+            <Card>
+              <CardHeader>
+                <CardTitle>Site Activity</CardTitle>
+                <CardDescription>Real-time site activity and user events</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3 max-h-96 overflow-y-auto">
+                  {recentActivity.map(activity => (
+                    <div key={activity.id} className="flex items-start justify-between p-3 border rounded-lg">
+                      <div className="flex-1">
+                        <h4 className="font-medium text-sm">{formatEventType(activity.eventType)}</h4>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {activity.userId && `User: ${activity.userId}`}
+                          {activity.builderId && ` | Builder ID: ${activity.builderId}`}
+                          {activity.orderId && ` | Order: ${activity.orderId}`}
+                        </p>
+                        {activity.metadata && (
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {Object.entries(activity.metadata).map(([key, value]) => (
+                              <span key={key} className="mr-3">
+                                {key}: {String(value)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(activity.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="flags">
+            <Card>
+              <CardHeader>
+                <CardTitle>Feature Flags</CardTitle>
+                <CardDescription>Manage feature toggles and system configuration</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <Flag className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Feature Flag Management</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Control platform features and system behavior through feature flags and configuration settings.
+                  </p>
+                  <Button data-testid="button-manage-flags">Manage Feature Flags</Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="settings">
+            <Card>
+              <CardHeader>
+                <CardTitle>System Settings</CardTitle>
+                <CardDescription>Administrative settings and configuration</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <Settings className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Admin Settings</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Configure administrative settings, manage admin accounts, and system preferences.
+                  </p>
+                  <Button data-testid="button-system-settings">Access Settings</Button>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Task Detail Modal */}
+        {selectedTask && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-lg p-6 max-w-lg w-full">
+              <h3 className="text-lg font-medium mb-4">{selectedTask.title}</h3>
+              <p className="text-sm text-muted-foreground mb-4">{selectedTask.description}</p>
+              
+              <div className="flex items-center gap-2 mb-4">
+                <Badge variant={getPriorityColor(selectedTask.priority)}>
+                  {selectedTask.priority}
+                </Badge>
+                <Badge variant="outline">
+                  {selectedTask.taskType.replace(/_/g, ' ')}
+                </Badge>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setSelectedTask(null)}
+                  data-testid="button-cancel-task"
+                >
+                  Close
+                </Button>
+                <Button 
+                  onClick={() => completeTaskMutation.mutate({ taskId: selectedTask.id })}
+                  disabled={completeTaskMutation.isPending}
+                  data-testid="button-complete-selected-task"
+                >
+                  {completeTaskMutation.isPending ? "Completing..." : "Mark Complete"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
