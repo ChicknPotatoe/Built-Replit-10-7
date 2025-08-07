@@ -41,6 +41,11 @@ import AuthPage from "@/pages/auth";
 import CustomAuthPage from "@/pages/auth-page";
 import ProjectPlannerMockup from "@/pages/project-planner-mockup";
 import SupplierDashboard from "@/pages/supplier-dashboard";
+import AISearchPage from "@/pages/ai-search";
+import { PWAInstaller } from "./components/mobile/pwa-installer";
+import { MobileNavigation } from "./components/mobile/mobile-navigation";
+import { NotificationCenter } from "./components/real-time/notification-center";
+import { useEffect } from "react";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -78,6 +83,7 @@ function Router() {
       <Route path="/marketplace/create" component={CreateMarketplaceListing} />
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
       <Route path="/project-planner-mockup" component={ProjectPlannerMockup} />
+      <Route path="/ai-search" component={AISearchPage} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/api/callback" component={AuthPage} />
       <Route path="/login" component={CustomAuthPage} />
@@ -90,6 +96,19 @@ function Router() {
 }
 
 function App() {
+  // Register service worker for PWA functionality
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js')
+        .then((registration) => {
+          console.log('SW registered: ', registration);
+        })
+        .catch((registrationError) => {
+          console.log('SW registration failed: ', registrationError);
+        });
+    }
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SitePasswordGuard>
@@ -102,7 +121,20 @@ function App() {
         >
           <TooltipProvider>
             <Toaster />
-            <Router />
+            <div className="relative">
+              <Router />
+              
+              {/* Real-time notification center */}
+              <div className="fixed top-4 right-4 z-50">
+                <NotificationCenter />
+              </div>
+              
+              {/* Mobile navigation */}
+              <MobileNavigation />
+              
+              {/* PWA installer prompt */}
+              <PWAInstaller />
+            </div>
           </TooltipProvider>
         </Auth0Provider>
       </SitePasswordGuard>

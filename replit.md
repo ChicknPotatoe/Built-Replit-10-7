@@ -1,7 +1,7 @@
 # Built In By For - Furniture Marketplace Platform
 
 ## Overview
-Built In By For is a full-stack web application connecting customers with local furniture builders and craftspeople. The platform enables users to browse builders, request custom furniture, track orders, and manage communications. It includes capabilities for a secondary marketplace for pre-built furniture, comprehensive messaging with photo uploads, an AI-powered builder rating system, and a robust collaborative project planning feature. The vision is to streamline the custom furniture creation and marketplace experience, offering a comprehensive solution for both buyers and sellers.
+Built In By For is a comprehensive furniture marketplace platform connecting customers with local furniture builders and craftspeople. The platform features real-time WebSocket infrastructure, advanced AI-powered search capabilities (builder matching and visual search), and full mobile PWA functionality. Users can browse builders, request custom furniture, track orders in real-time, and access the platform offline. The vision is to provide a sophisticated, Uber/Airbnb-style marketplace experience for custom furniture creation with cutting-edge technology integration.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -42,9 +42,11 @@ Request: Continue implementing all features systematically before review
 - **Database Schema**: Includes Users, Builders, Orders, Portfolio Items, Messages, Order Updates, Reviews, and Vesting Schedules.
 - **Payment Processing**: Full Stripe integration for secure transactions.
 - **File Management**: Multer for local disk storage of images (JPEG, PNG, GIF, WebP).
-- **Comprehensive Messaging**: Real-time communication with photo upload capabilities and object storage integration.
-- **AI-powered Rating System**: Evaluates builders on on-time delivery, price accuracy, and design quality.
-- **Vesting Schedule System**: Configurable points vesting (linear, cliff, milestone-based) for builders.
+- **Real-time Infrastructure**: WebSocket server with room-based messaging, live order tracking, and collaboration features.
+- **AI-Powered Features**: OpenAI-integrated builder matching system and visual search capabilities with image recognition.
+- **Mobile PWA Experience**: Complete Progressive Web App with offline mode, service worker, touch gestures, and app-like functionality.
+- **Notification System**: Real-time push notifications and in-app notification center.
+- **Offline Capabilities**: Service worker-based caching, offline data storage, and background sync.
 - **Secondary Marketplace**: Functionality for buying/selling pre-built furniture with search, filtering, and inquiry.
 - **Collaborative Project Planning**: Features a visual timeline, design board, group decisions, budget tracking, and document management.
 

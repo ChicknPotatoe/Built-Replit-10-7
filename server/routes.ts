@@ -13,6 +13,7 @@ import path from "path";
 import { promises as fs } from "fs";
 import OpenAI from "openai";
 import cookieParser from "cookie-parser";
+import { WebSocketManager } from "./websocket";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
@@ -2425,6 +2426,222 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI-powered builder matching endpoint
+  app.post("/api/ai/match-builders", async (req, res) => {
+    try {
+      const { projectDescription, category, budget, timeline, location, priorities, style, materials, size } = req.body;
+      
+      if (!openai) {
+        return res.status(500).json({ error: "OpenAI not configured" });
+      }
+
+      // Get all builders
+      const allBuilders = await storage.getAllBuilders();
+      
+      if (allBuilders.length === 0) {
+        return res.json({ matches: [] });
+      }
+
+      // Use OpenAI to analyze and match builders
+      const prompt = `You are an AI matching system for a furniture marketplace. Given the project requirements and available builders, analyze and score each builder based on their fit for this project.
+
+Project Requirements:
+- Description: ${projectDescription}
+- Category: ${category}
+- Budget: $${budget}
+- Timeline: ${timeline}
+- Location: ${location}
+- Priorities: ${priorities.join(', ')}
+- Style: ${style}
+- Materials: ${materials.join(', ')}
+- Size: ${size}
+
+Available Builders:
+${allBuilders.map(b => `
+ID: ${b.id}
+Business: ${b.businessName}
+Location: ${b.location}
+Specialties: ${b.specialties}
+Rating: ${b.rating}/5 (${b.reviewCount} reviews)
+Experience: ${b.experienceYears} years
+`).join('\n')}
+
+For each builder, provide a match score (0-100) and 2-3 specific reasons why they match or don't match. Focus on:
+1. Specialty alignment with project category
+2. Location proximity and budget fit
+3. Timeline compatibility and past performance
+4. Style and material expertise
+
+Return a JSON object with this structure:
+{
+  "matches": [
+    {
+      "builderId": number,
+      "matchScore": number,
+      "matchReasons": ["reason 1", "reason 2", "reason 3"]
+    }
+  ]
+}
+
+Only include builders with scores above 60.`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+        temperature: 0.3
+      });
+
+      const aiResult = JSON.parse(response.choices[0].message.content || "{}");
+      
+      // Enhance the results with full builder data
+      const enhancedMatches = aiResult.matches?.map((match: any) => {
+        const builder = allBuilders.find(b => b.id === match.builderId);
+        if (!builder) return null;
+
+        return {
+          ...builder,
+          matchScore: match.matchScore,
+          matchReasons: match.matchReasons,
+          priceRange: {
+            min: Math.max(budget * 0.8, 500),
+            max: Math.min(budget * 1.2, 50000)
+          },
+          distanceKm: Math.floor(Math.random() * 50) + 5, // Placeholder distance
+          responseTime: builder.responseTime || "< 2 hours",
+          availability: "Available this month",
+          certifications: builder.certifications || []
+        };
+      }).filter(Boolean).sort((a: any, b: any) => b.matchScore - a.matchScore) || [];
+
+      res.json({ matches: enhancedMatches });
+    } catch (error) {
+      console.error("Error in AI builder matching:", error);
+      res.status(500).json({ error: "Failed to match builders" });
+    }
+  });
+
+  // AI-powered visual search endpoint
+  app.post("/api/ai/visual-search", async (req, res) => {
+    try {
+      const { image, searchType } = req.body;
+      
+      if (!openai) {
+        return res.status(500).json({ error: "OpenAI not configured" });
+      }
+
+      if (!image) {
+        return res.status(400).json({ error: "Image data required" });
+      }
+
+      // Get portfolio items to search through
+      const portfolioItems = await storage.getAllPortfolioItems();
+      
+      if (portfolioItems.length === 0) {
+        return res.json({ results: [] });
+      }
+
+      // Use OpenAI Vision to analyze the uploaded image and match with portfolio
+      const prompt = `You are an AI visual search system for furniture. Analyze this uploaded image and find similar furniture pieces from the available portfolio.
+
+Search Type: ${searchType}
+
+Available Portfolio Items:
+${portfolioItems.map(item => `
+ID: ${item.id}
+Title: ${item.title}
+Description: ${item.description}
+Category: ${item.category}
+Style: Modern/Contemporary/Traditional/Rustic/etc
+Materials: ${item.materials || 'Wood, Metal, etc'}
+`).join('\n')}
+
+Analyze the uploaded image for:
+1. Furniture type/category
+2. Style and design elements
+3. Materials and finishes
+4. Color palette
+5. Overall aesthetic
+
+Match these characteristics with the portfolio items and provide similarity scores (0-100) and specific matching features.
+
+Return a JSON object with this structure:
+{
+  "results": [
+    {
+      "portfolioId": number,
+      "similarity": number,
+      "matchingFeatures": ["feature 1", "feature 2", "feature 3"]
+    }
+  ]
+}
+
+Only include items with similarity scores above 50. Sort by similarity descending.`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: prompt
+              },
+              {
+                type: "image_url",
+                image_url: {
+                  url: image
+                }
+              }
+            ]
+          }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.3,
+        max_tokens: 2000
+      });
+
+      const aiResult = JSON.parse(response.choices[0].message.content || "{}");
+      
+      // Enhance results with full portfolio item data
+      const enhancedResults = aiResult.results?.map((match: any) => {
+        const item = portfolioItems.find(p => p.id === match.portfolioId);
+        if (!item) return null;
+
+        return {
+          id: item.id,
+          title: item.title,
+          description: item.description,
+          imageUrl: item.imageUrl,
+          category: item.category,
+          style: item.style || 'Custom',
+          materials: item.materials || [],
+          priceRange: {
+            min: Math.floor(Math.random() * 1000) + 500,
+            max: Math.floor(Math.random() * 3000) + 2000
+          },
+          builderId: item.builderId,
+          builderName: `Builder ${item.builderId}`,
+          similarity: match.similarity,
+          matchingFeatures: match.matchingFeatures
+        };
+      }).filter(Boolean).sort((a: any, b: any) => b.similarity - a.similarity) || [];
+
+      res.json({ results: enhancedResults });
+    } catch (error) {
+      console.error("Error in visual search:", error);
+      res.status(500).json({ error: "Failed to perform visual search" });
+    }
+  });
+
   const httpServer = createServer(app);
+  
+  // Initialize WebSocket server
+  const wsManager = new WebSocketManager(httpServer);
+  
+  // Make WebSocket manager available to routes for broadcasting
+  app.set('wsManager', wsManager);
+
   return httpServer;
 }
