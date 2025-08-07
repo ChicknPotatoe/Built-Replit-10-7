@@ -40,6 +40,7 @@ import ClaimPending from "@/pages/claim-pending";
 import AuthPage from "@/pages/auth";
 import CustomAuthPage from "@/pages/auth-page";
 import ProjectPlannerMockup from "@/pages/project-planner-mockup";
+import SupplierDashboard from "@/pages/supplier-dashboard";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -61,6 +62,7 @@ function Router() {
       <Route path="/builder-points" component={BuilderPoints} />
       <Route path="/builder-equity" component={BuilderEquity} />
       <Route path="/become-builder" component={BuilderSignup} />
+      <Route path="/supplier" component={SupplierDashboard} />
       <Route path="/claim-builder" component={ClaimBuilderProfile} />
       <Route path="/claim-pending" component={ClaimPending} />
       <Route path="/admin/login" component={AdminLogin} />

@@ -82,6 +82,31 @@ import {
   type FeatureFlag,
   type InsertFeatureFlag,
   featureFlags,
+  // Supplier system imports
+  suppliers,
+  materialCategories,
+  materials,
+  supplierInventory,
+  builderMaterials,
+  orderMaterials,
+  materialOrders,
+  materialOrderItems,
+  type Supplier,
+  type InsertSupplier,
+  type MaterialCategory,
+  type InsertMaterialCategory,
+  type Material,
+  type InsertMaterial,
+  type SupplierInventory,
+  type InsertSupplierInventory,
+  type BuilderMaterial,
+  type InsertBuilderMaterial,
+  type OrderMaterial,
+  type InsertOrderMaterial,
+  type MaterialOrder,
+  type InsertMaterialOrder,
+  type MaterialOrderItem,
+  type InsertMaterialOrderItem,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, sql, like, or, inArray, ne } from "drizzle-orm";
@@ -240,6 +265,50 @@ export interface IStorage {
   getFeatureFlags(): Promise<FeatureFlag[]>;
   getFeatureFlag(key: string): Promise<FeatureFlag | undefined>;
   updateFeatureFlag(key: string, enabled: boolean, updatedBy?: number): Promise<FeatureFlag>;
+
+  // ======== SUPPLIER SYSTEM OPERATIONS ========
+  
+  // Supplier profile operations
+  getSupplier(id: number): Promise<Supplier | undefined>;
+  getSupplierByBuilderId(builderId: number): Promise<Supplier | undefined>;
+  createSupplier(supplier: InsertSupplier): Promise<Supplier>;
+  updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier>;
+  getNearbySuppliers(zipCode: string, radius: number): Promise<Supplier[]>;
+  getPendingSuppliers(): Promise<Supplier[]>;
+  approveSupplier(id: number, adminId: number): Promise<Supplier>;
+  
+  // Material system operations
+  getMaterialCategories(parentId?: number): Promise<MaterialCategory[]>;
+  createMaterialCategory(category: InsertMaterialCategory): Promise<MaterialCategory>;
+  getMaterials(categoryId?: number): Promise<Material[]>;
+  getMaterial(id: number): Promise<Material | undefined>;
+  createMaterial(material: InsertMaterial): Promise<Material>;
+  searchMaterials(query: string, categoryId?: number): Promise<Material[]>;
+  
+  // Supplier inventory operations
+  getSupplierInventory(supplierId: number): Promise<SupplierInventory[]>;
+  createSupplierInventoryItem(item: InsertSupplierInventory): Promise<SupplierInventory>;
+  updateSupplierInventoryItem(id: number, item: Partial<InsertSupplierInventory>): Promise<SupplierInventory>;
+  deleteSupplierInventoryItem(id: number): Promise<void>;
+  searchInventory(materialId: number, zipCode: string, radius: number): Promise<SupplierInventory[]>;
+  
+  // Builder material management
+  getBuilderMaterials(builderId: number): Promise<BuilderMaterial[]>;
+  createBuilderMaterial(material: InsertBuilderMaterial): Promise<BuilderMaterial>;
+  updateBuilderMaterial(id: number, material: Partial<InsertBuilderMaterial>): Promise<BuilderMaterial>;
+  deleteBuilderMaterial(id: number): Promise<void>;
+  
+  // Order material planning
+  getOrderMaterials(orderId: string): Promise<OrderMaterial[]>;
+  createOrderMaterial(orderMaterial: InsertOrderMaterial): Promise<OrderMaterial>;
+  updateOrderMaterial(id: number, orderMaterial: Partial<InsertOrderMaterial>): Promise<OrderMaterial>;
+  
+  // Material ordering between builders and suppliers
+  getMaterialOrders(builderId?: number, supplierId?: number): Promise<MaterialOrder[]>;
+  createMaterialOrder(order: InsertMaterialOrder): Promise<MaterialOrder>;
+  updateMaterialOrder(id: string, order: Partial<InsertMaterialOrder>): Promise<MaterialOrder>;
+  getMaterialOrderItems(orderId: string): Promise<MaterialOrderItem[]>;
+  createMaterialOrderItem(item: InsertMaterialOrderItem): Promise<MaterialOrderItem>;
 }
 
 export class DatabaseStorage implements IStorage {

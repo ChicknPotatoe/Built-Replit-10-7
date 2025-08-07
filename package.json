@@ -11,6 +11,7 @@
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.37.0",
     "@auth0/auth0-react": "^2.4.0",
     "@auth0/auth0-spa-js": "^2.3.0",
     "@google-cloud/storage": "^7.16.0",

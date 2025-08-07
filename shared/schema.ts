@@ -1349,3 +1349,302 @@ export type InsertPointsRewardsZod = z.infer<typeof insertPointsRewardsSchema>;
 export type InsertPointsRedemptionsZod = z.infer<typeof insertPointsRedemptionsSchema>;
 export type InsertBuilderVotesZod = z.infer<typeof insertBuilderVotesSchema>;
 export type InsertBuilderVoteResponsesZod = z.infer<typeof insertBuilderVoteResponsesSchema>;
+
+// ============= SUPPLIER SYSTEM TABLES =============
+
+// Supplier profiles - extends builder functionality
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  businessName: varchar("business_name").notNull(),
+  businessAddress: varchar("business_address"),
+  businessPhone: varchar("business_phone"),
+  businessEmail: varchar("business_email"),
+  bio: text("bio"),
+  specialties: text("specialties").array(), // Wood types, hardware, upholstery, etc.
+  locationRadius: integer("location_radius").default(50), // Service radius in miles
+  verified: boolean("verified").default(false),
+  isActive: boolean("is_active").default(true),
+  status: varchar("status").notNull().default("pending"), // "pending", "approved", "rejected"
+  licenseNumber: varchar("license_number"),
+  taxId: varchar("tax_id"),
+  minimumOrderAmount: decimal("minimum_order_amount", { precision: 10, scale: 2 }),
+  leadTime: integer("lead_time_days").default(7), // Default lead time in days
+  adminNotes: text("admin_notes"),
+  approvedAt: timestamp("approved_at"),
+  approvedBy: integer("approved_by"), // Admin who approved
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Material categories for standardization
+export const materialCategories = pgTable("material_categories", {
+  id: serial("id").primaryKey(),
+  name: varchar("name").notNull().unique(), // "Wood", "Hardware", "Fabric", "Metal", etc.
+  description: text("description"),
+  parentId: integer("parent_id").references(() => materialCategories.id), // For subcategories
+  specifications: jsonb("specifications"), // Expected properties for this category
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Standardized materials database
+export const materials = pgTable("materials", {
+  id: serial("id").primaryKey(),
+  categoryId: integer("category_id").references(() => materialCategories.id).notNull(),
+  name: varchar("name").notNull(), // "Oak Wood", "Brass Hinges", etc.
+  description: text("description"),
+  specifications: jsonb("specifications"), // Dimensions, grades, finishes, etc.
+  units: varchar("units").notNull(), // "board_feet", "linear_feet", "pieces", "pounds", etc.
+  standardPrice: decimal("standard_price", { precision: 10, scale: 2 }), // Reference price
+  isStandardized: boolean("is_standardized").default(true), // Platform-standardized vs custom
+  createdBy: integer("created_by"), // Admin or supplier who created
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Supplier inventory - what each supplier has in stock
+export const supplierInventory = pgTable("supplier_inventory", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "cascade" }).notNull(),
+  materialId: integer("material_id").references(() => materials.id).notNull(),
+  quantityInStock: decimal("quantity_in_stock", { precision: 10, scale: 3 }).notNull(),
+  quantityReserved: decimal("quantity_reserved", { precision: 10, scale: 3 }).default("0"),
+  procurementCost: decimal("procurement_cost", { precision: 10, scale: 2 }).notNull(),
+  listingPrice: decimal("listing_price", { precision: 10, scale: 2 }).notNull(),
+  minimumOrderQuantity: decimal("minimum_order_quantity", { precision: 10, scale: 3 }).default("1"),
+  leadTimeDays: integer("lead_time_days").default(0), // 0 = in stock
+  condition: varchar("condition").default("new"), // "new", "used", "refurbished"
+  location: varchar("location"), // Warehouse/storage location
+  notes: text("notes"),
+  imageUrls: text("image_urls").array(),
+  verificationStatus: varchar("verification_status").default("pending"), // "pending", "verified", "rejected"
+  verifiedBy: integer("verified_by"), // Admin who verified
+  verifiedAt: timestamp("verified_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Builder's personal material inventory
+export const builderMaterials = pgTable("builder_materials", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  materialId: integer("material_id").references(() => materials.id).notNull(),
+  quantityOnHand: decimal("quantity_on_hand", { precision: 10, scale: 3 }).notNull(),
+  averageCost: decimal("average_cost", { precision: 10, scale: 2 }),
+  location: varchar("location"), // Shop, storage, etc.
+  condition: varchar("condition").default("new"),
+  purchaseDate: date("purchase_date"),
+  supplierName: varchar("supplier_name"), // Where it was purchased
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Material requirements for orders
+export const orderMaterials = pgTable("order_materials", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  materialId: integer("material_id").references(() => materials.id).notNull(),
+  quantityNeeded: decimal("quantity_needed", { precision: 10, scale: 3 }).notNull(),
+  quantitySecured: decimal("quantity_secured", { precision: 10, scale: 3 }).default("0"),
+  estimatedCost: decimal("estimated_cost", { precision: 10, scale: 2 }),
+  actualCost: decimal("actual_cost", { precision: 10, scale: 2 }),
+  source: varchar("source"), // "owned", "supplier", "purchase"
+  sourceId: integer("source_id"), // Reference to supplier or builder material
+  status: varchar("status").default("needed"), // "needed", "sourced", "ordered", "received"
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Material purchase orders between builders and suppliers
+export const materialOrders = pgTable("material_orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "cascade" }).notNull(),
+  orderNumber: varchar("order_number").notNull().unique(),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  status: varchar("status").default("pending"), // "pending", "confirmed", "fulfilled", "cancelled"
+  requestedDeliveryDate: date("requested_delivery_date"),
+  actualDeliveryDate: date("actual_delivery_date"),
+  deliveryAddress: text("delivery_address"),
+  paymentTerms: varchar("payment_terms").default("net_30"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Individual items in material orders
+export const materialOrderItems = pgTable("material_order_items", {
+  id: serial("id").primaryKey(),
+  materialOrderId: uuid("material_order_id").references(() => materialOrders.id, { onDelete: "cascade" }).notNull(),
+  inventoryId: integer("inventory_id").references(() => supplierInventory.id).notNull(),
+  quantityOrdered: decimal("quantity_ordered", { precision: 10, scale: 3 }).notNull(),
+  unitPrice: decimal("unit_price", { precision: 10, scale: 2 }).notNull(),
+  lineTotal: decimal("line_total", { precision: 10, scale: 2 }).notNull(),
+  quantityReceived: decimal("quantity_received", { precision: 10, scale: 3 }).default("0"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// ============= SUPPLIER SYSTEM RELATIONSHIPS =============
+
+export const suppliersRelations = relations(suppliers, ({ one, many }) => ({
+  builder: one(builders, {
+    fields: [suppliers.builderId],
+    references: [builders.id],
+  }),
+  inventory: many(supplierInventory),
+  materialOrders: many(materialOrders),
+}));
+
+export const materialCategoriesRelations = relations(materialCategories, ({ one, many }) => ({
+  parent: one(materialCategories, {
+    fields: [materialCategories.parentId],
+    references: [materialCategories.id],
+  }),
+  children: many(materialCategories),
+  materials: many(materials),
+}));
+
+export const materialsRelations = relations(materials, ({ one, many }) => ({
+  category: one(materialCategories, {
+    fields: [materials.categoryId],
+    references: [materialCategories.id],
+  }),
+  supplierInventory: many(supplierInventory),
+  builderMaterials: many(builderMaterials),
+  orderMaterials: many(orderMaterials),
+}));
+
+export const supplierInventoryRelations = relations(supplierInventory, ({ one, many }) => ({
+  supplier: one(suppliers, {
+    fields: [supplierInventory.supplierId],
+    references: [suppliers.id],
+  }),
+  material: one(materials, {
+    fields: [supplierInventory.materialId],
+    references: [materials.id],
+  }),
+  orderItems: many(materialOrderItems),
+}));
+
+export const builderMaterialsRelations = relations(builderMaterials, ({ one }) => ({
+  builder: one(builders, {
+    fields: [builderMaterials.builderId],
+    references: [builders.id],
+  }),
+  material: one(materials, {
+    fields: [builderMaterials.materialId],
+    references: [materials.id],
+  }),
+}));
+
+export const orderMaterialsRelations = relations(orderMaterials, ({ one }) => ({
+  order: one(orders, {
+    fields: [orderMaterials.orderId],
+    references: [orders.id],
+  }),
+  material: one(materials, {
+    fields: [orderMaterials.materialId],
+    references: [materials.id],
+  }),
+}));
+
+export const materialOrdersRelations = relations(materialOrders, ({ one, many }) => ({
+  builder: one(builders, {
+    fields: [materialOrders.builderId],
+    references: [builders.id],
+  }),
+  supplier: one(suppliers, {
+    fields: [materialOrders.supplierId],
+    references: [suppliers.id],
+  }),
+  items: many(materialOrderItems),
+}));
+
+export const materialOrderItemsRelations = relations(materialOrderItems, ({ one }) => ({
+  materialOrder: one(materialOrders, {
+    fields: [materialOrderItems.materialOrderId],
+    references: [materialOrders.id],
+  }),
+  inventory: one(supplierInventory, {
+    fields: [materialOrderItems.inventoryId],
+    references: [supplierInventory.id],
+  }),
+}));
+
+// ============= SUPPLIER SYSTEM SCHEMAS =============
+
+export const insertSupplierSchema = createInsertSchema(suppliers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  approvedAt: true,
+});
+
+export const insertMaterialCategorySchema = createInsertSchema(materialCategories).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMaterialSchema = createInsertSchema(materials).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSupplierInventorySchema = createInsertSchema(supplierInventory).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  verifiedAt: true,
+});
+
+export const insertBuilderMaterialSchema = createInsertSchema(builderMaterials).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertOrderMaterialSchema = createInsertSchema(orderMaterials).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMaterialOrderSchema = createInsertSchema(materialOrders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMaterialOrderItemSchema = createInsertSchema(materialOrderItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+// ============= SUPPLIER SYSTEM TYPES =============
+
+export type Supplier = typeof suppliers.$inferSelect;
+export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
+
+export type MaterialCategory = typeof materialCategories.$inferSelect;
+export type InsertMaterialCategory = z.infer<typeof insertMaterialCategorySchema>;
+
+export type Material = typeof materials.$inferSelect;
+export type InsertMaterial = z.infer<typeof insertMaterialSchema>;
+
+export type SupplierInventory = typeof supplierInventory.$inferSelect;
+export type InsertSupplierInventory = z.infer<typeof insertSupplierInventorySchema>;
+
+export type BuilderMaterial = typeof builderMaterials.$inferSelect;
+export type InsertBuilderMaterial = z.infer<typeof insertBuilderMaterialSchema>;
+
+export type OrderMaterial = typeof orderMaterials.$inferSelect;
+export type InsertOrderMaterial = z.infer<typeof insertOrderMaterialSchema>;
+
+export type MaterialOrder = typeof materialOrders.$inferSelect;
+export type InsertMaterialOrder = z.infer<typeof insertMaterialOrderSchema>;
+
+export type MaterialOrderItem = typeof materialOrderItems.$inferSelect;
+export type InsertMaterialOrderItem = z.infer<typeof insertMaterialOrderItemSchema>;

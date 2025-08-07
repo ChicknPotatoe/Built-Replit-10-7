@@ -2230,6 +2230,201 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== SUPPLIER SYSTEM API ROUTES ==========
+
+  // Get supplier profile for current user
+  app.get("/api/supplier/:userId?", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId || req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(400).json({ error: "User ID is required" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const builder = await storage.getBuilderByUserId(user.id);
+      if (!builder) {
+        return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      const supplier = await storage.getSupplierByBuilderId(builder.id);
+      res.json(supplier);
+    } catch (error) {
+      console.error("Error fetching supplier:", error);
+      res.status(500).json({ error: "Failed to fetch supplier" });
+    }
+  });
+
+  // Register as supplier
+  app.post("/api/supplier/register", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const builder = await storage.getBuilderByUserId(user.id);
+      if (!builder) {
+        return res.status(404).json({ error: "Builder profile not found. Please create a builder profile first." });
+      }
+
+      // Check if already a supplier
+      const existingSupplier = await storage.getSupplierByBuilderId(builder.id);
+      if (existingSupplier) {
+        return res.status(400).json({ error: "Already registered as supplier" });
+      }
+
+      const supplierData = {
+        ...req.body,
+        builderId: builder.id,
+        status: 'pending',
+        verified: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      const supplier = await storage.createSupplier(supplierData);
+      res.json(supplier);
+    } catch (error) {
+      console.error("Error registering supplier:", error);
+      res.status(500).json({ error: "Failed to register supplier" });
+    }
+  });
+
+  // Get supplier inventory
+  app.get("/api/supplier/inventory/:supplierId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { supplierId } = req.params;
+      const inventory = await storage.getSupplierInventory(parseInt(supplierId));
+      res.json(inventory);
+    } catch (error) {
+      console.error("Error fetching inventory:", error);
+      res.status(500).json({ error: "Failed to fetch inventory" });
+    }
+  });
+
+  // Add inventory item
+  app.post("/api/supplier/inventory", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const user = await storage.getUser(userId);
+      const builder = await storage.getBuilderByUserId(user?.id);
+      const supplier = await storage.getSupplierByBuilderId(builder?.id);
+      
+      if (!supplier) {
+        return res.status(403).json({ error: "Not authorized as supplier" });
+      }
+
+      const inventoryData = {
+        ...req.body,
+        supplierId: supplier.id,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isActive: true,
+      };
+
+      const item = await storage.createSupplierInventoryItem(inventoryData);
+      res.json(item);
+    } catch (error) {
+      console.error("Error creating inventory item:", error);
+      res.status(500).json({ error: "Failed to create inventory item" });
+    }
+  });
+
+  // Update inventory item
+  app.put("/api/supplier/inventory/:itemId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { itemId } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify ownership
+      const user = await storage.getUser(userId);
+      const builder = await storage.getBuilderByUserId(user?.id);
+      const supplier = await storage.getSupplierByBuilderId(builder?.id);
+      
+      if (!supplier) {
+        return res.status(403).json({ error: "Not authorized as supplier" });
+      }
+
+      const updatedItem = await storage.updateSupplierInventoryItem(parseInt(itemId), {
+        ...req.body,
+        updatedAt: new Date(),
+      });
+
+      res.json(updatedItem);
+    } catch (error) {
+      console.error("Error updating inventory item:", error);
+      res.status(500).json({ error: "Failed to update inventory item" });
+    }
+  });
+
+  // Delete inventory item
+  app.delete("/api/supplier/inventory/:itemId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { itemId } = req.params;
+      const userId = req.user?.claims?.sub;
+      
+      // Verify ownership
+      const user = await storage.getUser(userId);
+      const builder = await storage.getBuilderByUserId(user?.id);
+      const supplier = await storage.getSupplierByBuilderId(builder?.id);
+      
+      if (!supplier) {
+        return res.status(403).json({ error: "Not authorized as supplier" });
+      }
+
+      await storage.deleteSupplierInventoryItem(parseInt(itemId));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting inventory item:", error);
+      res.status(500).json({ error: "Failed to delete inventory item" });
+    }
+  });
+
+  // Get materials
+  app.get("/api/materials", async (req, res) => {
+    try {
+      const { categoryId } = req.query;
+      const materials = await storage.getMaterials(categoryId ? parseInt(categoryId as string) : undefined);
+      res.json(materials);
+    } catch (error) {
+      console.error("Error fetching materials:", error);
+      res.status(500).json({ error: "Failed to fetch materials" });
+    }
+  });
+
+  // Get material categories
+  app.get("/api/material-categories", async (req, res) => {
+    try {
+      const { parentId } = req.query;
+      const categories = await storage.getMaterialCategories(parentId ? parseInt(parentId as string) : undefined);
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      res.status(500).json({ error: "Failed to fetch categories" });
+    }
+  });
+
+  // Get material orders for supplier
+  app.get("/api/supplier/orders/:supplierId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { supplierId } = req.params;
+      const orders = await storage.getMaterialOrders(undefined, parseInt(supplierId));
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching material orders:", error);
+      res.status(500).json({ error: "Failed to fetch material orders" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
