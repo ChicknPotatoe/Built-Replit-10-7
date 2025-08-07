@@ -15,19 +15,19 @@ export default function Home() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
 
-  const { data: orders, isLoading: ordersLoading } = useQuery({
+  const { data: orders = [], isLoading: ordersLoading } = useQuery<Order[]>({
     queryKey: ["/api/orders"],
   });
 
-  const { data: builtPieces, isLoading: builtPiecesLoading } = useQuery({
+  const { data: builtPieces = [], isLoading: builtPiecesLoading } = useQuery<any[]>({
     queryKey: ["/api/built-pieces"],
   });
 
-  const { data: userListings, isLoading: userListingsLoading } = useQuery({
+  const { data: userListings = [], isLoading: userListingsLoading } = useQuery<MarketplaceListing[]>({
     queryKey: ["/api/marketplace/listings/user"],
   });
 
-  const recentOrders = orders?.slice(0, 3) || [];
+  const recentOrders = orders.slice(0, 3);
 
   return (
     <div className="min-h-screen bg-background">
@@ -36,10 +36,10 @@ export default function Home() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Always Show Airbnb-Style Dashboard */}
         <div className="space-y-8">
-          <AirbnbStyleDashboard orders={orders || []} user={user} />
+          <AirbnbStyleDashboard orders={orders} user={user} />
           
           {/* Show timeline if orders exist, otherwise show empty state */}
-          {orders && orders.length > 0 ? (
+          {orders.length > 0 ? (
             <OrderTimeline orders={orders} />
           ) : (
             /* Empty State for Orders */
@@ -78,7 +78,7 @@ export default function Home() {
                 <div className="flex justify-center py-8">
                   <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
                 </div>
-              ) : builtPieces && builtPieces.length > 0 ? (
+              ) : builtPieces.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {builtPieces.map((piece: Order) => (
                     <Card key={piece.id} className="border border-gray-200">
@@ -128,7 +128,7 @@ export default function Home() {
               )}
 
               {/* Active Listings */}
-              {userListings && userListings.length > 0 && (
+              {userListings.length > 0 && (
                 <div className="mt-8 pt-6 border-t">
                   <h5 className="font-medium text-neutral mb-4">Your Active Listings</h5>
                   <div className="grid gap-3 md:grid-cols-2">

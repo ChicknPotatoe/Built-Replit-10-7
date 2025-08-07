@@ -44,7 +44,6 @@ import SupplierDashboard from "@/pages/supplier-dashboard";
 import AISearchPage from "@/pages/ai-search";
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
-import { NotificationCenter } from "./components/real-time/notification-center";
 import { useEffect } from "react";
 
 function Router() {
@@ -78,7 +77,7 @@ function Router() {
       <Route path="/profile" component={Profile} />
       <Route path="/settings" component={Settings} />
       <Route path="/browse-furniture" component={BrowseFurniture} />
-      <Route path="/marketplace/browse" component={MarketplaceBrowse} />
+      <Route path="/marketplace/browse" component={() => <MarketplaceBrowse />} />
       <Route path="/marketplace/list" component={MarketplaceList} />
       <Route path="/marketplace/create" component={CreateMarketplaceListing} />
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
@@ -123,11 +122,6 @@ function App() {
             <Toaster />
             <div className="relative">
               <Router />
-              
-              {/* Real-time notification center */}
-              <div className="fixed top-4 right-4 z-50">
-                <NotificationCenter />
-              </div>
               
               {/* Mobile navigation */}
               <MobileNavigation />
