@@ -73,6 +73,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup admin routes
   setupAdminRoutes(app);
 
+  // Feature flags endpoint (public for password protection check)
+  app.get('/api/feature-flags', async (req, res) => {
+    try {
+      const flags = await storage.getFeatureFlags();
+      res.json({ flags });
+    } catch (error) {
+      console.error('Error fetching feature flags:', error);
+      res.json({ flags: [] }); // Return empty array on error to prevent breaking the frontend
+    }
+  });
+
   // Video serving route
   app.get('/attached_assets/:filename', (req, res) => {
     const filename = req.params.filename;

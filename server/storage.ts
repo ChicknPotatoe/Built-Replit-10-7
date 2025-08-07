@@ -79,9 +79,12 @@ import {
   type InsertVestingSchedule,
   type BuilderVestingAssignment,
   type InsertBuilderVestingAssignment,
+  type FeatureFlag,
+  type InsertFeatureFlag,
+  featureFlags,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, asc, sql, like, or, inArray } from "drizzle-orm";
+import { eq, and, desc, asc, sql, like, or, inArray, ne } from "drizzle-orm";
 
 export interface IStorage {
   // User operations - for Okta Auth
@@ -232,6 +235,11 @@ export interface IStorage {
   calculateMetricsBasedRating(orderId: string): Promise<void>;
   createMetricsReview(review: Partial<Review>): Promise<Review>;
   getBuilderRatings(builderId: number): Promise<any>;
+  
+  // Feature flag operations
+  getFeatureFlags(): Promise<FeatureFlag[]>;
+  getFeatureFlag(key: string): Promise<FeatureFlag | undefined>;
+  updateFeatureFlag(key: string, enabled: boolean, updatedBy?: number): Promise<FeatureFlag>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2240,6 +2248,29 @@ export class DatabaseStorage implements IStorage {
       communicationAvg: totals.comm / count,
       recommendationRate: (totals.recommend / count) * 100,
     };
+  }
+
+  // Feature flag operations
+  async getFeatureFlags(): Promise<FeatureFlag[]> {
+    return await db.select().from(featureFlags).orderBy(asc(featureFlags.name));
+  }
+
+  async getFeatureFlag(key: string): Promise<FeatureFlag | undefined> {
+    const [flag] = await db.select().from(featureFlags).where(eq(featureFlags.key, key));
+    return flag;
+  }
+
+  async updateFeatureFlag(key: string, enabled: boolean, updatedBy?: number): Promise<FeatureFlag> {
+    const [flag] = await db
+      .update(featureFlags)
+      .set({ 
+        enabled,
+        updatedBy,
+        updatedAt: new Date()
+      })
+      .where(eq(featureFlags.key, key))
+      .returning();
+    return flag;
   }
 }
 

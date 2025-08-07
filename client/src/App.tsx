@@ -89,22 +89,22 @@ function Router() {
 
 function App() {
   return (
-    <SitePasswordGuard>
-      <Auth0Provider
-        domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
-        clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
-        authorizationParams={{
-          redirect_uri: window.location.origin + "/api/callback"
-        }}
-      >
-        <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <SitePasswordGuard>
+        <Auth0Provider
+          domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
+          clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
+          authorizationParams={{
+            redirect_uri: window.location.origin + "/api/callback"
+          }}
+        >
           <TooltipProvider>
             <Toaster />
             <Router />
           </TooltipProvider>
-        </QueryClientProvider>
-      </Auth0Provider>
-    </SitePasswordGuard>
+        </Auth0Provider>
+      </SitePasswordGuard>
+    </QueryClientProvider>
   );
 }
 
