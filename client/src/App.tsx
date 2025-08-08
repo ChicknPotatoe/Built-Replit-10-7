@@ -23,7 +23,7 @@ import BuilderSignup from "@/pages/builder-signup";
 import TestLogin from "@/pages/test-login";
 import AuthSetup from "@/pages/auth-setup";
 import Auth0BrandingGuide from "@/pages/auth0-branding-guide";
-
+import AdminLogin from "@/pages/admin-login";
 import AdminDashboard from "@/pages/admin-dashboard";
 import AdminPoints from "@/pages/admin-points";
 import AdminBuilders from "@/pages/admin-builders";
@@ -72,7 +72,8 @@ function Router() {
       <Route path="/supplier" component={SupplierDashboard} />
       <Route path="/claim-builder" component={ClaimBuilderProfile} />
       <Route path="/claim-pending" component={ClaimPending} />
-      <Route path="/admin" component={AdminConsoleSimple} />
+      <Route path="/admin/login" component={AdminLogin} />
+      <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/points" component={AdminPoints} />
       <Route path="/admin/builders" component={AdminBuilders} />
@@ -85,7 +86,7 @@ function Router() {
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
       <Route path="/project-planner-mockup" component={ProjectPlannerMockup} />
       <Route path="/ai-search" component={AISearchPage} />
-
+      <Route path="/admin-console" component={AdminConsoleSimple} />
       <Route path="/admin/analytics" component={AdminAnalytics} />
       <Route path="/builder/business-tools" component={BuilderBusinessTools} />
       <Route path="/auth" component={AuthPage} />
