@@ -8,6 +8,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
+// Banner blocking middleware - strip replit banners from responses
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
@@ -17,6 +18,17 @@ app.use((req, res, next) => {
   res.json = function (bodyJson, ...args) {
     capturedJsonResponse = bodyJson;
     return originalResJson.apply(res, [bodyJson, ...args]);
+  };
+
+  // Intercept HTML responses to strip Replit banners
+  const originalSend = res.send;
+  res.send = function (body, ...args) {
+    if (typeof body === 'string' && body.includes('ALLOWED_DOMAIN')) {
+      // Strip replit banner scripts
+      body = body.replace(/"use strict";\(\(\)=>\{[^}]+ALLOWED_DOMAIN[^}]+\}\)\(\);?/g, '');
+      body = body.replace(/var [A-Z]="[^"]*";var [A-Z]=\{[^}]*ALLOWED_DOMAIN[^}]*\}/g, '');
+    }
+    return originalSend.apply(res, [body, ...args]);
   };
 
   res.on("finish", () => {
