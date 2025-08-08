@@ -149,16 +149,16 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
     // Force HTTPS
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
     
-    // Content Security Policy - temporarily disabled for debugging
-    // 'Content-Security-Policy': [
-    //   "default-src 'self'",
-    //   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://maps.googleapis.com",
-    //   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    //   "font-src 'self' https://fonts.gstatic.com",
-    //   "img-src 'self' data: https: blob:",
-    //   "connect-src 'self' https://api.stripe.com https://maps.googleapis.com",
-    //   "frame-src https://js.stripe.com",
-    // ].join('; '),
+    // Content Security Policy
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://maps.googleapis.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "img-src 'self' data: https: blob:",
+      "connect-src 'self' https://api.stripe.com https://maps.googleapis.com",
+      "frame-src https://js.stripe.com",
+    ].join('; '),
     
     // Referrer Policy
     'Referrer-Policy': 'strict-origin-when-cross-origin',

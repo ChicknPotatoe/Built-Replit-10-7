@@ -13,37 +13,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script>
-      console.log("Inline script executing - testing basic JavaScript");
-      
-      // Test basic JS execution
-      document.addEventListener('DOMContentLoaded', function() {
-        console.log("DOM loaded");
-        
-        // Test if we can load the module
-        import('/src/main.tsx')
-          .then(() => {
-            console.log("Module loaded successfully");
-          })
-          .catch(error => {
-            console.error("Module loading failed:", error);
-            
-            // Show error on page
-            const root = document.getElementById('root');
-            if (root) {
-              root.innerHTML = `
-                <div style="padding: 50px; font-family: Arial, sans-serif; text-align: center;">
-                  <h1 style="color: #dc2626;">Module Loading Blocked</h1>
-                  <p>Your original React application cannot load due to JavaScript execution being blocked.</p>
-                  <pre style="background: #f5f5f5; padding: 20px; border-radius: 5px; text-align: left; margin: 20px; font-size: 14px;">${error.message}</pre>
-                  <p><strong>This is preventing your furniture marketplace from displaying.</strong></p>
-                  <button onclick="location.reload()" style="background: #2563eb; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer;">Retry</button>
-                </div>
-              `;
-            }
-          });
-      });
-    </script>
     <script type="module" src="/src/main.tsx"></script>
     <!-- This is a replit script which adds a banner on the top of the page when opened in development mode outside the replit environment -->
     <script type="text/javascript" src="https://replit.com/public/js/replit-dev-banner.js"></script>

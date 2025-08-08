@@ -22,7 +22,7 @@ import { performanceMonitoring, rateLimiting, securityHeaders, auditLogging } fr
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
-  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-06-30.basil" })
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2024-12-18.acacia" })
   : null;
 
 // Initialize OpenAI
@@ -204,7 +204,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/test-login/:userId', async (req, res) => {
     try {
       const userId = req.params.userId;
-      const user = await storage.getUser(parseInt(userId));
+      const user = await storage.getUser(userId);
       
       if (!user) {
         return res.status(404).json({ message: "User not found" });

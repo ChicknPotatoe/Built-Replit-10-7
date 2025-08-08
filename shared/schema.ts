@@ -482,7 +482,7 @@ export const marketplaceMessages = pgTable("marketplace_messages", {
 });
 
 // Admin accounts - highly secure admin system
-export const adminAccounts: any = pgTable("admin_accounts", {
+export const adminAccounts = pgTable("admin_accounts", {
   id: serial("id").primaryKey(),
   email: varchar("email", { length: 255 }).unique().notNull(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
@@ -490,7 +490,7 @@ export const adminAccounts: any = pgTable("admin_accounts", {
   role: varchar("role", { length: 50 }).notNull().default("admin"), // admin, super_admin
   isActive: boolean("is_active").default(true).notNull(),
   lastLoginAt: timestamp("last_login_at"),
-  createdBy: integer("created_by"),
+  createdBy: integer("created_by").references(() => adminAccounts.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1415,11 +1415,11 @@ export const suppliers = pgTable("suppliers", {
 });
 
 // Material categories for standardization
-export const materialCategories: any = pgTable("material_categories", {
+export const materialCategories = pgTable("material_categories", {
   id: serial("id").primaryKey(),
   name: varchar("name").notNull().unique(), // "Wood", "Hardware", "Fabric", "Metal", etc.
   description: text("description"),
-  parentId: integer("parent_id"),
+  parentId: integer("parent_id").references(() => materialCategories.id), // For subcategories
   specifications: jsonb("specifications"), // Expected properties for this category
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),

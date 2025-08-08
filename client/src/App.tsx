@@ -8,7 +8,6 @@ import { Auth0Provider } from "@auth0/auth0-react";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
-import LandingSimple from "@/pages/landing-simple";
 import Home from "@/pages/home";
 import Builders from "@/pages/builders";
 import BuilderProfile from "@/pages/builder-profile";
@@ -56,7 +55,7 @@ function Router() {
   return (
     <Switch>
       {/* Landing page is always the home page for everyone */}
-      <Route path="/" component={LandingSimple} />
+      <Route path="/" component={Landing} />
       <Route path="/dashboard" component={Home} />
       <Route path="/builders" component={Builders} />
       <Route path="/builder/:id" component={BuilderProfile} />
@@ -116,20 +115,28 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Auth0Provider
-        domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
-        clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
-        authorizationParams={{
-          redirect_uri: window.location.origin + "/api/callback"
-        }}
-      >
-        <TooltipProvider>
-          <Toaster />
-          <div className="relative">
-            <Router />
-          </div>
-        </TooltipProvider>
-      </Auth0Provider>
+      <SitePasswordGuard>
+        <Auth0Provider
+          domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
+          clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
+          authorizationParams={{
+            redirect_uri: window.location.origin + "/api/callback"
+          }}
+        >
+          <TooltipProvider>
+            <Toaster />
+            <div className="relative">
+              <Router />
+              
+              {/* Mobile navigation */}
+              <MobileNavigation />
+              
+              {/* PWA installer prompt */}
+              <PWAInstaller />
+            </div>
+          </TooltipProvider>
+        </Auth0Provider>
+      </SitePasswordGuard>
     </QueryClientProvider>
   );
 }
