@@ -43,6 +43,8 @@ import ProjectPlannerMockup from "@/pages/project-planner-mockup";
 import SupplierDashboard from "@/pages/supplier-dashboard";
 import AISearchPage from "@/pages/ai-search";
 import AdminConsoleSimple from "@/pages/admin-console-simple";
+import AdminAnalytics from "@/pages/admin-analytics";
+import BuilderBusinessTools from "@/pages/builder-business-tools";
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
 import { useEffect } from "react";
@@ -85,6 +87,8 @@ function Router() {
       <Route path="/project-planner-mockup" component={ProjectPlannerMockup} />
       <Route path="/ai-search" component={AISearchPage} />
       <Route path="/admin-console" component={AdminConsoleSimple} />
+      <Route path="/admin/analytics" component={AdminAnalytics} />
+      <Route path="/builder/business-tools" component={BuilderBusinessTools} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/api/callback" component={AuthPage} />
       <Route path="/login" component={CustomAuthPage} />

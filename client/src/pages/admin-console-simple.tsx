@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
   Search, User, Phone, Mail, Calendar, Package, 
   DollarSign, Star, MapPin, Clock, AlertCircle,
-  Shield, Users, ShoppingCart
+  Shield, Users, ShoppingCart, BarChart3
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -224,15 +224,25 @@ export default function AdminConsole() {
               Look up buyers and builders to view their order history and provide support
             </p>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={handleAdminLogout}
-            data-testid="button-admin-logout"
-            className="flex items-center gap-2"
-          >
-            <Shield className="h-4 w-4" />
-            Logout Admin
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => window.location.href = '/admin/analytics'}
+              className="flex items-center gap-2"
+            >
+              <BarChart3 className="h-4 w-4" />
+              Analytics Dashboard
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={handleAdminLogout}
+              data-testid="button-admin-logout"
+              className="flex items-center gap-2"
+            >
+              <Shield className="h-4 w-4" />
+              Logout Admin
+            </Button>
+          </div>
         </div>
 
         {/* Search Section */}

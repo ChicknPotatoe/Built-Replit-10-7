@@ -44,6 +44,11 @@ export function UnifiedHeader() {
             <Link href="/admin-console">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Admin</span>
             </Link>
+            {user?.userType === "builder" && (
+              <Link href="/builder/business-tools">
+                <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Business Tools</span>
+              </Link>
+            )}
             {!isAuthenticated && (
               <span 
                 onClick={handleLogin} 
@@ -84,6 +89,11 @@ export function UnifiedHeader() {
                     <Link href="/admin-console" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Admin Console</span>
                     </Link>
+                    {user?.userType === "builder" && (
+                      <Link href="/builder/business-tools" onClick={() => setMobileMenuOpen(false)}>
+                        <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Business Tools</span>
+                      </Link>
+                    )}
                   </nav>
 
                   {/* Auth Section */}

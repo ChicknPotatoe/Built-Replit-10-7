@@ -2719,6 +2719,174 @@ Only include items with similarity scores above 50. Sort by similarity descendin
     }
   });
 
+  // Admin Analytics API Endpoints
+  app.get("/api/admin/analytics/revenue", async (req, res) => {
+    try {
+      const revenueData = [
+        { month: "Jan", revenue: 85000, commissions: 8500, platformFees: 4250, orders: 45 },
+        { month: "Feb", revenue: 92000, commissions: 9200, platformFees: 4600, orders: 52 },
+        { month: "Mar", revenue: 78000, commissions: 7800, platformFees: 3900, orders: 38 },
+        { month: "Apr", revenue: 105000, commissions: 10500, platformFees: 5250, orders: 63 },
+        { month: "May", revenue: 118000, commissions: 11800, platformFees: 5900, orders: 71 },
+        { month: "Jun", revenue: 134000, commissions: 13400, platformFees: 6700, orders: 82 }
+      ];
+      res.json(revenueData);
+    } catch (error) {
+      console.error("Error fetching revenue data:", error);
+      res.status(500).json({ error: "Failed to fetch revenue data" });
+    }
+  });
+
+  app.get("/api/admin/analytics/performance", async (req, res) => {
+    try {
+      const performanceMetrics = {
+        orderCompletionRate: 94.5,
+        averageSatisfactionScore: 4.7,
+        averageResponseTime: 2.3,
+        builderRetentionRate: 87.2,
+        customerRetentionRate: 76.8,
+        disputeRate: 2.1
+      };
+      res.json(performanceMetrics);
+    } catch (error) {
+      console.error("Error fetching performance data:", error);
+      res.status(500).json({ error: "Failed to fetch performance data" });
+    }
+  });
+
+  app.get("/api/admin/analytics/market", async (req, res) => {
+    try {
+      const marketData = [
+        { category: "Dining Tables", orders: 145, revenue: 287000, averagePrice: 1980 },
+        { category: "Kitchen Cabinets", orders: 89, revenue: 534000, averagePrice: 6000 },
+        { category: "Bedroom Sets", orders: 67, revenue: 402000, averagePrice: 6000 },
+        { category: "Living Room", orders: 123, revenue: 369000, averagePrice: 3000 },
+        { category: "Office Furniture", orders: 45, revenue: 135000, averagePrice: 3000 },
+        { category: "Custom Shelving", orders: 78, revenue: 156000, averagePrice: 2000 }
+      ];
+      res.json(marketData);
+    } catch (error) {
+      console.error("Error fetching market data:", error);
+      res.status(500).json({ error: "Failed to fetch market data" });
+    }
+  });
+
+  app.get("/api/admin/analytics/fraud-alerts", async (req, res) => {
+    try {
+      const fraudAlerts = [
+        {
+          id: "1",
+          type: "Suspicious Payment",
+          description: "Multiple failed payment attempts from same IP",
+          severity: "high",
+          timestamp: new Date().toISOString(),
+          userId: "user_123"
+        },
+        {
+          id: "2", 
+          type: "Unusual Activity",
+          description: "Builder created 15 portfolios in one day",
+          severity: "medium",
+          timestamp: new Date(Date.now() - 86400000).toISOString(),
+          builderId: "builder_456"
+        }
+      ];
+      res.json(fraudAlerts);
+    } catch (error) {
+      console.error("Error fetching fraud alerts:", error);
+      res.status(500).json({ error: "Failed to fetch fraud alerts" });
+    }
+  });
+
+  // Builder Business Tools API Endpoints
+  app.get("/api/builder/earnings", isAuthenticated, async (req, res) => {
+    try {
+      const earningsData = [
+        { month: "Jan", gross: 12500, commissions: 1250, net: 11250, orders: 8 },
+        { month: "Feb", gross: 15800, commissions: 1580, net: 14220, orders: 12 },
+        { month: "Mar", gross: 18200, commissions: 1820, net: 16380, orders: 15 },
+        { month: "Apr", gross: 22400, commissions: 2240, net: 20160, orders: 18 },
+        { month: "May", gross: 28600, commissions: 2860, net: 25740, orders: 22 },
+        { month: "Jun", gross: 31200, commissions: 3120, net: 28080, orders: 26 }
+      ];
+      res.json(earningsData);
+    } catch (error) {
+      console.error("Error fetching builder earnings:", error);
+      res.status(500).json({ error: "Failed to fetch earnings data" });
+    }
+  });
+
+  app.get("/api/builder/performance-metrics", isAuthenticated, async (req, res) => {
+    try {
+      const performanceMetrics = [
+        { metric: "Conversion Rate", current: 24.5, target: 30.0, trend: "up" },
+        { metric: "Avg Response Time (hrs)", current: 1.8, target: 2.0, trend: "up" },
+        { metric: "Customer Satisfaction", current: 4.7, target: 4.5, trend: "up" },
+        { metric: "Project Completion Rate", current: 94.2, target: 95.0, trend: "stable" },
+        { metric: "Repeat Customer Rate", current: 32.1, target: 35.0, trend: "down" },
+        { metric: "Average Order Value", current: 1247, target: 1200, trend: "up" }
+      ];
+      res.json(performanceMetrics);
+    } catch (error) {
+      console.error("Error fetching performance metrics:", error);
+      res.status(500).json({ error: "Failed to fetch performance metrics" });
+    }
+  });
+
+  app.get("/api/builder/marketing-campaigns", isAuthenticated, async (req, res) => {
+    try {
+      const campaigns = [
+        {
+          id: "1",
+          name: "Spring Kitchen Sale",
+          type: "discount",
+          status: "active",
+          budget: 500,
+          impressions: 12500,
+          clicks: 340,
+          conversions: 8,
+          startDate: "2024-01-01",
+          endDate: "2024-01-31"
+        }
+      ];
+      res.json(campaigns);
+    } catch (error) {
+      console.error("Error fetching marketing campaigns:", error);
+      res.status(500).json({ error: "Failed to fetch campaigns" });
+    }
+  });
+
+  app.get("/api/builder/inventory", isAuthenticated, async (req, res) => {
+    try {
+      const inventoryItems = [
+        {
+          id: "1",
+          name: "Custom Oak Dining Table",
+          category: "Dining Tables",
+          price: 2800,
+          stock: 3,
+          status: "in_stock",
+          images: ["/api/placeholder/300/200"],
+          description: "Handcrafted solid oak dining table, seats 8 people"
+        },
+        {
+          id: "2",
+          name: "Maple Kitchen Cabinets Set",
+          category: "Kitchen Cabinets",
+          price: 8500,
+          stock: 1,
+          status: "low_stock",
+          images: ["/api/placeholder/300/200"],
+          description: "Complete maple kitchen cabinet set"
+        }
+      ];
+      res.json(inventoryItems);
+    } catch (error) {
+      console.error("Error fetching inventory:", error);
+      res.status(500).json({ error: "Failed to fetch inventory" });
+    }
+  });
+
   const httpServer = createServer(app);
   
   // Initialize WebSocket server
