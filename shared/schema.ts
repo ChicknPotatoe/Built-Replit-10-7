@@ -31,12 +31,14 @@ export const sessions = pgTable(
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   email: varchar("email").unique().notNull(),
-  auth0Id: varchar("auth0_id").unique(), // Okta user ID
+  auth0Id: varchar("auth0_id").unique(), // Auth0 user ID
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   userType: varchar("user_type").notNull().default("buyer"), // "buyer" or "builder"
   stripeCustomerId: varchar("stripe_customer_id"),
+  isAdmin: boolean("is_admin").default(false), // Admin role flag
+  password: varchar("password"), // For custom auth fallback (optional)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -44,7 +46,7 @@ export const users = pgTable("users", {
 // Builder profiles
 export const builders = pgTable("builders", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   businessName: varchar("business_name"),
   bio: text("bio"),
   specialties: text("specialties").array(),
@@ -90,10 +92,10 @@ export const portfolioItems = pgTable("portfolio_items", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Furniture requests/orders
+// Furniture requests/orders  
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
-  buyerId: varchar("buyer_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  buyerId: integer("buyer_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }),
   title: varchar("title").notNull(),
   description: text("description").notNull(),
