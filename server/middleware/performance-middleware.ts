@@ -25,7 +25,13 @@ export function performanceMonitoring(
 
   // Override res.end to capture response time
   const originalEnd = res.end.bind(res);
+  let hasEnded = false;
   res.end = function(chunk?: any, encoding?: any, cb?: any): Response {
+    if (hasEnded) {
+      return originalEnd(chunk, encoding, cb);
+    }
+    hasEnded = true;
+
     if (req.startTime && req.performanceMetadata) {
       const responseTime = Date.now() - req.startTime;
       
@@ -42,9 +48,6 @@ export function performanceMonitoring(
         console.error('Failed to log performance metric:', err);
       });
 
-      // Add performance headers for debugging
-      res.set('X-Response-Time', `${responseTime}ms`);
-      
       // Log slow requests
       if (responseTime > 2000) { // 2 seconds
         console.warn(`Slow request: ${req.method} ${req.path} took ${responseTime}ms`);
@@ -53,6 +56,20 @@ export function performanceMonitoring(
 
     // Call original end method
     return originalEnd(chunk, encoding, cb);
+  };
+
+  // Add performance headers before response is sent
+  const originalSend = res.send.bind(res);
+  res.send = function(data?: any): Response {
+    if (!hasEnded && req.startTime && req.performanceMetadata) {
+      const responseTime = Date.now() - req.startTime;
+      try {
+        res.set('X-Response-Time', `${responseTime}ms`);
+      } catch (error) {
+        // Headers already sent, ignore
+      }
+    }
+    return originalSend(data);
   };
 
   next();
