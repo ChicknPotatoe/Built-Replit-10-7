@@ -60,16 +60,21 @@ export default function AdminConsole() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
-  // Check if admin is already authenticated
+  // Check if admin is already authenticated - BLOCK ACCESS COMPLETELY
   useEffect(() => {
     const adminAuth = localStorage.getItem('adminAuthenticated');
     if (adminAuth === 'true') {
       setIsAuthenticated(true);
     } else {
-      // Redirect to /admin if not authenticated
-      setLocation('/admin');
+      // Block access - redirect to home page
+      setLocation('/');
+      toast({
+        title: "Access Denied",
+        description: "Admin access is restricted",
+        variant: "destructive",
+      });
     }
-  }, [setLocation]);
+  }, [setLocation, toast]);
 
   // Admin login function
   const adminLoginMutation = useMutation({

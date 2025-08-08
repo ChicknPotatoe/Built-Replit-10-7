@@ -86,8 +86,9 @@ function Router() {
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
       <Route path="/project-planner-mockup" component={ProjectPlannerMockup} />
       <Route path="/ai-search" component={AISearchPage} />
-      <Route path="/admin-console" component={AdminConsoleSimple} />
-      <Route path="/admin/analytics" component={AdminAnalytics} />
+      {/* Admin routes temporarily disabled for security */}
+      {/* <Route path="/admin-console" component={AdminConsoleSimple} /> */}
+      {/* <Route path="/admin/analytics" component={AdminAnalytics} /> */}
       <Route path="/builder/business-tools" component={BuilderBusinessTools} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/api/callback" component={AuthPage} />

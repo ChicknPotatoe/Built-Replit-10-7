@@ -52,14 +52,10 @@ export default function AdminAnalytics() {
   const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d" | "1y">("30d");
   const { toast } = useToast();
 
-  // Check admin authentication
+  // BLOCK ALL ADMIN ACCESS
   useEffect(() => {
-    const adminAuth = localStorage.getItem('adminAuthenticated');
-    if (adminAuth !== 'true') {
-      window.location.href = '/admin-console';
-    } else {
-      setIsAuthenticated(true);
-    }
+    // Always redirect to home - admin access completely disabled
+    window.location.href = '/';
   }, []);
 
   // Mock data for demonstration
