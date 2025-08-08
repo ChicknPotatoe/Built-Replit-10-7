@@ -51,7 +51,7 @@ export function setupAuth0Auth(app: Express) {
           auth0Id: auth0User.sub,
           userType: 'buyer', // default role
           stripeCustomerId: null,
-          stripeSubscriptionId: null,
+
         });
       } else if (!user.auth0Id) {
         // Update existing user with Auth0 ID
