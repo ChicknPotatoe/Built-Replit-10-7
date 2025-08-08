@@ -2635,6 +2635,74 @@ Only include items with similarity scores above 50. Sort by similarity descendin
     }
   });
 
+  // Admin Console routes
+  app.post("/api/admin/search-user", async (req, res) => {
+    try {
+      const { query, type } = req.body;
+      
+      if (!query || !type) {
+        return res.status(400).json({ error: "Query and type are required" });
+      }
+
+      // Mock user search for demonstration - replace with real storage calls
+      const mockUser = {
+        id: "user_123",
+        email: query,
+        firstName: "John",
+        lastName: "Doe",
+        createdAt: "2024-01-15T00:00:00Z"
+      };
+
+      const mockOrders = [
+        {
+          id: 1,
+          title: "Custom Dining Table",
+          status: "completed",
+          budget: "2500",
+          finalPrice: "2400",
+          createdAt: "2024-02-01T00:00:00Z",
+          targetCompletion: "2024-03-15T00:00:00Z",
+          builderName: "Oak & Stone Crafts",
+          description: "8-person dining table with walnut wood and steel legs"
+        },
+        {
+          id: 2,
+          title: "Living Room Bookshelf",
+          status: "in_progress",
+          budget: "800",
+          finalPrice: null,
+          createdAt: "2024-03-01T00:00:00Z",
+          targetCompletion: "2024-04-01T00:00:00Z",
+          builderName: "Woodwork Masters",
+          description: "Floor-to-ceiling bookshelf with adjustable shelves"
+        }
+      ];
+
+      const totalOrders = mockOrders.length;
+      const totalSpent = mockOrders.reduce((sum, order) => 
+        sum + parseFloat(order.finalPrice || order.budget || "0"), 0
+      );
+      const averageOrderValue = totalOrders > 0 ? totalSpent / totalOrders : 0;
+      const lastOrderDate = mockOrders.length > 0 ? mockOrders[0].createdAt : null;
+
+      const result = {
+        user: mockUser,
+        builder: null,
+        orders: mockOrders,
+        totalSpent,
+        totalOrders,
+        averageOrderValue,
+        lastOrderDate,
+        accountCreated: mockUser.createdAt
+      };
+
+      res.json(result);
+    } catch (error) {
+      console.error("Admin user search error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   const httpServer = createServer(app);
   
   // Initialize WebSocket server

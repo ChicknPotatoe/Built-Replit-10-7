@@ -42,6 +42,7 @@ import CustomAuthPage from "@/pages/auth-page";
 import ProjectPlannerMockup from "@/pages/project-planner-mockup";
 import SupplierDashboard from "@/pages/supplier-dashboard";
 import AISearchPage from "@/pages/ai-search";
+import AdminConsole from "@/pages/admin-console";
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
 import { useEffect } from "react";
@@ -83,6 +84,7 @@ function Router() {
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
       <Route path="/project-planner-mockup" component={ProjectPlannerMockup} />
       <Route path="/ai-search" component={AISearchPage} />
+      <Route path="/admin-console" component={AdminConsole} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/api/callback" component={AuthPage} />
       <Route path="/login" component={CustomAuthPage} />
