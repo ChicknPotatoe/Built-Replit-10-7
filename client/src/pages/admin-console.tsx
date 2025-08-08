@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { 
   Search, User, Phone, Mail, Calendar, Package, 
   DollarSign, Star, MapPin, Clock, AlertCircle,
-  TrendingUp, Activity, Users, ShoppingCart
+  TrendingUp, Activity, Users, ShoppingCart, Shield
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -33,7 +34,125 @@ export default function AdminConsole() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUser, setSelectedUser] = useState<UserSearchResult | null>(null);
   const [searchType, setSearchType] = useState<"email" | "phone">("email");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [adminCredentials, setAdminCredentials] = useState({ username: "", password: "" });
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
+
+  // Check if admin is already authenticated (check localStorage)
+  useEffect(() => {
+    const adminAuth = localStorage.getItem('adminAuthenticated');
+    if (adminAuth === 'true') {
+      setIsAuthenticated(true);
+    }
+  }, []);
+
+  // Admin login function
+  const adminLoginMutation = useMutation({
+    mutationFn: async ({ username, password }: { username: string; password: string }) => {
+      const res = await apiRequest("POST", "/api/admin/login", { username, password });
+      return await res.json();
+    },
+    onSuccess: () => {
+      setIsAuthenticated(true);
+      localStorage.setItem('adminAuthenticated', 'true');
+      toast({
+        title: "Admin Access Granted",
+        description: "Welcome to the admin console",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Access Denied",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAdminLogin = () => {
+    if (!adminCredentials.username || !adminCredentials.password) {
+      toast({
+        title: "Credentials Required",
+        description: "Please enter both username and password",
+        variant: "destructive",
+      });
+      return;
+    }
+    adminLoginMutation.mutate(adminCredentials);
+  };
+
+  const handleAdminLogout = () => {
+    setIsAuthenticated(false);
+    localStorage.removeItem('adminAuthenticated');
+    setSelectedUser(null);
+    setSearchQuery("");
+    toast({
+      title: "Logged Out",
+      description: "Admin session ended",
+    });
+  };
+
+  // If not authenticated, show login form
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <UnifiedHeader />
+        
+        <div className="max-w-md mx-auto px-4 pt-20">
+          <Card className="shadow-lg">
+            <CardHeader className="text-center">
+              <div className="mx-auto w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                <Shield className="h-6 w-6 text-blue-600" />
+              </div>
+              <CardTitle className="text-2xl font-bold">Admin Access</CardTitle>
+              <p className="text-gray-600">Enter your credentials to access the admin console</p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-gray-700 mb-2 block">Username</label>
+                <Input
+                  type="text"
+                  placeholder="Enter admin username"
+                  value={adminCredentials.username}
+                  onChange={(e) => setAdminCredentials(prev => ({ ...prev, username: e.target.value }))}
+                  data-testid="input-admin-username"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700 mb-2 block">Password</label>
+                <Input
+                  type="password"
+                  placeholder="Enter admin password"
+                  value={adminCredentials.password}
+                  onChange={(e) => setAdminCredentials(prev => ({ ...prev, password: e.target.value }))}
+                  onKeyPress={(e) => e.key === "Enter" && handleAdminLogin()}
+                  data-testid="input-admin-password"
+                />
+              </div>
+              <Button 
+                onClick={handleAdminLogin}
+                disabled={adminLoginMutation.isPending}
+                className="w-full"
+                data-testid="button-admin-login"
+              >
+                {adminLoginMutation.isPending ? "Authenticating..." : "Access Admin Console"}
+              </Button>
+              <div className="text-center pt-4">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setLocation("/")}
+                  className="text-sm"
+                >
+                  ← Back to Home
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   // Search for users
   const searchUserMutation = useMutation({
@@ -45,7 +164,7 @@ export default function AdminConsole() {
       setSelectedUser(data);
       toast({
         title: "User Found",
-        description: `Found user: ${data.user.email || data.user.phone}`,
+        description: `Found user: ${data.user.email || "User"}`,
       });
     },
     onError: (error: Error) => {
@@ -91,11 +210,22 @@ export default function AdminConsole() {
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Admin Console Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Console</h1>
-          <p className="text-gray-600">
-            Look up buyers and builders to view their order history and provide support
-          </p>
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Console</h1>
+            <p className="text-gray-600">
+              Look up buyers and builders to view their order history and provide support
+            </p>
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={handleAdminLogout}
+            data-testid="button-admin-logout"
+            className="flex items-center gap-2"
+          >
+            <Shield className="h-4 w-4" />
+            Logout Admin
+          </Button>
         </div>
 
         {/* Search Section */}
