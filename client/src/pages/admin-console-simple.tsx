@@ -65,8 +65,11 @@ export default function AdminConsole() {
     const adminAuth = localStorage.getItem('adminAuthenticated');
     if (adminAuth === 'true') {
       setIsAuthenticated(true);
+    } else {
+      // Redirect to /admin if not authenticated
+      setLocation('/admin');
     }
-  }, []);
+  }, [setLocation]);
 
   // Admin login function
   const adminLoginMutation = useMutation({
