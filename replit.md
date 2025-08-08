@@ -38,10 +38,8 @@ Request: Continue implementing all features systematically before review
 - **Development**: tsx
 
 ### Key Components
-- **Authentication System**: Replit OIDC, PostgreSQL-backed sessions, comprehensive role-based access control with granular permissions.
-- **Database Schema**: Includes Users, Builders, Orders, Portfolio Items, Messages, Order Updates, Reviews, Vesting Schedules, and complete security infrastructure.
-- **Security Infrastructure**: Enterprise-grade audit logging, Two-Factor Authentication (2FA), session management, security incident tracking, and role-based permissions.
-- **Performance Monitoring**: Real-time performance metrics, caching system, rate limiting, and comprehensive security headers.
+- **Authentication System**: Replit OIDC, PostgreSQL-backed sessions, role-based access.
+- **Database Schema**: Includes Users, Builders, Orders, Portfolio Items, Messages, Order Updates, Reviews, and Vesting Schedules.
 - **Payment Processing**: Full Stripe integration for secure transactions.
 - **File Management**: Multer for local disk storage of images (JPEG, PNG, GIF, WebP).
 - **Real-time Infrastructure**: WebSocket server with room-based messaging, live order tracking, and collaboration features.
@@ -51,7 +49,6 @@ Request: Continue implementing all features systematically before review
 - **Offline Capabilities**: Service worker-based caching, offline data storage, and background sync.
 - **Secondary Marketplace**: Functionality for buying/selling pre-built furniture with search, filtering, and inquiry.
 - **Collaborative Project Planning**: Features a visual timeline, design board, group decisions, budget tracking, and document management.
-- **Admin Analytics**: Complete business intelligence dashboard with user management, order tracking, builder verification, and comprehensive security monitoring.
 
 ### UI/UX Decisions
 - **Typography**: Playfair Display for headings, Source Sans Pro for body text.
@@ -67,7 +64,6 @@ Request: Continue implementing all features systematically before review
 - **Database**: `@neondatabase/serverless` (PostgreSQL connection)
 - **ORM**: `drizzle-orm` (PostgreSQL dialect)
 - **Authentication**: `openid-client` (OIDC flows)
-- **Security**: `otplib` (2FA), `qrcode` (QR code generation)
 - **Payments**: `@stripe/stripe-js`, `@stripe/react-stripe-js`
 - **Forms**: `@hookform/resolvers` with `zod`
 - **State Management**: `@tanstack/react-query`
@@ -77,23 +73,3 @@ Request: Continue implementing all features systematically before review
 - **Build Tools**: `vite`, `esbuild`, `tsx`
 - **Type Checking**: `TypeScript`
 - **Styling**: `tailwindcss`, `autoprefixer`, `postcss`
-
-### Security & Performance Dependencies
-- **Audit & Security**: Enterprise-grade audit logging, security incident tracking, session management
-- **Two-Factor Authentication**: Complete TOTP and backup code system with QR code setup
-- **Performance Monitoring**: Request tracking, response time monitoring, cache management
-- **Rate Limiting**: API protection with configurable limits and abuse detection
-
-## Recent Changes
-### Database and Performance Fixes (January 2025)
-✓ Fixed performance_metrics table schema mismatch issue
-✓ Resolved HTTP headers conflict in performance middleware 
-✓ Added proper error handling to prevent response header after send errors
-✓ Updated database tables to match current schema requirements
-✓ Application now running successfully on port 5000
-
-### Technical Issues Resolved
-- **Database Schema**: Fixed column name mismatch between schema definition and actual database table
-- **Performance Middleware**: Implemented proper response handling to prevent header conflicts
-- **Error Prevention**: Added hasEnded flag to prevent duplicate response calls
-- **Table Structure**: Manually created performance_metrics table with correct structure

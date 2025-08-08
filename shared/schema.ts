@@ -37,25 +37,9 @@ export const users = pgTable("users", {
   profileImageUrl: varchar("profile_image_url"),
   userType: varchar("user_type").notNull().default("buyer"), // "buyer" or "builder"
   stripeCustomerId: varchar("stripe_customer_id"),
-  // Security enhancement - 2FA support
-  twoFactorEnabled: boolean("two_factor_enabled").default(false),
-  twoFactorSecret: varchar("two_factor_secret"),
-  backupCodes: text("backup_codes").array(),
-  lastLogin: timestamp("last_login"),
-  loginAttempts: integer("login_attempts").default(0),
-  accountLocked: boolean("account_locked").default(false),
-  lockedUntil: timestamp("locked_until"),
-  // Performance tracking
-  lastActiveAt: timestamp("last_active_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-}, (table) => [
-  index("idx_users_email").on(table.email),
-  index("idx_users_auth0_id").on(table.auth0Id),
-  index("idx_users_user_type").on(table.userType),
-  index("idx_users_last_active").on(table.lastActiveAt),
-  index("idx_users_created_at").on(table.createdAt),
-]);
+});
 
 // Builder profiles
 export const builders = pgTable("builders", {
@@ -91,17 +75,7 @@ export const builders = pgTable("builders", {
   disabledBy: integer("disabled_by"), // Which admin disabled the builder
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-}, (table) => [
-  index("idx_builders_user_id").on(table.userId),
-  index("idx_builders_location").on(table.location),
-  index("idx_builders_zip_code").on(table.zipCode),
-  index("idx_builders_rating").on(table.rating),
-  index("idx_builders_status").on(table.status),
-  index("idx_builders_verified").on(table.verified),
-  index("idx_builders_active").on(table.isActive),
-  index("idx_builders_maturity").on(table.maturity),
-  index("idx_builders_geo").on(table.latitude, table.longitude), // Geospatial indexing for location-based searches
-]);
+});
 
 // Portfolio items
 export const portfolioItems = pgTable("portfolio_items", {
@@ -114,11 +88,7 @@ export const portfolioItems = pgTable("portfolio_items", {
   materials: text("materials").array(),
   price: decimal("price", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow(),
-}, (table) => [
-  index("idx_portfolio_builder_id").on(table.builderId),
-  index("idx_portfolio_category").on(table.category),
-  index("idx_portfolio_created_at").on(table.createdAt),
-]);
+});
 
 // Furniture requests/orders
 export const orders = pgTable("orders", {
@@ -139,14 +109,7 @@ export const orders = pgTable("orders", {
   actualCompletion: timestamp("actual_completion"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-}, (table) => [
-  index("idx_orders_buyer_id").on(table.buyerId),
-  index("idx_orders_builder_id").on(table.builderId),
-  index("idx_orders_status").on(table.status),
-  index("idx_orders_category").on(table.category),
-  index("idx_orders_created_at").on(table.createdAt),
-  index("idx_orders_updated_at").on(table.updatedAt),
-]);
+});
 
 // Order updates/progress tracking
 export const orderUpdates = pgTable("order_updates", {
@@ -1685,178 +1648,3 @@ export type InsertMaterialOrder = z.infer<typeof insertMaterialOrderSchema>;
 
 export type MaterialOrderItem = typeof materialOrderItems.$inferSelect;
 export type InsertMaterialOrderItem = z.infer<typeof insertMaterialOrderItemSchema>;
-
-// ======== SECURITY & AUDIT SYSTEM ========
-
-// Role management system for granular permissions
-export const roles = pgTable("roles", {
-  id: serial("id").primaryKey(),
-  name: varchar("name", { length: 50 }).unique().notNull(),
-  displayName: varchar("display_name", { length: 100 }).notNull(),
-  description: text("description"),
-  permissions: text("permissions").array(), // Array of permission strings
-  isSystem: boolean("is_system").default(false), // System roles can't be deleted
-  isActive: boolean("is_active").default(true),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-}, (table) => [
-  index("idx_roles_name").on(table.name),
-  index("idx_roles_active").on(table.isActive),
-]);
-
-// User role assignments
-export const userRoles = pgTable("user_roles", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  roleId: integer("role_id").references(() => roles.id, { onDelete: "cascade" }).notNull(),
-  assignedBy: integer("assigned_by").references(() => users.id).notNull(),
-  assignedAt: timestamp("assigned_at").defaultNow(),
-  expiresAt: timestamp("expires_at"), // Optional role expiration
-  isActive: boolean("is_active").default(true),
-}, (table) => [
-  index("idx_user_roles_user_id").on(table.userId),
-  index("idx_user_roles_role_id").on(table.roleId),
-  index("idx_user_roles_active").on(table.isActive),
-]);
-
-// Comprehensive audit logging for sensitive operations
-export const auditLogs = pgTable("audit_logs", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id), // Can be null for system actions
-  userEmail: varchar("user_email"), // Cached for better reporting
-  action: varchar("action", { length: 100 }).notNull(), // CREATE, UPDATE, DELETE, LOGIN, LOGOUT, etc.
-  resource: varchar("resource", { length: 100 }).notNull(), // users, builders, orders, etc.
-  resourceId: varchar("resource_id"), // ID of the affected resource
-  oldValues: jsonb("old_values"), // Previous state for updates
-  newValues: jsonb("new_values"), // New state for updates
-  metadata: jsonb("metadata"), // Additional context (IP, user agent, etc.)
-  severity: varchar("severity", { length: 20 }).default("info"), // info, warning, error, critical
-  ipAddress: varchar("ip_address"),
-  userAgent: text("user_agent"),
-  sessionId: varchar("session_id"),
-  success: boolean("success").default(true),
-  errorMessage: text("error_message"),
-  createdAt: timestamp("created_at").defaultNow(),
-}, (table) => [
-  index("idx_audit_logs_user_id").on(table.userId),
-  index("idx_audit_logs_action").on(table.action),
-  index("idx_audit_logs_resource").on(table.resource),
-  index("idx_audit_logs_created_at").on(table.createdAt),
-  index("idx_audit_logs_severity").on(table.severity),
-  index("idx_audit_logs_ip").on(table.ipAddress),
-]);
-
-// Security sessions for tracking user sessions and enabling remote logout
-export const securitySessions = pgTable("security_sessions", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  sessionToken: varchar("session_token", { length: 255 }).unique().notNull(),
-  deviceInfo: jsonb("device_info"), // Browser, OS, etc.
-  ipAddress: varchar("ip_address"),
-  location: varchar("location"), // Geo-location if available
-  isActive: boolean("is_active").default(true),
-  lastActiveAt: timestamp("last_active_at").defaultNow(),
-  expiresAt: timestamp("expires_at").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-}, (table) => [
-  index("idx_security_sessions_user_id").on(table.userId),
-  index("idx_security_sessions_token").on(table.sessionToken),
-  index("idx_security_sessions_active").on(table.isActive),
-  index("idx_security_sessions_expires").on(table.expiresAt),
-]);
-
-// Two-Factor Authentication backup codes
-export const twoFactorBackupCodes = pgTable("two_factor_backup_codes", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  code: varchar("code", { length: 10 }).notNull(),
-  isUsed: boolean("is_used").default(false),
-  usedAt: timestamp("used_at"),
-  createdAt: timestamp("created_at").defaultNow(),
-}, (table) => [
-  index("idx_2fa_backup_user_id").on(table.userId),
-  index("idx_2fa_backup_code").on(table.code),
-]);
-
-// Security incidents and alerts
-export const securityIncidents = pgTable("security_incidents", {
-  id: serial("id").primaryKey(),
-  type: varchar("type", { length: 50 }).notNull(), // failed_login, suspicious_activity, data_breach, etc.
-  severity: varchar("severity", { length: 20 }).notNull(), // low, medium, high, critical
-  userId: integer("user_id").references(() => users.id),
-  ipAddress: varchar("ip_address"),
-  userAgent: text("user_agent"),
-  description: text("description").notNull(),
-  metadata: jsonb("metadata"),
-  status: varchar("status", { length: 20 }).default("open"), // open, investigating, resolved, false_positive
-  assignedTo: integer("assigned_to").references(() => users.id),
-  resolvedAt: timestamp("resolved_at"),
-  resolvedBy: integer("resolved_by").references(() => users.id),
-  resolutionNotes: text("resolution_notes"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-}, (table) => [
-  index("idx_incidents_type").on(table.type),
-  index("idx_incidents_severity").on(table.severity),
-  index("idx_incidents_status").on(table.status),
-  index("idx_incidents_created_at").on(table.createdAt),
-]);
-
-// Performance monitoring and caching system
-export const performanceMetrics = pgTable("performance_metrics", {
-  id: serial("id").primaryKey(),
-  endpoint: varchar("endpoint", { length: 200 }).notNull(),
-  method: varchar("method", { length: 10 }).notNull(),
-  responseTime: integer("response_time").notNull(), // milliseconds
-  statusCode: integer("status_code").notNull(),
-  userId: integer("user_id").references(() => users.id),
-  userAgent: text("user_agent"),
-  ipAddress: varchar("ip_address"),
-  timestamp: timestamp("timestamp").defaultNow(),
-}, (table) => [
-  index("idx_perf_endpoint").on(table.endpoint),
-  index("idx_perf_timestamp").on(table.timestamp),
-  index("idx_perf_status").on(table.statusCode),
-]);
-
-// Cache management for performance optimization
-export const cacheEntries = pgTable("cache_entries", {
-  id: serial("id").primaryKey(),
-  cacheKey: varchar("cache_key", { length: 255 }).unique().notNull(),
-  data: jsonb("data").notNull(),
-  ttl: integer("ttl").notNull(), // Time to live in seconds
-  tags: text("tags").array(), // For cache invalidation by groups
-  hitCount: integer("hit_count").default(0),
-  lastAccessed: timestamp("last_accessed").defaultNow(),
-  createdAt: timestamp("created_at").defaultNow(),
-  expiresAt: timestamp("expires_at").notNull(),
-}, (table) => [
-  index("idx_cache_key").on(table.cacheKey),
-  index("idx_cache_tags").on(table.tags),
-  index("idx_cache_expires").on(table.expiresAt),
-]);
-
-// Type exports for security system
-export type Role = typeof roles.$inferSelect;
-export type InsertRole = typeof roles.$inferInsert;
-
-export type UserRole = typeof userRoles.$inferSelect;
-export type InsertUserRole = typeof userRoles.$inferInsert;
-
-export type AuditLog = typeof auditLogs.$inferSelect;
-export type InsertAuditLog = typeof auditLogs.$inferInsert;
-
-export type SecuritySession = typeof securitySessions.$inferSelect;
-export type InsertSecuritySession = typeof securitySessions.$inferInsert;
-
-export type TwoFactorBackupCode = typeof twoFactorBackupCodes.$inferSelect;
-export type InsertTwoFactorBackupCode = typeof twoFactorBackupCodes.$inferInsert;
-
-export type SecurityIncident = typeof securityIncidents.$inferSelect;
-export type InsertSecurityIncident = typeof securityIncidents.$inferInsert;
-
-export type PerformanceMetric = typeof performanceMetrics.$inferSelect;
-export type InsertPerformanceMetric = typeof performanceMetrics.$inferInsert;
-
-export type CacheEntry = typeof cacheEntries.$inferSelect;
-export type InsertCacheEntry = typeof cacheEntries.$inferInsert;
