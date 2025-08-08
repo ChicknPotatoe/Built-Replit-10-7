@@ -51,7 +51,9 @@ import { MobileNavigation } from "./components/mobile/mobile-navigation";
 import { useEffect } from "react";
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  // Temporarily disable auth checks for debugging
+  const isAuthenticated = false;
+  const isLoading = false;
 
   return (
     <Switch>

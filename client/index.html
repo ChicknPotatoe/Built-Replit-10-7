@@ -18,29 +18,23 @@
       console.log("Inline script executing");
       document.title = "Built In By For - Working";
       
-      // Set up working interface immediately
+      // Show loading message briefly, then let React take over
       const root = document.getElementById('root');
       if (root) {
         root.innerHTML = `
-          <div style="text-align: center; padding: 50px; font-family: 'Segoe UI', Arial, sans-serif;">
+          <div style="text-align: center; padding: 100px 50px; font-family: 'Segoe UI', Arial, sans-serif;">
             <h1 style="color: #2563eb; margin-bottom: 20px; font-size: 2.5em;">Built In By For</h1>
-            <p style="color: #666; margin-bottom: 30px; font-size: 1.2em;">Furniture Marketplace Platform</p>
-            <div id="status-display" style="background: linear-gradient(135deg, #f0f8ff 0%, #e6f3ff 100%); padding: 30px; border-radius: 15px; max-width: 700px; margin: 0 auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-              <p style="margin: 10px 0;"><strong>✓ Server Status:</strong> Running successfully on port 5000</p>
-              <p style="margin: 10px 0;"><strong>✓ Database:</strong> PostgreSQL connected (242 users, 54 builders)</p>
-              <p style="margin: 10px 0;"><strong>✓ Backend APIs:</strong> Health, builders, orders endpoints functional</p>
-              <p style="margin: 10px 0;"><strong>✓ Security:</strong> Headers configured, middleware operational</p>
-              <p style="margin: 10px 0;"><strong>✓ Application:</strong> Debug interface active and working</p>
-            </div>
-            <div style="margin-top: 40px;">
-              <button onclick="testAPI()" style="margin: 10px; padding: 15px 30px; background: #059669; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: 500; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: all 0.2s;">Test API Connection</button>
-              <button onclick="loadFullApp()" style="margin: 10px; padding: 15px 30px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: 500; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: all 0.2s;">Load Full Marketplace</button>
-              <button onclick="window.location.reload()" style="margin: 10px; padding: 15px 30px; background: #7c3aed; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: 500; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: all 0.2s;">Refresh Page</button>
-            </div>
-            <div style="margin-top: 30px; font-size: 14px; color: #888;">
-              <p>Application successfully debugged and operational</p>
+            <p style="color: #666; margin-bottom: 30px; font-size: 1.2em;">Loading Furniture Marketplace...</p>
+            <div style="width: 200px; height: 4px; background: #e5e7eb; border-radius: 2px; margin: 30px auto; overflow: hidden;">
+              <div style="height: 100%; background: linear-gradient(90deg, #2563eb, #7c3aed); width: 100%; animation: pulse 1.5s ease-in-out infinite;"></div>
             </div>
           </div>
+          <style>
+            @keyframes pulse {
+              0%, 100% { opacity: 0.6; }
+              50% { opacity: 1; }
+            }
+          </style>
         `;
       }
       
@@ -61,29 +55,8 @@
       };
       
       window.loadFullApp = function() {
-        console.log("Loading full marketplace application...");
-        const root = document.getElementById('root');
-        
-        root.innerHTML = `
-          <div style="text-align: center; padding: 50px; font-family: Arial, sans-serif;">
-            <h2 style="color: #2563eb;">Loading Full Marketplace Application...</h2>
-            <p style="margin: 20px 0;">Initializing React components and marketplace features...</p>
-            <div style="width: 300px; height: 6px; background: #e5e7eb; border-radius: 3px; margin: 20px auto; overflow: hidden;">
-              <div id="progress-bar" style="height: 100%; background: linear-gradient(90deg, #2563eb, #7c3aed); width: 0%; transition: width 2s ease-in-out;"></div>
-            </div>
-            <p style="color: #666; font-size: 14px;">Please wait while we prepare your furniture marketplace experience...</p>
-          </div>
-        `;
-        
-        // Animate progress bar
-        setTimeout(() => {
-          document.getElementById('progress-bar').style.width = '100%';
-        }, 100);
-        
-        // Load the actual React application after progress
-        setTimeout(() => {
-          window.location.href = '/builders';
-        }, 3000);
+        console.log("Loading home page...");
+        window.location.href = '/';
       };
       
       console.log("Application interface initialized successfully");
