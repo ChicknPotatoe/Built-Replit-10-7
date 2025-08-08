@@ -14,6 +14,11 @@ import { promises as fs } from "fs";
 import OpenAI from "openai";
 import cookieParser from "cookie-parser";
 import { WebSocketManager } from "./websocket";
+import { AuditService, AuditActions } from "./services/audit-service";
+import { SecurityService, Permissions } from "./services/security-service";
+import { TwoFactorService } from "./services/two-factor-service";
+import { CacheService } from "./services/cache-service";
+import { performanceMonitoring, rateLimiting, securityHeaders, auditLogging } from "./middleware/performance-middleware";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
@@ -68,6 +73,11 @@ const audioUpload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Security middleware
+  app.use(securityHeaders);
+  app.use(performanceMonitoring);
+  app.use('/api/', rateLimiting(100, 60000)); // 100 requests per minute for API routes
+
   // Auth middleware
   setupAuth0Auth(app);
 
@@ -2902,6 +2912,310 @@ Only include items with similarity scores above 50. Sort by similarity descendin
     } catch (error) {
       console.error("Error fetching inventory:", error);
       res.status(500).json({ error: "Failed to fetch inventory" });
+    }
+  });
+
+  // ============= SECURITY & AUDIT ROUTES =============
+
+  // Two-Factor Authentication setup
+  app.post('/api/auth/2fa/setup', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      const userEmail = (req as any).user?.email;
+
+      if (!userId || !userEmail) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+
+      const setupData = await TwoFactorService.setup2FA(userId, userEmail);
+      
+      await AuditService.logAuditEvent({
+        userId,
+        action: 'TWO_FACTOR_SETUP_INITIATED',
+        resource: 'auth',
+        resourceId: userId.toString(),
+        severity: 'info',
+        ipAddress: req.ip,
+        sessionId: (req as any).sessionID,
+      });
+
+      res.json(setupData);
+    } catch (error) {
+      console.error('2FA setup error:', error);
+      res.status(500).json({ error: 'Failed to setup 2FA' });
+    }
+  });
+
+  // Enable 2FA after verification
+  app.post('/api/auth/2fa/enable', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      const { secret, token } = req.body;
+
+      if (!secret || !token) {
+        return res.status(400).json({ error: 'Secret and verification token required' });
+      }
+
+      const result = await TwoFactorService.enable2FA(userId, secret, token);
+      res.json(result);
+    } catch (error) {
+      console.error('2FA enable error:', error);
+      res.status(500).json({ error: error.message || 'Failed to enable 2FA' });
+    }
+  });
+
+  // Disable 2FA
+  app.post('/api/auth/2fa/disable', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      
+      await TwoFactorService.disable2FA(userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('2FA disable error:', error);
+      res.status(500).json({ error: 'Failed to disable 2FA' });
+    }
+  });
+
+  // Verify 2FA token during login (would be used by auth middleware)
+  app.post('/api/auth/2fa/verify', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      const { token, secret } = req.body;
+
+      const result = await TwoFactorService.verifyLogin2FA(
+        userId,
+        token,
+        secret,
+        req.ip || 'unknown'
+      );
+
+      res.json(result);
+    } catch (error) {
+      console.error('2FA verify error:', error);
+      res.status(500).json({ error: 'Failed to verify 2FA' });
+    }
+  });
+
+  // Get user's active sessions
+  app.get('/api/security/sessions', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      const sessions = await SecurityService.getUserSessions(userId);
+      res.json(sessions);
+    } catch (error) {
+      console.error('Sessions fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch sessions' });
+    }
+  });
+
+  // Terminate specific session
+  app.delete('/api/security/sessions/:sessionId', isAuthenticated, async (req, res) => {
+    try {
+      const sessionToken = req.params.sessionId;
+      await SecurityService.terminateSession(sessionToken);
+      
+      await AuditService.logAuditEvent({
+        userId: (req as any).user?.id,
+        action: 'SESSION_TERMINATED',
+        resource: 'security_sessions',
+        resourceId: sessionToken,
+        severity: 'info',
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Session termination error:', error);
+      res.status(500).json({ error: 'Failed to terminate session' });
+    }
+  });
+
+  // Terminate all sessions except current
+  app.post('/api/security/sessions/terminate-all', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      const currentSessionToken = (req as any).sessionID;
+      
+      await SecurityService.terminateAllUserSessions(userId, currentSessionToken);
+      
+      await AuditService.logAuditEvent({
+        userId,
+        action: 'ALL_SESSIONS_TERMINATED',
+        resource: 'security_sessions',
+        severity: 'warning',
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('All sessions termination error:', error);
+      res.status(500).json({ error: 'Failed to terminate sessions' });
+    }
+  });
+
+  // Admin route: Get audit logs
+  app.get('/api/admin/audit-logs', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      
+      // Check admin permissions
+      const hasPermission = await SecurityService.hasPermission(userId, Permissions.ADMIN_AUDIT_LOGS);
+      if (!hasPermission) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+
+      const { 
+        userId: filterUserId, 
+        action, 
+        resource, 
+        startDate, 
+        endDate, 
+        limit = 100, 
+        offset = 0 
+      } = req.query;
+
+      const logs = await AuditService.getAuditLogs({
+        userId: filterUserId ? parseInt(filterUserId as string) : undefined,
+        action: action as string,
+        resource: resource as string,
+        startDate: startDate ? new Date(startDate as string) : undefined,
+        endDate: endDate ? new Date(endDate as string) : undefined,
+        limit: parseInt(limit as string),
+        offset: parseInt(offset as string),
+      });
+
+      res.json(logs);
+    } catch (error) {
+      console.error('Audit logs fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch audit logs' });
+    }
+  });
+
+  // Admin route: Get security incidents
+  app.get('/api/admin/security-incidents', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      
+      // Check admin permissions
+      const hasPermission = await SecurityService.hasPermission(userId, Permissions.SECURITY_VIEW_INCIDENTS);
+      if (!hasPermission) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+
+      const { severity, status, limit = 50 } = req.query;
+
+      const incidents = await AuditService.getSecurityIncidents({
+        severity: severity as string,
+        status: status as string,
+        limit: parseInt(limit as string),
+      });
+
+      res.json(incidents);
+    } catch (error) {
+      console.error('Security incidents fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch security incidents' });
+    }
+  });
+
+  // Admin route: Assign role to user
+  app.post('/api/admin/users/:userId/roles', isAuthenticated, auditLogging('USER_ROLE_ASSIGN', 'user_roles'), async (req, res) => {
+    try {
+      const adminUserId = (req as any).user?.id;
+      const targetUserId = parseInt(req.params.userId);
+      const { roleId, expiresAt } = req.body;
+
+      // Check admin permissions
+      const hasPermission = await SecurityService.hasPermission(adminUserId, Permissions.USER_WRITE);
+      if (!hasPermission) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+
+      const assignment = await SecurityService.assignRole(
+        targetUserId,
+        roleId,
+        adminUserId,
+        expiresAt ? new Date(expiresAt) : undefined
+      );
+
+      res.json(assignment);
+    } catch (error) {
+      console.error('Role assignment error:', error);
+      res.status(500).json({ error: 'Failed to assign role' });
+    }
+  });
+
+  // Admin route: Remove role from user
+  app.delete('/api/admin/users/:userId/roles/:roleId', isAuthenticated, auditLogging('USER_ROLE_REMOVE', 'user_roles'), async (req, res) => {
+    try {
+      const adminUserId = (req as any).user?.id;
+      const targetUserId = parseInt(req.params.userId);
+      const roleId = parseInt(req.params.roleId);
+
+      // Check admin permissions
+      const hasPermission = await SecurityService.hasPermission(adminUserId, Permissions.USER_WRITE);
+      if (!hasPermission) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+
+      const result = await SecurityService.removeRole(targetUserId, roleId, adminUserId);
+      res.json(result);
+    } catch (error) {
+      console.error('Role removal error:', error);
+      res.status(500).json({ error: 'Failed to remove role' });
+    }
+  });
+
+  // Cache management endpoints
+  app.get('/api/admin/cache/stats', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      const hasPermission = await SecurityService.hasPermission(userId, Permissions.ADMIN_FULL);
+      if (!hasPermission) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+
+      const stats = await CacheService.getStats();
+      res.json(stats);
+    } catch (error) {
+      console.error('Cache stats error:', error);
+      res.status(500).json({ error: 'Failed to fetch cache stats' });
+    }
+  });
+
+  app.post('/api/admin/cache/clear', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.id;
+      const hasPermission = await SecurityService.hasPermission(userId, Permissions.ADMIN_FULL);
+      if (!hasPermission) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+
+      const { keys, tags } = req.body;
+
+      if (keys && Array.isArray(keys)) {
+        for (const key of keys) {
+          await CacheService.delete(key);
+        }
+      }
+
+      if (tags && Array.isArray(tags)) {
+        await CacheService.invalidateByTags(tags);
+      }
+
+      await AuditService.logAuditEvent({
+        userId,
+        action: 'CACHE_CLEARED',
+        resource: 'cache',
+        metadata: { keys, tags },
+        severity: 'info',
+        ipAddress: req.ip,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Cache clear error:', error);
+      res.status(500).json({ error: 'Failed to clear cache' });
     }
   });
 
