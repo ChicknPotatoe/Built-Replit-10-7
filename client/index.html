@@ -12,94 +12,39 @@
     <title>Built In By For - Furniture Marketplace</title>
   </head>
   <body>
-    <div id="root">
-      <!-- Built In By For Furniture Marketplace -->
-      <div style="min-height: 100vh; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); font-family: 'Playfair Display', serif;">
-        <!-- Header -->
-        <header style="background: white; border-bottom: 1px solid #e2e8f0; padding: 1rem 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-          <div style="max-width: 1200px; margin: 0 auto; padding: 0 2rem; display: flex; align-items: center; justify-content: space-between;">
-            <h1 style="font-size: 2rem; color: #1e40af; margin: 0; font-weight: 600;">Built In By For</h1>
-            <nav style="display: flex; gap: 2rem;">
-              <a href="/builders" style="color: #4b5563; text-decoration: none;">Browse Builders</a>
-              <a href="/marketplace/browse" style="color: #4b5563; text-decoration: none;">Browse Already Built</a>
-              <a href="/create-order" style="color: #4b5563; text-decoration: none;">Get It Built</a>
-            </nav>
-          </div>
-        </header>
-
-        <!-- Hero Section -->
-        <main style="padding: 4rem 2rem;">
-          <div style="max-width: 1200px; margin: 0 auto; text-align: center;">
-            <h2 style="font-size: 3.5rem; color: #1e40af; margin-bottom: 1.5rem; font-weight: 400;">
-              Custom Furniture, <em style="color: #059669;">Built by Local Craftspeople</em>
-            </h2>
-            
-            <p style="font-size: 1.25rem; color: #6b7280; margin-bottom: 3rem; max-width: 600px; margin: 0 auto 3rem;">
-              Connect with verified local furniture builders to create custom pieces, 
-              or browse already-built furniture from talented craftspeople in your area.
-            </p>
-
-            <!-- CTA Buttons -->
-            <div style="display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; margin-bottom: 4rem;">
-              <button onclick="window.location.href='/builders'" style="background: #1e40af; color: white; padding: 1rem 2rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; font-weight: 500; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: all 0.2s;">
-                Find Builders
-              </button>
-              
-              <button onclick="window.location.href='/marketplace/browse'" style="background: #059669; color: white; padding: 1rem 2rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; font-weight: 500; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: all 0.2s;">
-                Browse Ready-Made
-              </button>
-            </div>
-
-            <!-- Status Cards -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin: 4rem 0;">
-              <div style="background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0;">
-                <h3 style="color: #1e40af; margin-bottom: 1rem;">54+ Verified Builders</h3>
-                <p style="color: #6b7280; font-size: 0.9rem;">Local craftspeople ready to bring your furniture vision to life</p>
-              </div>
-              
-              <div style="background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0;">
-                <h3 style="color: #059669; margin-bottom: 1rem;">242+ Happy Customers</h3>
-                <p style="color: #6b7280; font-size: 0.9rem;">Satisfied customers with custom furniture pieces</p>
-              </div>
-              
-              <div style="background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0;">
-                <h3 style="color: #7c3aed; margin-bottom: 1rem;">Real-Time Tracking</h3>
-                <p style="color: #6b7280; font-size: 0.9rem;">Track your custom furniture from design to delivery</p>
-              </div>
-            </div>
-
-            <!-- Quick Access -->
-            <div style="background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; margin-top: 3rem;">
-              <h3 style="color: #374151; margin-bottom: 1.5rem;">Quick Access</h3>
-              <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-                <button onclick="window.location.href='/admin'" style="background: #6b7280; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem;">Admin Dashboard</button>
-                <button onclick="window.location.href='/orders'" style="background: #6b7280; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem;">View Orders</button>
-                <button onclick="window.location.href='/builder-dashboard'" style="background: #6b7280; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem;">Builder Dashboard</button>
-                <button onclick="testAPIConnection()" style="background: #dc2626; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem;">Test API</button>
-              </div>
-            </div>
-          </div>
-        </main>
-      </div>
-    </div>
-    
+    <div id="root"></div>
     <script>
-      function testAPIConnection() {
-        console.log("Testing API connection...");
-        fetch('/api/builders')
-          .then(response => response.json())
-          .then(data => {
-            alert(`✓ API Connection Successful!\n\nLoaded ${data.length} builders from database.\n\nBackend is fully operational.`);
-            console.log("API response:", data);
+      console.log("Inline script executing - testing basic JavaScript");
+      
+      // Test basic JS execution
+      document.addEventListener('DOMContentLoaded', function() {
+        console.log("DOM loaded");
+        
+        // Test if we can load the module
+        import('/src/main.tsx')
+          .then(() => {
+            console.log("Module loaded successfully");
           })
           .catch(error => {
-            alert(`❌ API Connection Failed: ${error.message}`);
-            console.error("API test failed:", error);
+            console.error("Module loading failed:", error);
+            
+            // Show error on page
+            const root = document.getElementById('root');
+            if (root) {
+              root.innerHTML = `
+                <div style="padding: 50px; font-family: Arial, sans-serif; text-align: center;">
+                  <h1 style="color: #dc2626;">Module Loading Blocked</h1>
+                  <p>Your original React application cannot load due to JavaScript execution being blocked.</p>
+                  <pre style="background: #f5f5f5; padding: 20px; border-radius: 5px; text-align: left; margin: 20px; font-size: 14px;">${error.message}</pre>
+                  <p><strong>This is preventing your furniture marketplace from displaying.</strong></p>
+                  <button onclick="location.reload()" style="background: #2563eb; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer;">Retry</button>
+                </div>
+              `;
+            }
           });
-      }
-      
-      console.log("Built In By For furniture marketplace loaded successfully");
+      });
     </script>
+    <script type="module" src="/src/main.tsx"></script>
     <!-- This is a replit script which adds a banner on the top of the page when opened in development mode outside the replit environment -->
     <script type="text/javascript" src="https://replit.com/public/js/replit-dev-banner.js"></script>
   </body>
