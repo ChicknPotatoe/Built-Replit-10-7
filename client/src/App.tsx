@@ -50,8 +50,6 @@ import { MobileNavigation } from "./components/mobile/mobile-navigation";
 import { useEffect } from "react";
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
-
   return (
     <Switch>
       {/* Landing page is always the home page for everyone */}

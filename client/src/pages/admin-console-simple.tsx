@@ -7,11 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { UnifiedHeader } from "@/components/unified-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Switch } from "@/components/ui/switch";
 import { 
   Search, User, Phone, Mail, Calendar, Package, 
   DollarSign, Star, MapPin, Clock, AlertCircle,
-  Shield, Users, ShoppingCart, BarChart3, Settings, Flag
+  Shield, Users, ShoppingCart, BarChart3
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -21,7 +20,7 @@ interface MockUser {
   email: string;
   firstName: string;
   lastName: string;
-  userType: string;
+  userType: "buyer" | "builder";
   profileImageUrl?: string;
 }
 
@@ -42,21 +41,12 @@ interface AdminSearchResult {
   averageOrderValue: number;
 }
 
-interface FeatureFlag {
-  id: number;
-  key: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-}
-
 export default function AdminConsole() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUser, setSelectedUser] = useState<AdminSearchResult | null>(null);
   const [searchType, setSearchType] = useState<"email" | "phone">("email");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [adminCredentials, setAdminCredentials] = useState({ username: "", password: "" });
-  const [activeTab, setActiveTab] = useState<"search" | "features">("search");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
@@ -161,36 +151,6 @@ export default function AdminConsole() {
     });
   };
 
-  // Fetch feature flags
-  const { data: featureFlagsData } = useQuery<{ flags: FeatureFlag[] }>({
-    queryKey: ["/api/feature-flags"],
-    enabled: isAuthenticated
-  });
-
-  const featureFlags = featureFlagsData?.flags || [];
-
-  const toggleFeatureFlagMutation = useMutation({
-    mutationFn: async ({ key, enabled }: { key: string; enabled: boolean }) => {
-      const res = await apiRequest("PUT", `/api/admin/feature-flags/${key}`, { enabled });
-      return res.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "Feature Flag Updated",
-        description: "The feature flag has been updated successfully",
-      });
-      // Refetch feature flags
-      window.location.reload();
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Update Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
   // If not authenticated, show login form
   if (!isAuthenticated) {
     return (
@@ -236,17 +196,6 @@ export default function AdminConsole() {
               >
                 {adminLoginMutation.isPending ? "Authenticating..." : "Access Admin Console"}
               </Button>
-              <div className="text-center pt-4">
-                <div className="text-sm text-gray-500 mb-2">Demo credentials:</div>
-                <div className="text-xs text-gray-400">Username: admin | Password: support2024</div>
-                <Button 
-                  variant="outline" 
-                  onClick={() => setLocation("/")}
-                  className="text-sm mt-3"
-                >
-                  ← Back to Home
-                </Button>
-              </div>
             </CardContent>
           </Card>
         </div>
@@ -254,6 +203,7 @@ export default function AdminConsole() {
     );
   }
 
+  // Main admin console interface
   return (
     <div className="min-h-screen bg-gray-50">
       <UnifiedHeader />
@@ -264,7 +214,7 @@ export default function AdminConsole() {
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Console</h1>
             <p className="text-gray-600">
-              Manage users, feature flags, and system configuration
+              Look up buyers and builders to view their order history and provide support
             </p>
           </div>
           <div className="flex gap-2">
@@ -288,31 +238,6 @@ export default function AdminConsole() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="mb-6 flex gap-2">
-          <Button
-            variant={activeTab === "search" ? "default" : "outline"}
-            onClick={() => setActiveTab("search")}
-            className="flex items-center gap-2"
-            data-testid="tab-user-search"
-          >
-            <Search className="h-4 w-4" />
-            User Search
-          </Button>
-          <Button
-            variant={activeTab === "features" ? "default" : "outline"}
-            onClick={() => setActiveTab("features")}
-            className="flex items-center gap-2"
-            data-testid="tab-feature-flags"
-          >
-            <Flag className="h-4 w-4" />
-            Manage Feature Flags
-          </Button>
-        </div>
-
-        {/* User Search Tab */}
-        {activeTab === "search" && (
-          <>
         {/* Search Section */}
         <Card className="mb-8">
           <CardHeader>
@@ -349,188 +274,142 @@ export default function AdminConsole() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-                  data-testid="input-search"
+                  data-testid="input-user-search"
                   className="flex-1"
                 />
-                <Button onClick={handleSearch} data-testid="button-search">
-                  <Search className="h-4 w-4" />
+                <Button 
+                  onClick={handleSearch} 
+                  disabled={!searchQuery.trim()}
+                  data-testid="button-search-submit"
+                >
+                  <Search className="h-4 w-4 mr-2" />
+                  Search
                 </Button>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* User Information */}
+        {/* User Details Section */}
         {selectedUser && (
-          <div className="space-y-6">
-            {/* User Overview */}
+          <div className="grid lg:grid-cols-3 gap-8">
+            {/* User Profile Card */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <User className="h-5 w-5" />
-                  User Overview
+                  User Profile
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex items-start gap-4 mb-6">
+                <div className="flex items-center gap-4 mb-6">
                   <Avatar className="h-16 w-16">
-                    <AvatarImage src={selectedUser.user.profileImageUrl || undefined} />
-                    <AvatarFallback className="text-lg">
-                      {selectedUser.user.firstName?.[0]}{selectedUser.user.lastName?.[0]}
+                    <AvatarImage src={selectedUser.user.profileImageUrl} />
+                    <AvatarFallback className="bg-blue-100 text-blue-600 text-lg">
+                      {selectedUser.user.firstName[0]}{selectedUser.user.lastName[0]}
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <h3 className="text-xl font-semibold mb-2">
+                    <h3 className="font-semibold text-lg">
                       {selectedUser.user.firstName} {selectedUser.user.lastName}
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-600">
-                      <p><strong>Email:</strong> {selectedUser.user.email}</p>
-                      <p><strong>User Type:</strong> 
-                        <Badge variant="secondary" className="ml-2">
-                          {selectedUser.user.userType}
-                        </Badge>
-                      </p>
-                    </div>
+                    <Badge variant={selectedUser.user.userType === "builder" ? "default" : "secondary"}>
+                      {selectedUser.user.userType}
+                    </Badge>
+                  </div>
+                </div>
+                
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-gray-500" />
+                    <span className="text-sm">{selectedUser.user.email}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-gray-500" />
+                    <span className="text-sm">User ID: {selectedUser.user.id}</span>
                   </div>
                 </div>
 
-                {/* Statistics */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="bg-blue-50 p-4 rounded-lg">
-                    <div className="flex items-center gap-2 mb-2">
-                      <ShoppingCart className="h-5 w-5 text-blue-600" />
-                      <span className="font-medium">Total Orders</span>
+                {/* Quick Stats */}
+                <div className="mt-6 pt-6 border-t">
+                  <h4 className="font-semibold mb-3">Account Summary</h4>
+                  <div className="grid grid-cols-1 gap-3">
+                    <div className="flex justify-between">
+                      <span className="text-sm text-gray-600">Total Orders</span>
+                      <span className="font-medium">{selectedUser.totalOrders}</span>
                     </div>
-                    <p className="text-2xl font-bold text-blue-700">{selectedUser.totalOrders}</p>
-                  </div>
-                  <div className="bg-green-50 p-4 rounded-lg">
-                    <div className="flex items-center gap-2 mb-2">
-                      <DollarSign className="h-5 w-5 text-green-600" />
-                      <span className="font-medium">Total Spent</span>
+                    <div className="flex justify-between">
+                      <span className="text-sm text-gray-600">Total Spent</span>
+                      <span className="font-medium">${selectedUser.totalSpent.toLocaleString()}</span>
                     </div>
-                    <p className="text-2xl font-bold text-green-700">
-                      ${selectedUser.totalSpent.toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="bg-purple-50 p-4 rounded-lg">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Star className="h-5 w-5 text-purple-600" />
-                      <span className="font-medium">Avg Order Value</span>
+                    <div className="flex justify-between">
+                      <span className="text-sm text-gray-600">Average Order</span>
+                      <span className="font-medium">${selectedUser.averageOrderValue.toLocaleString()}</span>
                     </div>
-                    <p className="text-2xl font-bold text-purple-700">
-                      ${selectedUser.averageOrderValue.toLocaleString()}
-                    </p>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Order History */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Package className="h-5 w-5" />
-                  Order History
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {selectedUser.orders.map((order) => (
-                    <div key={order.id} className="border border-gray-200 rounded-lg p-4">
-                      <div className="flex justify-between items-start mb-2">
-                        <h4 className="font-semibold">{order.title}</h4>
-                        <Badge 
-                          variant={order.status === "completed" ? "default" : "secondary"}
-                        >
-                          {order.status.replace("_", " ")}
-                        </Badge>
+            {/* Orders History */}
+            <div className="lg:col-span-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <ShoppingCart className="h-5 w-5" />
+                    Order History
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {selectedUser.orders.map((order) => (
+                      <div key={order.id} className="border rounded-lg p-4">
+                        <div className="flex justify-between items-start mb-3">
+                          <div>
+                            <h4 className="font-semibold">{order.title}</h4>
+                            <p className="text-sm text-gray-600">{order.description}</p>
+                          </div>
+                          <Badge variant={
+                            order.status === "completed" ? "default" : 
+                            order.status === "in_progress" ? "secondary" : "outline"
+                          }>
+                            {order.status.replace("_", " ")}
+                          </Badge>
+                        </div>
+                        
+                        <div className="flex justify-between items-center text-sm">
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-1">
+                              <DollarSign className="h-4 w-4 text-gray-500" />
+                              <span>{order.budget}</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Calendar className="h-4 w-4 text-gray-500" />
+                              <span>{order.createdAt}</span>
+                            </div>
+                          </div>
+                          <Button variant="outline" size="sm">
+                            View Details
+                          </Button>
+                        </div>
                       </div>
-                      <p className="text-gray-600 text-sm mb-2">{order.description}</p>
-                      <div className="flex gap-4 text-sm text-gray-500">
-                        <span className="flex items-center gap-1">
-                          <DollarSign className="h-4 w-4" />
-                          {order.budget}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Calendar className="h-4 w-4" />
-                          {order.createdAt}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 
-        {/* No User Selected State */}
+        {/* Empty State */}
         {!selectedUser && (
           <Card>
             <CardContent className="text-center py-12">
-              <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No User Selected</h3>
+              <Search className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Search for a User</h3>
               <p className="text-gray-600">
                 Search for a user by email or phone number to view their information and order history.
               </p>
-            </CardContent>
-          </Card>
-        )}
-          </>
-        )}
-
-        {/* Feature Flags Management Tab */}
-        {activeTab === "features" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Settings className="h-5 w-5" />
-                Feature Flags Management
-              </CardTitle>
-              <p className="text-sm text-gray-600">
-                Control which features are enabled across the platform
-              </p>
-            </CardHeader>
-            <CardContent>
-              {featureFlags.length === 0 ? (
-                <div className="text-center py-8">
-                  <Flag className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Feature Flags</h3>
-                  <p className="text-gray-600">
-                    No feature flags are currently configured.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {featureFlags.map((flag: FeatureFlag) => (
-                    <div 
-                      key={flag.id}
-                      className="flex items-center justify-between p-4 border rounded-lg"
-                    >
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3">
-                          <h4 className="font-medium text-gray-900">{flag.name}</h4>
-                          <Badge variant={flag.enabled ? "default" : "secondary"}>
-                            {flag.enabled ? "Enabled" : "Disabled"}
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-gray-600 mt-1">{flag.description}</p>
-                        <p className="text-xs text-gray-400 mt-1">Key: {flag.key}</p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <Switch
-                          checked={flag.enabled}
-                          onCheckedChange={(enabled) => 
-                            toggleFeatureFlagMutation.mutate({ key: flag.key, enabled })
-                          }
-                          disabled={toggleFeatureFlagMutation.isPending}
-                          data-testid={`switch-feature-flag-${flag.key}`}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </CardContent>
           </Card>
         )}
