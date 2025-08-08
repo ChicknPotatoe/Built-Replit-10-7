@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { UnifiedHeader } from "@/components/unified-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Switch } from "@/components/ui/switch";
 import { 
   Search, User, Phone, Mail, Calendar, Package, 
   DollarSign, Star, MapPin, Clock, AlertCircle,
-  Shield, Users, ShoppingCart, BarChart3
+  Shield, Users, ShoppingCart, BarChart3, Settings, Flag
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -41,12 +42,21 @@ interface AdminSearchResult {
   averageOrderValue: number;
 }
 
+interface FeatureFlag {
+  id: number;
+  key: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+}
+
 export default function AdminConsole() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUser, setSelectedUser] = useState<AdminSearchResult | null>(null);
   const [searchType, setSearchType] = useState<"email" | "phone">("email");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [adminCredentials, setAdminCredentials] = useState({ username: "", password: "" });
+  const [activeTab, setActiveTab] = useState<"search" | "features">("search");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
@@ -55,8 +65,11 @@ export default function AdminConsole() {
     const adminAuth = localStorage.getItem('adminAuthenticated');
     if (adminAuth === 'true') {
       setIsAuthenticated(true);
+    } else {
+      // Redirect to /admin if not authenticated
+      setLocation('/admin');
     }
-  }, []);
+  }, [setLocation]);
 
   // Admin login function
   const adminLoginMutation = useMutation({
@@ -148,6 +161,36 @@ export default function AdminConsole() {
     });
   };
 
+  // Fetch feature flags
+  const { data: featureFlagsData } = useQuery({
+    queryKey: ["/api/feature-flags"],
+    enabled: isAuthenticated
+  });
+
+  const featureFlags = featureFlagsData?.flags || [];
+
+  const toggleFeatureFlagMutation = useMutation({
+    mutationFn: async ({ key, enabled }: { key: string; enabled: boolean }) => {
+      const res = await apiRequest("PUT", `/api/admin/feature-flags/${key}`, { enabled });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Feature Flag Updated",
+        description: "The feature flag has been updated successfully",
+      });
+      // Refetch feature flags
+      window.location.reload();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Update Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   // If not authenticated, show login form
   if (!isAuthenticated) {
     return (
@@ -221,7 +264,7 @@ export default function AdminConsole() {
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Console</h1>
             <p className="text-gray-600">
-              Look up buyers and builders to view their order history and provide support
+              Manage users, feature flags, and system configuration
             </p>
           </div>
           <div className="flex gap-2">
@@ -245,6 +288,31 @@ export default function AdminConsole() {
           </div>
         </div>
 
+        {/* Navigation Tabs */}
+        <div className="mb-6 flex gap-2">
+          <Button
+            variant={activeTab === "search" ? "default" : "outline"}
+            onClick={() => setActiveTab("search")}
+            className="flex items-center gap-2"
+            data-testid="tab-user-search"
+          >
+            <Search className="h-4 w-4" />
+            User Search
+          </Button>
+          <Button
+            variant={activeTab === "features" ? "default" : "outline"}
+            onClick={() => setActiveTab("features")}
+            className="flex items-center gap-2"
+            data-testid="tab-feature-flags"
+          >
+            <Flag className="h-4 w-4" />
+            Manage Feature Flags
+          </Button>
+        </div>
+
+        {/* User Search Tab */}
+        {activeTab === "search" && (
+          <>
         {/* Search Section */}
         <Card className="mb-8">
           <CardHeader>
@@ -405,6 +473,64 @@ export default function AdminConsole() {
               <p className="text-gray-600">
                 Search for a user by email or phone number to view their information and order history.
               </p>
+            </CardContent>
+          </Card>
+        )}
+          </>
+        )}
+
+        {/* Feature Flags Management Tab */}
+        {activeTab === "features" && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Feature Flags Management
+              </CardTitle>
+              <p className="text-sm text-gray-600">
+                Control which features are enabled across the platform
+              </p>
+            </CardHeader>
+            <CardContent>
+              {featureFlags.length === 0 ? (
+                <div className="text-center py-8">
+                  <Flag className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Feature Flags</h3>
+                  <p className="text-gray-600">
+                    No feature flags are currently configured.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {featureFlags.map((flag: FeatureFlag) => (
+                    <div 
+                      key={flag.id}
+                      className="flex items-center justify-between p-4 border rounded-lg"
+                    >
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          <h4 className="font-medium text-gray-900">{flag.name}</h4>
+                          <Badge variant={flag.enabled ? "default" : "secondary"}>
+                            {flag.enabled ? "Enabled" : "Disabled"}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-gray-600 mt-1">{flag.description}</p>
+                        <p className="text-xs text-gray-400 mt-1">Key: {flag.key}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Switch
+                          checked={flag.enabled}
+                          onCheckedChange={(enabled) => 
+                            toggleFeatureFlagMutation.mutate({ key: flag.key, enabled })
+                          }
+                          disabled={toggleFeatureFlagMutation.isPending}
+                          data-testid={`switch-feature-flag-${flag.key}`}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

@@ -85,6 +85,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin endpoint to update feature flags
+  app.put('/api/admin/feature-flags/:key', async (req, res) => {
+    try {
+      const flagKey = req.params.key;
+      const { enabled } = req.body;
+      
+      if (typeof enabled !== 'boolean') {
+        return res.status(400).json({ error: 'enabled must be a boolean' });
+      }
+      
+      const updatedFlag = await storage.updateFeatureFlag(flagKey, enabled);
+      res.json(updatedFlag);
+    } catch (error) {
+      console.error('Error updating feature flag:', error);
+      res.status(500).json({ error: 'Failed to update feature flag' });
+    }
+  });
+
   // Video serving route
   app.get('/attached_assets/:filename', (req, res) => {
     const filename = req.params.filename;
