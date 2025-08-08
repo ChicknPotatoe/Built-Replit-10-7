@@ -129,7 +129,7 @@ export default function AdminConsole() {
         firstName: "John",
         lastName: "Doe",
         userType: "buyer",
-        profileImageUrl: null
+        profileImageUrl: undefined
       },
       orders: [
         {
@@ -162,7 +162,7 @@ export default function AdminConsole() {
   };
 
   // Fetch feature flags
-  const { data: featureFlagsData } = useQuery({
+  const { data: featureFlagsData } = useQuery<{ flags: FeatureFlag[] }>({
     queryKey: ["/api/feature-flags"],
     enabled: isAuthenticated
   });
