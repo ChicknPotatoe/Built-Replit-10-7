@@ -41,9 +41,7 @@ export function UnifiedHeader() {
             </Link>
             <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get It Built</a>
             <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Explore Builders</a>
-            <Link href="/enhanced-communication">
-              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Communication Suite</span>
-            </Link>
+
 
             {user?.userType === "builder" && (
               <>
@@ -92,9 +90,7 @@ export function UnifiedHeader() {
                     </Link>
                     <a href="#what-do-you-need" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Get It Built</a>
                     <a href="#builders" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Browse Builders</a>
-                    <Link href="/enhanced-communication" onClick={() => setMobileMenuOpen(false)}>
-                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Communication Suite</span>
-                    </Link>
+
 
                     {user?.userType === "builder" && (
                       <>

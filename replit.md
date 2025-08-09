@@ -11,6 +11,7 @@ Logo style: "Built in by for" with cursive treatment for "in by for", avoiding h
 Typography preference: Classy, refined fonts (Playfair Display + Source Sans Pro)
 Color preference: Natural, subtle tones with less bold contrast
 UI preference: Condensed, subtle interfaces - not too big or aggressive, centered layouts, accessible but understated buttons
+Navigation policy: NEVER add navigation items unless specifically told to do so
 Request: Continue implementing all features systematically before review
 
 ## System Architecture
