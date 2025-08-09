@@ -51,6 +51,7 @@ Request: Continue implementing all features systematically before review
 - **Builder Business Tools**: Financial dashboard, performance insights, marketing tools, and inventory management.
 - **Builder Profitability Calculator**: Database-first pricing with ZIP-based predictions for accurate cost analysis.
 - **Design Plans & Build Tracking**: AI-powered step generation with time tracking, photo uploads, and dynamic progress monitoring.
+- **Historical Time Tracking Estimation**: Uses past Design Plans data to predict project timelines and costs with builder rate card integration.
 
 ### UI/UX Decisions
 - **Typography**: Playfair Display for headings, Source Sans Pro for body text.

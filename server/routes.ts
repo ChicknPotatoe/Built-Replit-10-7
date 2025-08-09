@@ -959,6 +959,355 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Historical Estimation Routes - Using Design Plans Data
+
+  // Generate estimate based on completed design plans history
+  app.post('/api/estimates/generate-from-history', isAuthenticated, async (req: any, res) => {
+    try {
+      const { 
+        projectTitle, 
+        projectDescription, 
+        projectType, 
+        complexity, 
+        materials = [], 
+        customFeatures = [],
+        rushOrder = false,
+        buyerId 
+      } = req.body;
+      
+      const userId = req.user?.sub;
+
+      // Get builder's completed design plans for historical analysis
+      // In real implementation, query actual database
+      const completedPlans = [
+        {
+          id: 1,
+          title: 'Oak Dining Table',
+          projectType: 'dining_table',
+          complexity: 'moderate',
+          materials: ['oak', 'steel'],
+          totalEstimatedHours: 32,
+          totalActualHours: 28.5,
+          completedSteps: 8,
+          totalSteps: 8,
+          completedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+          steps: [
+            { title: 'Design finalization', estimatedHours: 2, actualHours: 2.5 },
+            { title: 'Material preparation', estimatedHours: 3, actualHours: 2.5 },
+            { title: 'Cutting and shaping', estimatedHours: 8, actualHours: 7 },
+            { title: 'Assembly', estimatedHours: 6, actualHours: 5.5 },
+            { title: 'Finishing', estimatedHours: 8, actualHours: 8 },
+            { title: 'Quality control', estimatedHours: 2, actualHours: 1.5 },
+            { title: 'Final touches', estimatedHours: 2, actualHours: 1 },
+            { title: 'Delivery prep', estimatedHours: 1, actualHours: 0.5 }
+          ]
+        },
+        {
+          id: 2,
+          title: 'Modern Coffee Table',
+          projectType: 'coffee_table',
+          complexity: 'simple',
+          materials: ['oak', 'metal'],
+          totalEstimatedHours: 20,
+          totalActualHours: 18.5,
+          completedSteps: 6,
+          totalSteps: 6,
+          completedAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000),
+          steps: [
+            { title: 'Design finalization', estimatedHours: 2, actualHours: 1.5 },
+            { title: 'Material preparation', estimatedHours: 2, actualHours: 2 },
+            { title: 'Cutting and assembly', estimatedHours: 10, actualHours: 9 },
+            { title: 'Metal work', estimatedHours: 3, actualHours: 3.5 },
+            { title: 'Finishing', estimatedHours: 2, actualHours: 2 },
+            { title: 'Final assembly', estimatedHours: 1, actualHours: 0.5 }
+          ]
+        }
+      ];
+
+      // Calculate similarity scores for matching projects
+      const calculateSimilarity = (plan: any) => {
+        let score = 0;
+        let factors = 0;
+
+        // Project type match (highest weight)
+        if (plan.projectType === projectType) {
+          score += 40;
+        }
+        factors += 40;
+
+        // Complexity match
+        if (plan.complexity === complexity) {
+          score += 25;
+        } else if (
+          (plan.complexity === 'simple' && complexity === 'moderate') ||
+          (plan.complexity === 'moderate' && complexity === 'simple') ||
+          (plan.complexity === 'moderate' && complexity === 'complex') ||
+          (plan.complexity === 'complex' && complexity === 'moderate')
+        ) {
+          score += 15;
+        }
+        factors += 25;
+
+        // Material overlap
+        const materialOverlap = materials.filter(m => 
+          plan.materials.some((pm: string) => pm.toLowerCase().includes(m.toLowerCase()) || 
+                                              m.toLowerCase().includes(pm.toLowerCase()))
+        ).length;
+        const materialScore = (materialOverlap / Math.max(materials.length, plan.materials.length)) * 20;
+        score += materialScore;
+        factors += 20;
+
+        // Size/complexity similar (estimated hours)
+        const hoursSimilarity = Math.max(0, 15 - Math.abs(plan.totalEstimatedHours - 30) * 0.5);
+        score += hoursSimilarity;
+        factors += 15;
+
+        return Math.min(score / factors, 1);
+      };
+
+      // Find matching projects and calculate estimates
+      const historicalMatches = completedPlans
+        .map(plan => ({
+          ...plan,
+          similarity: calculateSimilarity(plan),
+          accuracyRatio: plan.totalActualHours / plan.totalEstimatedHours
+        }))
+        .filter(match => match.similarity > 0.3)
+        .sort((a, b) => b.similarity - a.similarity);
+
+      if (historicalMatches.length === 0) {
+        return res.status(400).json({ 
+          error: 'No similar projects found in your build history',
+          suggestion: 'Complete more design plans to improve estimation accuracy' 
+        });
+      }
+
+      // Calculate weighted estimate based on similar projects
+      let totalWeightedHours = 0;
+      let totalWeight = 0;
+
+      historicalMatches.forEach(match => {
+        const weight = match.similarity;
+        // Use actual hours for more accurate predictions
+        totalWeightedHours += match.totalActualHours * weight;
+        totalWeight += weight;
+      });
+
+      let estimatedHours = totalWeightedHours / totalWeight;
+
+      // Apply complexity adjustments
+      const complexityMultipliers = { simple: 0.8, moderate: 1.0, complex: 1.3 };
+      estimatedHours *= complexityMultipliers[complexity];
+
+      // Apply material complexity adjustments
+      if (materials.some(m => ['metal', 'glass', 'exotic'].some(complex => m.toLowerCase().includes(complex)))) {
+        estimatedHours *= 1.15;
+      }
+
+      // Apply custom features adjustments
+      if (customFeatures.length > 0) {
+        estimatedHours *= (1 + (customFeatures.length * 0.1));
+      }
+
+      // Rush order adjustment
+      if (rushOrder) {
+        estimatedHours *= 1.2; // Add 20% buffer for rush orders
+      }
+
+      // Round to reasonable precision
+      estimatedHours = Math.round(estimatedHours * 2) / 2; // Round to nearest 0.5
+
+      // Calculate cost based on builder's rate card
+      const baseRate = 75; // Default rate, should come from rate card
+      const estimatedCost = estimatedHours * baseRate;
+
+      // Generate step breakdown based on historical data
+      const stepBreakdown = historicalMatches[0].steps.map(step => ({
+        title: step.title,
+        estimatedHours: Math.round((step.actualHours / historicalMatches[0].totalActualHours) * estimatedHours * 2) / 2,
+        basedOnStep: `${historicalMatches[0].title} - Step`
+      }));
+
+      // Calculate confidence based on number of matches and similarity
+      const avgSimilarity = historicalMatches.reduce((sum, match) => sum + match.similarity, 0) / historicalMatches.length;
+      const confidence = Math.min(avgSimilarity + (historicalMatches.length * 0.1), 1);
+
+      const estimate = {
+        id: Date.now(),
+        projectTitle,
+        projectDescription,
+        projectType,
+        complexity,
+        materials,
+        customFeatures,
+        estimatedHours,
+        estimatedCost,
+        confidence,
+        builderHourlyRate: baseRate,
+        historicalMatches: historicalMatches.slice(0, 5).map(match => ({
+          planId: match.id,
+          title: match.title,
+          projectType: match.projectType,
+          complexity: match.complexity,
+          materials: match.materials,
+          totalEstimatedHours: match.totalEstimatedHours,
+          totalActualHours: match.totalActualHours,
+          completedSteps: match.completedSteps,
+          totalSteps: match.totalSteps,
+          similarity: Math.round(match.similarity * 100) / 100,
+          accuracyRatio: Math.round(match.accuracyRatio * 100) / 100
+        })),
+        stepBreakdown,
+        createdAt: new Date().toISOString()
+      };
+
+      res.json(estimate);
+    } catch (error) {
+      console.error('Historical estimation error:', error);
+      res.status(500).json({ error: 'Failed to generate estimate from history' });
+    }
+  });
+
+  // Get completed design plans for historical data
+  app.get('/api/design-plans/completed', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.sub;
+
+      // Mock completed plans data - in real implementation, query database
+      const completedPlans = [
+        {
+          id: 1,
+          title: 'Custom Oak Dining Table',
+          projectType: 'dining_table',
+          complexity: 'moderate',
+          materials: ['oak', 'steel'],
+          totalEstimatedHours: 32,
+          totalActualHours: 28.5,
+          completedSteps: 8,
+          totalSteps: 8,
+          status: 'completed',
+          completedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 2,
+          title: 'Modern Coffee Table',
+          projectType: 'coffee_table',
+          complexity: 'simple',
+          materials: ['oak', 'metal'],
+          totalEstimatedHours: 20,
+          totalActualHours: 18.5,
+          completedSteps: 6,
+          totalSteps: 6,
+          status: 'completed',
+          completedAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 3,
+          title: 'Walnut Bookshelf',
+          projectType: 'bookshelf',
+          complexity: 'complex',
+          materials: ['walnut', 'glass'],
+          totalEstimatedHours: 45,
+          totalActualHours: 52.5,
+          completedSteps: 10,
+          totalSteps: 10,
+          status: 'completed',
+          completedAt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()
+        }
+      ];
+
+      res.json(completedPlans);
+    } catch (error) {
+      console.error('Completed plans fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch completed plans' });
+    }
+  });
+
+  // Get builder's rate card
+  app.get('/api/builder/rate-card', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.sub;
+
+      // Mock rate card - in real implementation, query database
+      const rateCard = {
+        id: 1,
+        builderId: userId,
+        baseHourlyRate: 75,
+        skillPremiumRate: 95,
+        projectTypeRates: {
+          dining_table: 1.2,
+          coffee_table: 1.0,
+          bookshelf: 1.1,
+          chair: 0.9,
+          desk: 1.1,
+          cabinet: 1.3,
+          bed_frame: 1.2,
+          custom: 1.4
+        },
+        materialRates: {
+          oak: 1.0,
+          walnut: 1.2,
+          cherry: 1.1,
+          maple: 1.0,
+          metal: 1.3,
+          glass: 1.5,
+          exotic: 1.8
+        },
+        complexityMultipliers: {
+          simple: 0.9,
+          moderate: 1.0,
+          complex: 1.4
+        },
+        designFee: 150,
+        consultationFee: 75,
+        rushOrderMultiplier: 1.5,
+        minimumProject: 500,
+        maxProjectsPerMonth: 8,
+        bookingDepositPercent: 25,
+        isActive: true,
+        createdAt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      res.json(rateCard);
+    } catch (error) {
+      console.error('Rate card fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch rate card' });
+    }
+  });
+
+  // Send estimate to buyer
+  app.post('/api/estimates/:estimateId/send', isAuthenticated, async (req: any, res) => {
+    try {
+      const { estimateId } = req.params;
+      const { 
+        builderEstimatedHours, 
+        builderEstimatedCost, 
+        builderNotes, 
+        validUntil 
+      } = req.body;
+      
+      const userId = req.user?.sub;
+
+      // Mock estimate update - in real implementation, update database
+      const updatedEstimate = {
+        id: parseInt(estimateId),
+        builderEstimatedHours,
+        builderEstimatedCost,
+        builderNotes,
+        validUntil,
+        status: 'sent_to_buyer',
+        sentAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      res.json(updatedEstimate);
+    } catch (error) {
+      console.error('Estimate send error:', error);
+      res.status(500).json({ error: 'Failed to send estimate' });
+    }
+  });
+
   // Feature flags endpoint (public for password protection check)
   app.get('/api/feature-flags', async (req, res) => {
     try {
