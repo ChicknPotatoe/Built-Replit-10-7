@@ -566,6 +566,399 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Design Plans and Step Tracking Routes
+
+  // Generate AI steps for a design plan
+  app.post('/api/design-plans/generate-steps', isAuthenticated, async (req: any, res) => {
+    try {
+      const { title, description, complexity, materials = [], specialRequirements } = req.body;
+
+      // AI-powered step generation (in real implementation, use OpenAI API)
+      const generateSteps = (title: string, complexity: string, materials: string[]) => {
+        // Mock AI generation - replace with actual OpenAI API call
+        const baseSteps = [
+          { title: 'Design finalization and measurements', description: 'Review design specifications, take precise measurements, and create detailed drawings', hours: 2 },
+          { title: 'Material preparation and selection', description: 'Source and prepare all required materials, check quality and specifications', hours: 3 },
+          { title: 'Initial cutting and shaping', description: 'Cut primary pieces to size and shape according to design specifications', hours: 6 },
+          { title: 'Joinery and assembly preparation', description: 'Create joints, dados, and prepare pieces for assembly', hours: 4 },
+          { title: 'Dry fitting and adjustments', description: 'Test fit all components, make necessary adjustments for perfect fit', hours: 2 },
+          { title: 'Sanding and surface preparation', description: 'Sand all surfaces progressively through grits, prepare for finishing', hours: 4 },
+          { title: 'Final assembly', description: 'Permanently assemble all components using appropriate adhesives and fasteners', hours: 3 },
+          { title: 'Finishing application', description: 'Apply stain, paint, or protective finish according to specifications', hours: 5 },
+          { title: 'Final inspection and touch-ups', description: 'Inspect completed piece, make final adjustments and touch-ups', hours: 2 },
+          { title: 'Packaging and delivery preparation', description: 'Carefully package item for safe transport to customer', hours: 1 }
+        ];
+
+        // Adjust based on complexity
+        const complexityMultipliers = { simple: 0.7, moderate: 1.0, complex: 1.5 };
+        const multiplier = complexityMultipliers[complexity as keyof typeof complexityMultipliers] || 1.0;
+
+        // Add material-specific steps
+        const materialSteps: Record<string, { title: string, description: string, hours: number }[]> = {
+          'metal': [{ title: 'Metalwork and welding', description: 'Cut, shape, and weld metal components', hours: 4 }],
+          'glass': [{ title: 'Glass cutting and installation', description: 'Cut glass to size and install with appropriate sealing', hours: 2 }],
+          'fabric': [{ title: 'Upholstery work', description: 'Cut and install fabric covering with proper padding', hours: 3 }]
+        };
+
+        let steps = baseSteps.map((step, index) => ({
+          stepNumber: index + 1,
+          title: step.title,
+          description: step.description,
+          estimatedHours: Math.round(step.hours * multiplier * 10) / 10
+        }));
+
+        // Add material-specific steps
+        let stepNumber = steps.length + 1;
+        for (const material of materials) {
+          const materialLower = material.toLowerCase();
+          for (const [key, materialSpecificSteps] of Object.entries(materialSteps)) {
+            if (materialLower.includes(key)) {
+              for (const materialStep of materialSpecificSteps) {
+                steps.push({
+                  stepNumber: stepNumber++,
+                  title: materialStep.title,
+                  description: materialStep.description,
+                  estimatedHours: Math.round(materialStep.hours * multiplier * 10) / 10
+                });
+              }
+            }
+          }
+        }
+
+        return steps;
+      };
+
+      const steps = generateSteps(title, complexity, materials);
+
+      res.json({ steps });
+    } catch (error) {
+      console.error('Step generation error:', error);
+      res.status(500).json({ error: 'Failed to generate steps' });
+    }
+  });
+
+  // Create a new design plan with steps
+  app.post('/api/design-plans', isAuthenticated, async (req: any, res) => {
+    try {
+      const { 
+        title, 
+        description, 
+        designImageUrl, 
+        totalEstimatedHours, 
+        aiGenerated, 
+        status = 'draft',
+        steps = []
+      } = req.body;
+      
+      const userId = req.oidc.user?.sub;
+
+      // Mock database save - in real implementation, save to database
+      const planId = Date.now();
+      const plan = {
+        id: planId,
+        title,
+        description,
+        designImageUrl,
+        builderId: userId,
+        buyerId: null,
+        orderId: null,
+        status,
+        totalEstimatedHours: parseFloat(totalEstimatedHours),
+        totalActualHours: 0,
+        estimatedCompletionDate: null,
+        actualCompletionDate: null,
+        aiGenerated: Boolean(aiGenerated),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        steps: steps.map((step: any, index: number) => ({
+          id: planId + index + 1,
+          planId: planId,
+          stepNumber: step.stepNumber,
+          title: step.title,
+          description: step.description,
+          estimatedHours: parseFloat(step.estimatedHours),
+          actualHours: 0,
+          status: 'pending',
+          startedAt: null,
+          completedAt: null,
+          notes: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          photos: [],
+          timeEntries: []
+        }))
+      };
+
+      res.json(plan);
+    } catch (error) {
+      console.error('Plan creation error:', error);
+      res.status(500).json({ error: 'Failed to create design plan' });
+    }
+  });
+
+  // Get all design plans for the authenticated user
+  app.get('/api/design-plans', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.oidc.user?.sub;
+
+      // Mock data - in real implementation, query database
+      const plans = [
+        {
+          id: 1,
+          title: 'Custom Oak Dining Table',
+          description: 'Large family dining table with traditional joinery',
+          status: 'in_progress',
+          totalEstimatedHours: 32,
+          totalActualHours: 18.5,
+          estimatedCompletionDate: null,
+          actualCompletionDate: null,
+          aiGenerated: true,
+          createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+          steps: [
+            { id: 1, status: 'completed' },
+            { id: 2, status: 'completed' },
+            { id: 3, status: 'in_progress' },
+            { id: 4, status: 'pending' },
+            { id: 5, status: 'pending' }
+          ]
+        },
+        {
+          id: 2,
+          title: 'Modern Coffee Table',
+          description: 'Sleek modern design with metal accents',
+          status: 'completed',
+          totalEstimatedHours: 20,
+          totalActualHours: 22,
+          estimatedCompletionDate: null,
+          actualCompletionDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          aiGenerated: true,
+          createdAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
+          steps: [
+            { id: 6, status: 'completed' },
+            { id: 7, status: 'completed' },
+            { id: 8, status: 'completed' },
+            { id: 9, status: 'completed' }
+          ]
+        }
+      ];
+
+      res.json(plans);
+    } catch (error) {
+      console.error('Plans fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch design plans' });
+    }
+  });
+
+  // Get a specific design plan with detailed steps
+  app.get('/api/design-plans/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.oidc.user?.sub;
+
+      // Mock detailed plan data - in real implementation, query database
+      const plan = {
+        id: parseInt(id),
+        title: 'Custom Oak Dining Table',
+        description: 'Large family dining table with traditional joinery techniques',
+        designImageUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=500',
+        status: 'in_progress',
+        totalEstimatedHours: 32,
+        totalActualHours: 18.5,
+        estimatedCompletionDate: null,
+        actualCompletionDate: null,
+        aiGenerated: true,
+        createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+        steps: [
+          {
+            id: 1,
+            stepNumber: 1,
+            title: 'Design finalization and measurements',
+            description: 'Review design specifications, take precise measurements, and create detailed drawings',
+            estimatedHours: 2,
+            actualHours: 2.5,
+            status: 'completed',
+            startedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString(),
+            completedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000 + 2.5 * 60 * 60 * 1000).toISOString(),
+            notes: 'Customer requested slight dimension changes',
+            photos: [
+              {
+                id: 1,
+                photoUrl: 'https://images.unsplash.com/photo-1581539250439-c96689b516dd?w=300',
+                caption: 'Initial measurements and sketches',
+                uploadedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString()
+              }
+            ]
+          },
+          {
+            id: 2,
+            stepNumber: 2,
+            title: 'Material preparation and selection',
+            description: 'Source and prepare all required materials, check quality and specifications',
+            estimatedHours: 3,
+            actualHours: 4,
+            status: 'completed',
+            startedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+            completedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000 + 4 * 60 * 60 * 1000).toISOString(),
+            notes: 'Found premium oak boards, took longer to select best pieces',
+            photos: [
+              {
+                id: 2,
+                photoUrl: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300',
+                caption: 'Selected oak boards',
+                uploadedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
+              }
+            ]
+          },
+          {
+            id: 3,
+            stepNumber: 3,
+            title: 'Initial cutting and shaping',
+            description: 'Cut primary pieces to size and shape according to design specifications',
+            estimatedHours: 6,
+            actualHours: 4,
+            status: 'in_progress',
+            startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+            completedAt: null,
+            notes: null,
+            photos: [],
+            activeTimeEntry: {
+              id: 1,
+              startTime: new Date(Date.now() - 30 * 60 * 1000).toISOString()
+            }
+          },
+          {
+            id: 4,
+            stepNumber: 4,
+            title: 'Joinery and assembly preparation',
+            description: 'Create joints, dados, and prepare pieces for assembly',
+            estimatedHours: 4,
+            actualHours: 0,
+            status: 'pending',
+            startedAt: null,
+            completedAt: null,
+            notes: null,
+            photos: []
+          },
+          {
+            id: 5,
+            stepNumber: 5,
+            title: 'Final assembly and finishing',
+            description: 'Assemble table and apply finish coats',
+            estimatedHours: 8,
+            actualHours: 0,
+            status: 'pending',
+            startedAt: null,
+            completedAt: null,
+            notes: null,
+            photos: []
+          }
+        ]
+      };
+
+      res.json(plan);
+    } catch (error) {
+      console.error('Plan fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch design plan' });
+    }
+  });
+
+  // Update a design plan step
+  app.patch('/api/design-plan-steps/:stepId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { stepId } = req.params;
+      const { status, notes, startedAt, completedAt } = req.body;
+
+      // Mock update - in real implementation, update database
+      const updatedStep = {
+        id: parseInt(stepId),
+        status,
+        notes,
+        startedAt,
+        completedAt,
+        updatedAt: new Date().toISOString()
+      };
+
+      res.json(updatedStep);
+    } catch (error) {
+      console.error('Step update error:', error);
+      res.status(500).json({ error: 'Failed to update step' });
+    }
+  });
+
+  // Time tracking for steps
+  app.post('/api/design-plan-steps/:stepId/time-tracking', isAuthenticated, async (req: any, res) => {
+    try {
+      const { stepId } = req.params;
+      const { action, description } = req.body;
+      const userId = req.oidc.user?.sub;
+
+      if (action === 'start') {
+        // Start timer
+        const timeEntry = {
+          id: Date.now(),
+          stepId: parseInt(stepId),
+          builderId: userId,
+          startTime: new Date().toISOString(),
+          endTime: null,
+          duration: null,
+          description,
+          createdAt: new Date().toISOString()
+        };
+        
+        res.json(timeEntry);
+      } else if (action === 'stop') {
+        // Stop timer and calculate duration
+        const mockStartTime = new Date(Date.now() - 2 * 60 * 60 * 1000); // 2 hours ago
+        const endTime = new Date();
+        const duration = (endTime.getTime() - mockStartTime.getTime()) / (1000 * 60 * 60); // hours
+        
+        const timeEntry = {
+          id: Date.now(),
+          stepId: parseInt(stepId),
+          builderId: userId,
+          startTime: mockStartTime.toISOString(),
+          endTime: endTime.toISOString(),
+          duration: Math.round(duration * 100) / 100,
+          description,
+          createdAt: new Date().toISOString()
+        };
+        
+        res.json(timeEntry);
+      }
+    } catch (error) {
+      console.error('Time tracking error:', error);
+      res.status(500).json({ error: 'Failed to track time' });
+    }
+  });
+
+  // Upload step photo
+  app.post('/api/design-plan-steps/:stepId/photos', isAuthenticated, upload.single('photo'), async (req: any, res) => {
+    try {
+      const { stepId } = req.params;
+      const { caption } = req.body;
+      const userId = req.oidc.user?.sub;
+
+      if (!req.file) {
+        return res.status(400).json({ error: 'No photo uploaded' });
+      }
+
+      // Mock photo save - in real implementation, save to storage and database
+      const photo = {
+        id: Date.now(),
+        stepId: parseInt(stepId),
+        photoUrl: `/uploads/${req.file.filename}`,
+        caption: caption || '',
+        uploadedBy: userId,
+        uploadedAt: new Date().toISOString()
+      };
+
+      res.json(photo);
+    } catch (error) {
+      console.error('Photo upload error:', error);
+      res.status(500).json({ error: 'Failed to upload photo' });
+    }
+  });
+
   // Feature flags endpoint (public for password protection check)
   app.get('/api/feature-flags', async (req, res) => {
     try {

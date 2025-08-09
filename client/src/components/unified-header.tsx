@@ -51,6 +51,9 @@ export function UnifiedHeader() {
                 <Link href="/builder/profitability">
                   <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Profitability</span>
                 </Link>
+                <Link href="/design-plans">
+                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Design Plans</span>
+                </Link>
               </>
             )}
             {!isAuthenticated && (
@@ -99,6 +102,9 @@ export function UnifiedHeader() {
                         </Link>
                         <Link href="/builder/profitability" onClick={() => setMobileMenuOpen(false)}>
                           <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Profitability</span>
+                        </Link>
+                        <Link href="/design-plans" onClick={() => setMobileMenuOpen(false)}>
+                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Design Plans</span>
                         </Link>
                       </>
                     )}

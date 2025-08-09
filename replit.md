@@ -49,6 +49,8 @@ Request: Continue implementing all features systematically before review
 - **Enhanced Communication Suite**: Video calls, voice messages, file sharing, auto-quote generation, smart scheduling.
 - **Advanced Analytics**: Business intelligence dashboard with revenue tracking and performance metrics.
 - **Builder Business Tools**: Financial dashboard, performance insights, marketing tools, and inventory management.
+- **Builder Profitability Calculator**: Database-first pricing with ZIP-based predictions for accurate cost analysis.
+- **Design Plans & Build Tracking**: AI-powered step generation with time tracking, photo uploads, and dynamic progress monitoring.
 
 ### UI/UX Decisions
 - **Typography**: Playfair Display for headings, Source Sans Pro for body text.
