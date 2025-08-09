@@ -293,6 +293,279 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Builder Profitability Calculator Routes
+
+  // Calculate profitability for a project
+  app.post('/api/builder/calculate-profitability', isAuthenticated, async (req: any, res) => {
+    try {
+      const { 
+        projectName, 
+        builderZip, 
+        customerZip, 
+        estimatedHours, 
+        quotedPrice,
+        materials, 
+        complexity, 
+        rushOrder, 
+        customDesign 
+      } = req.body;
+      
+      // Helper function to get distance between zip codes (simplified)
+      const calculateDistance = (zip1: string, zip2: string) => {
+        // In real implementation, use mapping service API
+        const zipDistance = Math.abs(parseInt(zip1.slice(0, 2)) - parseInt(zip2.slice(0, 2))) * 50;
+        return Math.max(10, zipDistance); // minimum 10 miles
+      };
+
+      // Get labor rates based on builder location
+      const getLaborRate = (zip: string, complexity: string) => {
+        // Base rates by region (first 2 digits of ZIP)
+        const regionRates: Record<string, number> = {
+          '10': 85,  // NY area
+          '90': 95,  // CA area  
+          '30': 65,  // GA area
+          '60': 75,  // IL area
+          '75': 70,  // TX area
+        };
+        
+        const region = zip.slice(0, 2);
+        const baseRate = regionRates[region] || 65; // default rate
+        
+        // Complexity multipliers
+        const multipliers = { simple: 0.9, moderate: 1.0, complex: 1.3 };
+        const complexityMultiplier = multipliers[complexity as keyof typeof multipliers] || 1.0;
+        
+        return Math.round(baseRate * complexityMultiplier);
+      };
+
+      // Get material prices (database lookup with fallback to predictions)
+      const getMaterialCosts = async (materials: any[], builderZip: string) => {
+        const materialBreakdown = [];
+        let totalMaterialCost = 0;
+        
+        // Mock database lookup - in real implementation, query actual database
+        const mockMaterialPrices: Record<string, { price: number, source: 'database' | 'predicted' }> = {
+          'oak wood': { price: 8.5, source: 'database' },
+          'maple wood': { price: 7.2, source: 'database' },
+          'pine wood': { price: 4.8, source: 'database' },
+          'cabinet hardware': { price: 12.0, source: 'database' },
+          'wood stain': { price: 45.0, source: 'database' },
+          'polyurethane finish': { price: 38.0, source: 'database' }
+        };
+        
+        // Regional price adjustments based on ZIP
+        const getRegionalMultiplier = (zip: string) => {
+          const region = zip.slice(0, 2);
+          const multipliers: Record<string, number> = {
+            '10': 1.4,  // NY area - expensive
+            '90': 1.3,  // CA area - expensive
+            '30': 0.9,  // GA area - moderate
+            '60': 1.1,  // IL area - moderate
+            '75': 0.95, // TX area - moderate
+          };
+          return multipliers[region] || 1.0;
+        };
+        
+        const regionalMultiplier = getRegionalMultiplier(builderZip);
+        
+        for (const material of materials) {
+          let unitPrice: number;
+          let source: 'database' | 'predicted' = 'predicted';
+          
+          // Try database lookup first
+          const dbMatch = mockMaterialPrices[material.materialName.toLowerCase()];
+          if (dbMatch) {
+            unitPrice = dbMatch.price * regionalMultiplier;
+            source = 'database';
+          } else {
+            // Fallback to category-based prediction
+            const categoryPrices: Record<string, number> = {
+              'wood': 6.5,
+              'hardware': 8.0,
+              'finish': 40.0,
+              'fabric': 25.0,
+              'metal': 15.0,
+              'glass': 12.0,
+              'other': 10.0
+            };
+            unitPrice = (categoryPrices[material.category] || 10.0) * regionalMultiplier;
+            source = 'predicted';
+          }
+          
+          const total = unitPrice * material.quantity;
+          totalMaterialCost += total;
+          
+          materialBreakdown.push({
+            material: material.materialName,
+            quantity: material.quantity,
+            unitPrice: Math.round(unitPrice * 100) / 100,
+            total: Math.round(total * 100) / 100,
+            source
+          });
+        }
+        
+        return { totalMaterialCost, materialBreakdown };
+      };
+
+      // Get delivery costs based on distance
+      const getDeliveryCosts = (builderZip: string, customerZip: string) => {
+        const distance = calculateDistance(builderZip, customerZip);
+        const baseRate = 75; // base delivery fee
+        const perMileRate = 2.5; // per mile rate
+        const total = baseRate + (distance * perMileRate);
+        
+        return {
+          distance,
+          baseRate,
+          perMileRate,
+          total: Math.round(total * 100) / 100,
+          source: 'predicted' as const
+        };
+      };
+
+      // Calculate material costs
+      const { totalMaterialCost, materialBreakdown } = await getMaterialCosts(materials, builderZip);
+      
+      // Calculate labor costs
+      const hourlyRate = getLaborRate(builderZip, complexity);
+      const laborCost = hourlyRate * estimatedHours;
+      
+      // Rush order and custom design adjustments
+      const rushMultiplier = rushOrder ? 1.5 : 1.0;
+      const customMultiplier = customDesign ? 1.2 : 1.0;
+      const adjustedLaborCost = laborCost * rushMultiplier * customMultiplier;
+      
+      // Calculate delivery costs  
+      const deliveryBreakdown = getDeliveryCosts(builderZip, customerZip);
+      
+      // Calculate overhead (15% of materials + labor)
+      const overheadCost = (totalMaterialCost + adjustedLaborCost) * 0.15;
+      
+      // Total costs
+      const totalCosts = totalMaterialCost + adjustedLaborCost + deliveryBreakdown.total + overheadCost;
+      
+      // Calculate profit
+      const grossProfit = quotedPrice - totalCosts;
+      const profitMargin = (grossProfit / quotedPrice) * 100;
+      
+      // Generate recommendations
+      const recommendations = [];
+      if (profitMargin < 15) {
+        recommendations.push('Consider increasing your quote - current margin is below industry standard');
+      }
+      if (profitMargin > 50) {
+        recommendations.push('Margin is very high - consider offering more value or competitive pricing');
+      }
+      if (deliveryBreakdown.distance > 100) {
+        recommendations.push('Long delivery distance - consider charging additional shipping fees');
+      }
+      if (rushOrder) {
+        recommendations.push('Rush order pricing applied - ensure timeline is achievable');
+      }
+      
+      // Calculate confidence based on data sources
+      const dbMaterials = materialBreakdown.filter(m => m.source === 'database').length;
+      const totalMaterials = materialBreakdown.length;
+      const baseConfidence = 70;
+      const dataConfidenceBonus = (dbMaterials / totalMaterials) * 20;
+      const confidence = Math.min(95, baseConfidence + dataConfidenceBonus);
+
+      const result = {
+        totalRevenue: quotedPrice,
+        costs: {
+          materials: Math.round(totalMaterialCost * 100) / 100,
+          labor: Math.round(adjustedLaborCost * 100) / 100,
+          delivery: deliveryBreakdown.total,
+          overhead: Math.round(overheadCost * 100) / 100,
+          total: Math.round(totalCosts * 100) / 100
+        },
+        grossProfit: Math.round(grossProfit * 100) / 100,
+        profitMargin: Math.round(profitMargin * 100) / 100,
+        breakdown: {
+          materialBreakdown,
+          laborBreakdown: {
+            hourlyRate,
+            hours: estimatedHours,
+            total: Math.round(adjustedLaborCost * 100) / 100,
+            source: 'predicted' as const
+          },
+          deliveryBreakdown
+        },
+        recommendations,
+        confidence: Math.round(confidence)
+      };
+
+      res.json(result);
+    } catch (error) {
+      console.error('Profitability calculation error:', error);
+      res.status(500).json({ error: 'Failed to calculate profitability' });
+    }
+  });
+
+  // Get material pricing data for a region
+  app.get('/api/builder/material-prices/:zipCode', isAuthenticated, async (req: any, res) => {
+    try {
+      const { zipCode } = req.params;
+      
+      // Mock material pricing data (in real implementation, query database)
+      const materialPrices = [
+        {
+          id: 1,
+          materialName: 'Oak Wood',
+          category: 'wood',
+          unit: 'board_foot',
+          pricePerUnit: 8.50,
+          supplier: 'Premium Lumber Co',
+          location: zipCode,
+          lastUpdated: new Date(),
+          quality: 'premium'
+        },
+        {
+          id: 2,
+          materialName: 'Maple Wood',
+          category: 'wood', 
+          unit: 'board_foot',
+          pricePerUnit: 7.20,
+          supplier: 'Local Wood Supply',
+          location: zipCode,
+          lastUpdated: new Date(),
+          quality: 'standard'
+        }
+        // ... more materials
+      ];
+      
+      res.json(materialPrices);
+    } catch (error) {
+      console.error('Material prices fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch material prices' });
+    }
+  });
+
+  // Get labor rates for a region
+  app.get('/api/builder/labor-rates/:zipCode', isAuthenticated, async (req: any, res) => {
+    try {
+      const { zipCode } = req.params;
+      
+      // Mock labor rate data (in real implementation, query database)
+      const laborRates = [
+        {
+          id: 1,
+          zipCode: zipCode,
+          region: 'Metropolitan Area',
+          averageHourlyRate: 75,
+          skillLevel: 'journeyman',
+          specialty: 'Custom Furniture',
+          lastUpdated: new Date()
+        }
+      ];
+      
+      res.json(laborRates);
+    } catch (error) {
+      console.error('Labor rates fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch labor rates' });
+    }
+  });
+
   // Feature flags endpoint (public for password protection check)
   app.get('/api/feature-flags', async (req, res) => {
     try {

@@ -46,9 +46,14 @@ export function UnifiedHeader() {
             </Link>
 
             {user?.userType === "builder" && (
-              <Link href="/builder/business-tools">
-                <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Business Tools</span>
-              </Link>
+              <>
+                <Link href="/builder/business-tools">
+                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Business Tools</span>
+                </Link>
+                <Link href="/builder/profitability">
+                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Profitability</span>
+                </Link>
+              </>
             )}
             {!isAuthenticated && (
               <span 
@@ -92,9 +97,14 @@ export function UnifiedHeader() {
                     </Link>
 
                     {user?.userType === "builder" && (
-                      <Link href="/builder/business-tools" onClick={() => setMobileMenuOpen(false)}>
-                        <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Business Tools</span>
-                      </Link>
+                      <>
+                        <Link href="/builder/business-tools" onClick={() => setMobileMenuOpen(false)}>
+                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Business Tools</span>
+                        </Link>
+                        <Link href="/builder/profitability" onClick={() => setMobileMenuOpen(false)}>
+                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Profitability</span>
+                        </Link>
+                      </>
                     )}
                   </nav>
 

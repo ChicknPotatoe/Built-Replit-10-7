@@ -45,6 +45,7 @@ import AISearchPage from "@/pages/ai-search";
 import AdminConsoleSimple from "@/pages/admin-console-simple";
 import AdminAnalytics from "@/pages/admin-analytics";
 import BuilderBusinessTools from "@/pages/builder-business-tools";
+import BuilderProfitability from "@/pages/builder-profitability";
 import EnhancedCommunication from "@/pages/enhanced-communication";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
@@ -92,6 +93,7 @@ function Router() {
       {/* <Route path="/admin-console" component={AdminConsoleSimple} /> */}
       {/* <Route path="/admin/analytics" component={AdminAnalytics} /> */}
       <Route path="/builder/business-tools" component={BuilderBusinessTools} />
+      <Route path="/builder/profitability" component={BuilderProfitability} />
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
 
       <Route path="/auth" component={AuthPage} />
