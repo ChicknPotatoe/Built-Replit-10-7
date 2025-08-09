@@ -41,6 +41,12 @@ export function UnifiedHeader() {
             </Link>
             <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get It Built</a>
             <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Explore Builders</a>
+            <Link href="/enhanced-communication">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Communication Suite</span>
+            </Link>
+            <Link href="/marketplace-expansion">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Marketplace+</span>
+            </Link>
             {user?.userType === "builder" && (
               <Link href="/builder/business-tools">
                 <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Business Tools</span>
@@ -83,6 +89,12 @@ export function UnifiedHeader() {
                     </Link>
                     <a href="#what-do-you-need" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Get It Built</a>
                     <a href="#builders" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Browse Builders</a>
+                    <Link href="/enhanced-communication" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Communication Suite</span>
+                    </Link>
+                    <Link href="/marketplace-expansion" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Marketplace+</span>
+                    </Link>
                     {user?.userType === "builder" && (
                       <Link href="/builder/business-tools" onClick={() => setMobileMenuOpen(false)}>
                         <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Business Tools</span>

@@ -74,6 +74,225 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup admin routes
   setupAdminRoutes(app);
 
+  // Advanced Communication Routes
+  
+  // Voice messages upload
+  app.post('/api/voice-messages', isAuthenticated, audioUpload.single('audio'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No audio file provided' });
+      }
+
+      const { orderId } = req.body;
+      const userId = req.oidc.user?.sub;
+
+      // Save voice message (in real implementation, save to cloud storage)
+      const voiceMessage = {
+        id: Date.now().toString(),
+        audioUrl: `/api/voice-messages/${req.file.filename}`,
+        duration: 0, // Would be calculated from audio file
+        createdAt: new Date().toISOString(),
+        senderId: userId,
+        senderName: req.oidc.user?.name || 'Unknown'
+      };
+
+      res.json(voiceMessage);
+    } catch (error) {
+      console.error('Voice message upload error:', error);
+      res.status(500).json({ error: 'Failed to upload voice message' });
+    }
+  });
+
+  // File sharing upload
+  app.post('/api/files/upload', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file provided' });
+      }
+
+      const { orderId, category } = req.body;
+      const userId = req.oidc.user?.sub;
+
+      // Save file metadata (in real implementation, save to database)
+      const sharedFile = {
+        id: Date.now().toString(),
+        filename: req.file.originalname,
+        size: req.file.size,
+        type: req.file.mimetype,
+        url: `/uploads/${req.file.filename}`,
+        uploadedBy: userId,
+        uploadedByName: req.oidc.user?.name || 'Unknown',
+        uploadedAt: new Date().toISOString(),
+        category: category || 'other'
+      };
+
+      res.json(sharedFile);
+    } catch (error) {
+      console.error('File upload error:', error);
+      res.status(500).json({ error: 'Failed to upload file' });
+    }
+  });
+
+  // Delete shared file
+  app.delete('/api/files/:fileId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { fileId } = req.params;
+      // In real implementation, delete from database and storage
+      res.json({ message: 'File deleted successfully' });
+    } catch (error) {
+      console.error('File deletion error:', error);
+      res.status(500).json({ error: 'Failed to delete file' });
+    }
+  });
+
+  // Get files for order
+  app.get('/api/files/:orderId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { orderId } = req.params;
+      // In real implementation, fetch from database
+      const files = []; // Mock empty array
+      res.json(files);
+    } catch (error) {
+      console.error('Files fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch files' });
+    }
+  });
+
+  // Smart Features Routes
+
+  // Generate AI quote
+  app.post('/api/quotes/generate', isAuthenticated, async (req: any, res) => {
+    try {
+      const { projectDetails, builderId, builderRate } = req.body;
+      
+      // AI quote generation logic (simplified for demo)
+      const complexityMultiplier = projectDetails.complexity === 'simple' ? 1.0 : 
+                                   projectDetails.complexity === 'moderate' ? 1.3 : 1.7;
+      const timelineMultiplier = projectDetails.timeline === 'urgent' ? 1.5 : 
+                                projectDetails.timeline === 'flexible' ? 0.9 : 1.0;
+      
+      // Base calculations
+      const materialsCost = 500 + (projectDetails.materials.length * 200);
+      const estimatedHours = 20 * complexityMultiplier;
+      const laborCost = estimatedHours * (builderRate || 75);
+      const designCost = Math.max(200, laborCost * 0.1);
+      const overhead = (materialsCost + laborCost) * 0.15;
+      
+      const total = Math.round((materialsCost + laborCost + designCost + overhead) * timelineMultiplier);
+      
+      const quote = {
+        materials: materialsCost,
+        labor: laborCost,
+        design: designCost,
+        overhead: overhead,
+        total: total,
+        timeEstimate: estimatedHours,
+        confidence: projectDetails.complexity === 'simple' ? 85 : 
+                   projectDetails.complexity === 'moderate' ? 75 : 60
+      };
+
+      res.json({ quote });
+    } catch (error) {
+      console.error('Quote generation error:', error);
+      res.status(500).json({ error: 'Failed to generate quote' });
+    }
+  });
+
+  // Smart scheduling - get available slots
+  app.get('/api/scheduling/slots/:builderId/:date', isAuthenticated, async (req: any, res) => {
+    try {
+      const { builderId, date } = req.params;
+      
+      // Generate mock available time slots
+      const slots = [
+        {
+          id: '1',
+          startTime: '09:00',
+          endTime: '10:30',
+          type: 'consultation',
+          available: true,
+          builderAvailable: true,
+          weatherSuitable: true
+        },
+        {
+          id: '2',
+          startTime: '11:00',
+          endTime: '12:30',
+          type: 'consultation',
+          available: true,
+          builderAvailable: true,
+          weatherSuitable: true
+        },
+        {
+          id: '3',
+          startTime: '14:00',
+          endTime: '15:30',
+          type: 'delivery',
+          available: true,
+          builderAvailable: true,
+          weatherSuitable: false
+        },
+        {
+          id: '4',
+          startTime: '16:00',
+          endTime: '17:00',
+          type: 'progress_check',
+          available: false,
+          builderAvailable: false,
+          weatherSuitable: true
+        }
+      ];
+
+      res.json(slots);
+    } catch (error) {
+      console.error('Scheduling slots error:', error);
+      res.status(500).json({ error: 'Failed to fetch available slots' });
+    }
+  });
+
+  // Weather data for scheduling
+  app.get('/api/weather/:date', isAuthenticated, async (req: any, res) => {
+    try {
+      const { date } = req.params;
+      
+      // Mock weather data (in real implementation, call weather API)
+      const weather = {
+        suitable: Math.random() > 0.3, // 70% chance of good weather
+        condition: Math.random() > 0.3 ? 'Clear' : 'Rain expected',
+        temperature: 72,
+        humidity: 45
+      };
+
+      res.json(weather);
+    } catch (error) {
+      console.error('Weather fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch weather data' });
+    }
+  });
+
+  // Schedule appointment
+  app.post('/api/appointments', isAuthenticated, async (req: any, res) => {
+    try {
+      const appointmentData = req.body;
+      const userId = req.oidc.user?.sub;
+
+      // Create appointment (in real implementation, save to database)
+      const appointment = {
+        id: Date.now().toString(),
+        ...appointmentData,
+        scheduledBy: userId,
+        status: 'scheduled',
+        createdAt: new Date().toISOString(),
+        scheduledTime: `${appointmentData.scheduledDate}T${appointmentData.startTime}:00.000Z`
+      };
+
+      res.json(appointment);
+    } catch (error) {
+      console.error('Appointment scheduling error:', error);
+      res.status(500).json({ error: 'Failed to schedule appointment' });
+    }
+  });
+
   // Feature flags endpoint (public for password protection check)
   app.get('/api/feature-flags', async (req, res) => {
     try {

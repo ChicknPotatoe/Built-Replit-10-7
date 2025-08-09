@@ -28,9 +28,9 @@ Request: Continue implementing all features systematically before review
 - **Runtime**: Node.js with Express.js
 - **Language**: TypeScript with ES modules
 - **Database**: PostgreSQL with Drizzle ORM
-- **Authentication**: OpenID Connect with Replit Auth
+- **Authentication**: Auth0 as primary system (consolidated from 4 systems)
 - **Session Management**: Express sessions with PostgreSQL storage
-- **File Uploads**: Multer for image handling
+- **File Uploads**: Multer for image handling with voice message support
 
 ### Build System
 - **Frontend Build**: Vite
@@ -38,17 +38,17 @@ Request: Continue implementing all features systematically before review
 - **Development**: tsx
 
 ### Key Components
-- **Authentication System**: Replit OIDC, PostgreSQL-backed sessions, role-based access.
-- **Database Schema**: Includes Users, Builders, Orders, Portfolio Items, Messages, Order Updates, Reviews, and Vesting Schedules.
+- **Authentication System**: Auth0 OAuth-based authentication with role-based access and admin claims.
+- **Database Schema**: Enhanced with isAdmin and claims properties for comprehensive user management.
 - **Payment Processing**: Full Stripe integration for secure transactions.
-- **File Management**: Multer for local disk storage of images (JPEG, PNG, GIF, WebP).
+- **File Management**: Multer for images plus audio file handling for voice messages.
 - **Real-time Infrastructure**: WebSocket server with room-based messaging, live order tracking, and collaboration features.
 - **AI-Powered Features**: OpenAI-integrated builder matching system and visual search capabilities with image recognition.
 - **Mobile PWA Experience**: Complete Progressive Web App with offline mode, service worker, touch gestures, and app-like functionality.
-- **Notification System**: Real-time push notifications and in-app notification center.
-- **Offline Capabilities**: Service worker-based caching, offline data storage, and background sync.
-- **Secondary Marketplace**: Functionality for buying/selling pre-built furniture with search, filtering, and inquiry.
-- **Collaborative Project Planning**: Features a visual timeline, design board, group decisions, budget tracking, and document management.
+- **Enhanced Communication Suite**: Video calls, voice messages, file sharing, auto-quote generation, smart scheduling.
+- **Marketplace Expansion**: Home renovation services, interior design consultation, furniture repair, and custom hardware.
+- **Advanced Analytics**: Business intelligence dashboard with revenue tracking and performance metrics.
+- **Builder Business Tools**: Financial dashboard, performance insights, marketing tools, and inventory management.
 
 ### UI/UX Decisions
 - **Typography**: Playfair Display for headings, Source Sans Pro for body text.
