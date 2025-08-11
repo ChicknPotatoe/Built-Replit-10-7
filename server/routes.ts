@@ -3,7 +3,7 @@ import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
-import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema } from "@shared/schema";
+import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema } from "@shared/schema";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
 import { AnalyticsService } from "./analyticsService";
@@ -1220,6 +1220,119 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Completed plans fetch error:', error);
       res.status(500).json({ error: 'Failed to fetch completed plans' });
+    }
+  });
+
+  // Makerspace verification routes
+  
+  // Submit makerspace verification request
+  app.post('/api/makerspace/verify', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.sub;
+      const verificationData = insertMakerspaceVerificationSchema.parse({
+        ...req.body,
+        userId
+      });
+
+      const verification = await storage.createMakerspaceVerification(verificationData);
+
+      // Create admin task for verification review
+      await storage.createAdminTask({
+        taskType: 'verify_makerspace',
+        title: `Makerspace Verification: ${verificationData.facilityName}`,
+        description: `Review makerspace verification request for ${verificationData.facilityName} located in ${verificationData.city}, ${verificationData.state}`,
+        priority: 'medium',
+        status: 'pending',
+        userId,
+        makerspaceVerificationId: verification.id,
+        metadata: {
+          facilityName: verificationData.facilityName,
+          city: verificationData.city,
+          state: verificationData.state,
+          businessEmail: verificationData.businessEmail
+        }
+      });
+
+      // Update user type to makerspace
+      await storage.updateUserType(userId, 'makerspace');
+
+      res.status(201).json(verification);
+    } catch (error) {
+      console.error('Makerspace verification submission error:', error);
+      res.status(500).json({ error: 'Failed to submit verification request' });
+    }
+  });
+
+  // Get user's makerspace verification status
+  app.get('/api/makerspace/verification-status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.sub;
+      const verification = await storage.getMakerspaceVerificationByUserId(userId);
+      
+      res.json(verification || { status: 'none' });
+    } catch (error) {
+      console.error('Verification status fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch verification status' });
+    }
+  });
+
+  // Get makerspace verification details (for admin or owner)
+  app.get('/api/makerspace/verification/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.sub;
+      const verificationId = parseInt(req.params.id);
+      
+      const verification = await storage.getMakerspaceVerification(verificationId);
+      if (!verification) {
+        return res.status(404).json({ error: 'Verification not found' });
+      }
+
+      // Only allow access to verification owner or admin
+      const user = await storage.getUserByAuth0Id(userId);
+      if (verification.userId !== user?.id && !user?.isAdmin) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      res.json(verification);
+    } catch (error) {
+      console.error('Verification fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch verification' });
+    }
+  });
+
+  // Update makerspace verification request (for applicant)
+  app.patch('/api/makerspace/verification/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.sub;
+      const verificationId = parseInt(req.params.id);
+      
+      const verification = await storage.getMakerspaceVerification(verificationId);
+      if (!verification) {
+        return res.status(404).json({ error: 'Verification not found' });
+      }
+
+      const user = await storage.getUserByAuth0Id(userId);
+      if (verification.userId !== user?.id) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      // Only allow updates if status is pending or rejected
+      if (!['pending', 'rejected'].includes(verification.status)) {
+        return res.status(400).json({ error: 'Cannot update verification in current status' });
+      }
+
+      const updateData = insertMakerspaceVerificationSchema.partial().parse(req.body);
+      // Reset status to pending if updating after rejection
+      if (verification.status === 'rejected') {
+        updateData.status = 'pending';
+      }
+
+      const updatedVerification = await storage.updateMakerspaceVerification(verificationId, updateData);
+
+      res.json(updatedVerification);
+    } catch (error) {
+      console.error('Verification update error:', error);
+      res.status(500).json({ error: 'Failed to update verification' });
     }
   });
 

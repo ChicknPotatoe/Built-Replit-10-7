@@ -15,6 +15,7 @@ import {
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { makerspaces } from "./makerspace-schema";
 
 // Session storage table - mandatory for Replit Auth
 export const sessions = pgTable(
@@ -35,7 +36,7 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  userType: varchar("user_type").notNull().default("buyer"), // "buyer" or "builder"
+  userType: varchar("user_type").notNull().default("buyer"), // "buyer", "builder", "supplier", or "makerspace"
   stripeCustomerId: varchar("stripe_customer_id"),
   isAdmin: boolean("is_admin").default(false), // Admin role flag
   password: varchar("password"), // For custom auth fallback (optional)
@@ -513,7 +514,7 @@ export const siteUsageLog = pgTable("site_usage_log", {
 // Admin Tasks - Track pending admin actions
 export const adminTasks = pgTable("admin_tasks", {
   id: serial("id").primaryKey(),
-  taskType: varchar("task_type", { length: 100 }).notNull(), // verify_builder, review_report, moderate_content, etc.
+  taskType: varchar("task_type", { length: 100 }).notNull(), // verify_builder, verify_makerspace, review_report, moderate_content, etc.
   title: varchar("title", { length: 200 }).notNull(),
   description: text("description"),
   priority: varchar("priority", { length: 20 }).default("medium").notNull(), // low, medium, high, urgent
@@ -522,6 +523,7 @@ export const adminTasks = pgTable("admin_tasks", {
   // Related entities
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }), // User involved in task
   builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }), // Builder involved in task
+  makerspaceVerificationId: integer("makerspace_verification_id").references(() => makerspaceVerifications.id, { onDelete: "cascade" }), // Makerspace verification involved in task
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }), // Order involved in task
   
   // Task management
@@ -571,6 +573,87 @@ export const usageAnalytics = pgTable("usage_analytics", {
   uniqueVisitors: integer("unique_visitors").default(0),
   
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Makerspace verification requests - For makerspaces to register and get verified
+export const makerspaceVerifications = pgTable("makerspace_verifications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  
+  // Basic information
+  facilityName: varchar("facility_name", { length: 200 }).notNull(),
+  description: text("description"),
+  
+  // Contact information
+  businessEmail: varchar("business_email").notNull(),
+  businessPhone: varchar("business_phone"),
+  websiteUrl: varchar("website_url"),
+  
+  // Location
+  address: text("address").notNull(),
+  city: varchar("city", { length: 100 }).notNull(),
+  state: varchar("state", { length: 50 }).notNull(),
+  zipCode: varchar("zip_code", { length: 20 }).notNull(),
+  latitude: decimal("latitude", { precision: 10, scale: 8 }),
+  longitude: decimal("longitude", { precision: 11, scale: 8 }),
+  
+  // Facility details
+  spaceSqFt: integer("space_sq_ft"),
+  foundedYear: integer("founded_year"),
+  hoursOperation: varchar("hours_operation"),
+  
+  // Membership and costs
+  monthlyCostMin: decimal("monthly_cost_min", { precision: 8, scale: 2 }),
+  monthlyCostMax: decimal("monthly_cost_max", { precision: 8, scale: 2 }),
+  hourlyRate: decimal("hourly_rate", { precision: 6, scale: 2 }),
+  dailyRate: decimal("daily_rate", { precision: 6, scale: 2 }),
+  
+  // Capabilities
+  woodworkingFocus: varchar("woodworking_focus", { 
+    enum: ['low', 'medium', 'high', 'very_high'] 
+  }).default('medium').notNull(),
+  cncAvailable: boolean("cnc_available").default(false),
+  access24_7: boolean("access_24_7").default(false),
+  storageAvailable: varchar("storage_available"),
+  safetyTrainingRequired: boolean("safety_training_required").default(true),
+  classesOffered: varchar("classes_offered"),
+  specialization: varchar("specialization"),
+  
+  // Equipment available
+  equipment: jsonb("equipment").$type<{
+    tableSaws: boolean;
+    jointers: boolean;
+    planers: boolean;
+    bandSaws: boolean;
+    dustCollection: boolean;
+    cncRouter: boolean;
+    laserCutter: boolean;
+    printer3D: boolean;
+    welding: boolean;
+    [key: string]: boolean;
+  }>(),
+  
+  // Verification documents
+  businessLicense: varchar("business_license"), // Document URL
+  insuranceCertificate: varchar("insurance_certificate"), // Document URL
+  facilityPhotos: jsonb("facility_photos").$type<string[]>(), // Array of photo URLs
+  
+  // Verification status
+  status: varchar("status", { 
+    enum: ['pending', 'under_review', 'verified', 'rejected'] 
+  }).default('pending').notNull(),
+  
+  // Admin review
+  reviewedBy: integer("reviewed_by").references(() => adminAccounts.id),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+  rejectionReason: text("rejection_reason"),
+  
+  // Associated makerspace (after approval)
+  makerspaceId: integer("makerspace_id").references(() => makerspaces.id),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 // Relations
@@ -897,6 +980,12 @@ export const adminActivityLogRelations = relations(adminActivityLog, ({ one }) =
   admin: one(adminAccounts, { fields: [adminActivityLog.adminId], references: [adminAccounts.id] }),
 }));
 
+export const makerspaceVerificationsRelations = relations(makerspaceVerifications, ({ one }) => ({
+  user: one(users, { fields: [makerspaceVerifications.userId], references: [users.id] }),
+  reviewer: one(adminAccounts, { fields: [makerspaceVerifications.reviewedBy], references: [adminAccounts.id] }),
+  makerspace: one(makerspaces, { fields: [makerspaceVerifications.makerspaceId], references: [makerspaces.id] }),
+}));
+
 // Schemas
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -1017,6 +1106,14 @@ export const insertUsageAnalyticsSchema = createInsertSchema(usageAnalytics).omi
   createdAt: true,
 });
 
+export const insertMakerspaceVerificationSchema = createInsertSchema(makerspaceVerifications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  reviewedAt: true,
+  makerspaceId: true,
+});
+
 // Admin types
 export type InsertAdminAccount = z.infer<typeof insertAdminAccountSchema>;
 export type AdminAccount = typeof adminAccounts.$inferSelect;
@@ -1036,6 +1133,9 @@ export type AdminTask = typeof adminTasks.$inferSelect;
 
 export type InsertUsageAnalytics = z.infer<typeof insertUsageAnalyticsSchema>;
 export type UsageAnalytics = typeof usageAnalytics.$inferSelect;
+
+export type InsertMakerspaceVerification = z.infer<typeof insertMakerspaceVerificationSchema>;
+export type MakerspaceVerification = typeof makerspaceVerifications.$inferSelect;
 
 // Points system relations
 export const pointsConfigurationRelations = relations(pointsConfiguration, ({ one }) => ({

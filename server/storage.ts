@@ -107,6 +107,14 @@ import {
   type InsertMaterialOrder,
   type MaterialOrderItem,
   type InsertMaterialOrderItem,
+  // Makerspace verification imports
+  makerspaceVerifications,
+  type MakerspaceVerification,
+  type InsertMakerspaceVerification,
+  // Admin system imports
+  adminTasks,
+  type AdminTask,
+  type InsertAdminTask,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, sql, like, or, inArray, ne } from "drizzle-orm";
@@ -309,6 +317,19 @@ export interface IStorage {
   updateMaterialOrder(id: string, order: Partial<InsertMaterialOrder>): Promise<MaterialOrder>;
   getMaterialOrderItems(orderId: string): Promise<MaterialOrderItem[]>;
   createMaterialOrderItem(item: InsertMaterialOrderItem): Promise<MaterialOrderItem>;
+
+  // Makerspace verification operations
+  createMakerspaceVerification(verification: InsertMakerspaceVerification): Promise<MakerspaceVerification>;
+  getMakerspaceVerification(id: number): Promise<MakerspaceVerification | undefined>;
+  getMakerspaceVerificationByUserId(userId: string): Promise<MakerspaceVerification | undefined>;
+  updateMakerspaceVerification(id: number, updates: Partial<InsertMakerspaceVerification>): Promise<MakerspaceVerification>;
+
+  // Admin task operations
+  createAdminTask(task: InsertAdminTask): Promise<AdminTask>;
+  
+  // User operations extensions
+  getUserByAuth0Id(auth0Id: string): Promise<User | undefined>;
+  updateUserType(auth0Id: string, userType: string): Promise<User>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2340,6 +2361,67 @@ export class DatabaseStorage implements IStorage {
       .where(eq(featureFlags.key, key))
       .returning();
     return flag;
+  }
+
+  // Makerspace verification operations
+  async createMakerspaceVerification(verification: InsertMakerspaceVerification): Promise<MakerspaceVerification> {
+    const [newVerification] = await db
+      .insert(makerspaceVerifications)
+      .values(verification)
+      .returning();
+    return newVerification;
+  }
+
+  async getMakerspaceVerification(id: number): Promise<MakerspaceVerification | undefined> {
+    const [verification] = await db
+      .select()
+      .from(makerspaceVerifications)
+      .where(eq(makerspaceVerifications.id, id));
+    return verification;
+  }
+
+  async getMakerspaceVerificationByUserId(userId: string): Promise<MakerspaceVerification | undefined> {
+    const [verification] = await db
+      .select()
+      .from(makerspaceVerifications)
+      .where(eq(makerspaceVerifications.userId, userId));
+    return verification;
+  }
+
+  async updateMakerspaceVerification(id: number, updates: Partial<InsertMakerspaceVerification>): Promise<MakerspaceVerification> {
+    const [updatedVerification] = await db
+      .update(makerspaceVerifications)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(makerspaceVerifications.id, id))
+      .returning();
+    return updatedVerification;
+  }
+
+  // Admin task operations
+  async createAdminTask(task: InsertAdminTask): Promise<AdminTask> {
+    const [newTask] = await db
+      .insert(adminTasks)
+      .values(task)
+      .returning();
+    return newTask;
+  }
+
+  // User operations extensions
+  async getUserByAuth0Id(auth0Id: string): Promise<User | undefined> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.auth0Id, auth0Id));
+    return user;
+  }
+
+  async updateUserType(auth0Id: string, userType: string): Promise<User> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ userType, updatedAt: new Date() })
+      .where(eq(users.auth0Id, auth0Id))
+      .returning();
+    return updatedUser;
   }
 }
 
