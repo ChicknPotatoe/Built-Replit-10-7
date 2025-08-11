@@ -48,6 +48,7 @@ import BuilderBusinessTools from "@/pages/builder-business-tools";
 import BuilderProfitability from "@/pages/builder-profitability";
 import DesignPlans from "@/pages/design-plans";
 import ProjectEstimator from "@/pages/project-estimator";
+import BuilderMakerspaces from "@/pages/builder-makerspaces";
 import EnhancedCommunication from "@/pages/enhanced-communication";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
@@ -98,6 +99,7 @@ function Router() {
       <Route path="/builder/profitability" component={BuilderProfitability} />
       <Route path="/design-plans" component={DesignPlans} />
       <Route path="/project-estimator" component={ProjectEstimator} />
+      <Route path="/builder/makerspaces" component={BuilderMakerspaces} />
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
 
       <Route path="/auth" component={AuthPage} />

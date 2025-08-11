@@ -57,6 +57,9 @@ export function UnifiedHeader() {
                 <Link href="/project-estimator">
                   <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Project Estimator</span>
                 </Link>
+                <Link href="/builder/makerspaces">
+                  <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Makerspaces</span>
+                </Link>
               </>
             )}
             {!isAuthenticated && (
@@ -111,6 +114,9 @@ export function UnifiedHeader() {
                         </Link>
                         <Link href="/project-estimator" onClick={() => setMobileMenuOpen(false)}>
                           <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Project Estimator</span>
+                        </Link>
+                        <Link href="/builder/makerspaces" onClick={() => setMobileMenuOpen(false)}>
+                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Makerspaces</span>
                         </Link>
                       </>
                     )}

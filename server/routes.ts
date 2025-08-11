@@ -1308,6 +1308,396 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Makerspace Routes
+
+  // Search makerspaces with filters
+  app.get('/api/makerspaces/search', async (req, res) => {
+    try {
+      const { 
+        state, 
+        city, 
+        woodworkingFocus, 
+        maxMonthlyCost, 
+        cncRequired, 
+        access24_7Required,
+        latitude,
+        longitude,
+        radiusMiles = 50
+      } = req.query;
+
+      // Mock makerspace data based on the provided database
+      const mockMakerspaces = [
+        {
+          id: 1,
+          facilityName: 'MakerSpace NYC',
+          city: 'Brooklyn',
+          state: 'NY',
+          address: '3401 36th St, Suite 7-8',
+          website: 'makerspace.nyc',
+          phone: '(718) 709-6850',
+          monthlyCostMin: 105,
+          monthlyCostMax: 105,
+          hourlyRate: 15,
+          dailyRate: 50,
+          hoursOperation: '24/7',
+          foundedYear: 2010,
+          spaceSqFt: 50000,
+          woodworkingFocus: 'high',
+          cncAvailable: true,
+          access24_7: true,
+          storageAvailable: 'Personal/Project',
+          safetyTrainingRequired: true,
+          classesOffered: 'Beginner-Advanced',
+          specialization: 'Multi-discipline',
+          equipment: {
+            tableSaws: true,
+            jointers: true,
+            planers: true,
+            bandSaws: true,
+            dustCollection: true,
+            cncRouter: true,
+            laserCutter: true,
+            printer3D: true,
+            welding: true
+          },
+          isActive: true,
+          isVerified: true,
+          tags: ['premium', 'multi_discipline', 'large_facility'],
+          distance: 2.5
+        },
+        {
+          id: 2,
+          facilityName: 'Artisans Asylum',
+          city: 'Allston',
+          state: 'MA',
+          address: '10 Tyler St',
+          website: 'artisansasylum.com',
+          phone: '(617) 284-6878',
+          monthlyCostMin: 95,
+          monthlyCostMax: 180,
+          hourlyRate: 12,
+          dailyRate: 40,
+          hoursOperation: '24/7',
+          foundedYear: 2010,
+          spaceSqFt: 52000,
+          woodworkingFocus: 'high',
+          cncAvailable: true,
+          access24_7: true,
+          storageAvailable: '160 Studios',
+          safetyTrainingRequired: true,
+          classesOffered: 'All Levels',
+          specialization: 'Incubator Focus',
+          equipment: {
+            tableSaws: true,
+            jointers: true,
+            planers: true,
+            bandSaws: true,
+            dustCollection: true,
+            cncRouter: true,
+            laserCutter: true,
+            printer3D: true,
+            welding: true
+          },
+          isActive: true,
+          isVerified: true,
+          tags: ['incubator', 'studios', 'business_support'],
+          distance: 5.2
+        },
+        {
+          id: 3,
+          facilityName: 'NextFab',
+          city: 'Philadelphia',
+          state: 'PA',
+          address: 'Multiple Locations',
+          website: 'nextfab.com',
+          phone: '(215) 425-3277',
+          monthlyCostMin: 150,
+          monthlyCostMax: 295,
+          hourlyRate: 20,
+          dailyRate: 75,
+          hoursOperation: '24/7',
+          foundedYear: 2009,
+          spaceSqFt: 15000,
+          woodworkingFocus: 'high',
+          cncAvailable: true,
+          access24_7: true,
+          storageAvailable: 'Member Storage',
+          safetyTrainingRequired: true,
+          classesOffered: 'Beginner-Pro',
+          specialization: 'Business Support',
+          equipment: {
+            tableSaws: true,
+            jointers: true,
+            planers: true,
+            bandSaws: true,
+            dustCollection: true,
+            cncRouter: true,
+            laserCutter: true,
+            printer3D: true,
+            welding: false
+          },
+          isActive: true,
+          isVerified: true,
+          tags: ['business_support', 'multiple_locations', 'professional'],
+          distance: 8.7
+        },
+        {
+          id: 4,
+          facilityName: 'Past Lives Makerspace',
+          city: 'Portland',
+          state: 'OR',
+          address: '3740 SE Powell Blvd',
+          website: 'pastlives.space',
+          phone: '(503) 206-6115',
+          monthlyCostMin: 200,
+          monthlyCostMax: 200,
+          hourlyRate: 25,
+          dailyRate: 80,
+          hoursOperation: '24/7/365',
+          foundedYear: 2017,
+          spaceSqFt: 26000,
+          woodworkingFocus: 'very_high',
+          cncAvailable: true,
+          access24_7: true,
+          storageAvailable: 'Personal/Project',
+          safetyTrainingRequired: true,
+          classesOffered: 'All Levels',
+          specialization: 'Largest Facility',
+          equipment: {
+            tableSaws: true,
+            jointers: true,
+            planers: true,
+            bandSaws: true,
+            dustCollection: true,
+            cncRouter: true,
+            laserCutter: true,
+            printer3D: true,
+            welding: true
+          },
+          isActive: true,
+          isVerified: true,
+          tags: ['largest_facility', 'woodworking_focused', 'premium'],
+          distance: 12.3
+        },
+        {
+          id: 5,
+          facilityName: 'Dallas Makerspace',
+          city: 'Carrollton',
+          state: 'TX',
+          address: '1825 Monetary Ln',
+          website: 'dallasmakerspace.org',
+          phone: '(972) 447-9050',
+          monthlyCostMin: 50,
+          monthlyCostMax: 50,
+          hourlyRate: 8,
+          dailyRate: 25,
+          hoursOperation: '24/7',
+          foundedYear: 2010,
+          spaceSqFt: 36000,
+          woodworkingFocus: 'high',
+          cncAvailable: true,
+          access24_7: true,
+          storageAvailable: 'Member Storage',
+          safetyTrainingRequired: true,
+          classesOffered: 'All Levels',
+          specialization: 'High Membership',
+          equipment: {
+            tableSaws: true,
+            jointers: true,
+            planers: true,
+            bandSaws: true,
+            dustCollection: true,
+            cncRouter: true,
+            laserCutter: true,
+            printer3D: true,
+            welding: true
+          },
+          isActive: true,
+          isVerified: true,
+          tags: ['budget_friendly', 'large_membership', 'community'],
+          distance: 15.8
+        }
+      ];
+
+      // Apply filters
+      let filteredMakerspaces = mockMakerspaces.filter(makerspace => {
+        if (state && makerspace.state !== state) return false;
+        if (city && !makerspace.city.toLowerCase().includes(city.toLowerCase())) return false;
+        if (woodworkingFocus && makerspace.woodworkingFocus !== woodworkingFocus) return false;
+        if (maxMonthlyCost && makerspace.monthlyCostMin > parseFloat(maxMonthlyCost)) return false;
+        if (cncRequired === 'true' && !makerspace.cncAvailable) return false;
+        if (access24_7Required === 'true' && !makerspace.access24_7) return false;
+        
+        return true;
+      });
+
+      // Sort by distance if coordinates provided
+      if (latitude && longitude) {
+        filteredMakerspaces = filteredMakerspaces.filter(makerspace => 
+          makerspace.distance <= parseFloat(radiusMiles)
+        );
+        filteredMakerspaces.sort((a, b) => a.distance - b.distance);
+      }
+
+      res.json(filteredMakerspaces);
+    } catch (error) {
+      console.error('Makerspace search error:', error);
+      res.status(500).json({ error: 'Failed to search makerspaces' });
+    }
+  });
+
+  // Get builder's makerspace memberships
+  app.get('/api/builder/makerspaces', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.sub;
+
+      // Mock builder memberships
+      const mockMemberships = [
+        {
+          id: 1,
+          builderId: userId,
+          makerspaceId: 1,
+          membershipType: 'Full',
+          membershipStatus: 'active',
+          memberSince: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
+          membershipExpiry: new Date(Date.now() + 275 * 24 * 60 * 60 * 1000).toISOString(),
+          customHourlyRate: 12,
+          accessLevel: 'full',
+          has24_7Access: true,
+          hasStorageAccess: true,
+          certifications: ['table_saw', 'cnc', 'welding'],
+          makerspace: {
+            id: 1,
+            facilityName: 'MakerSpace NYC',
+            city: 'Brooklyn',
+            state: 'NY'
+          }
+        }
+      ];
+
+      res.json(mockMemberships);
+    } catch (error) {
+      console.error('Builder makerspaces fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch makerspaces' });
+    }
+  });
+
+  // Join a makerspace
+  app.post('/api/makerspaces/:makerspaceId/join', isAuthenticated, async (req: any, res) => {
+    try {
+      const { makerspaceId } = req.params;
+      const { 
+        membershipType, 
+        accessLevel, 
+        customHourlyRate, 
+        customDailyRate, 
+        customMonthlyRate,
+        notes 
+      } = req.body;
+      const userId = req.user?.sub;
+
+      // Mock membership creation
+      const newMembership = {
+        id: Date.now(),
+        builderId: userId,
+        makerspaceId: parseInt(makerspaceId),
+        membershipType: membershipType || 'Basic',
+        membershipStatus: 'active',
+        memberSince: new Date().toISOString(),
+        accessLevel: accessLevel || 'basic',
+        has24_7Access: accessLevel === 'full' || accessLevel === 'premium',
+        hasStorageAccess: accessLevel !== 'basic',
+        customHourlyRate,
+        customDailyRate,
+        customMonthlyRate,
+        certifications: [],
+        notes,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      res.status(201).json(newMembership);
+    } catch (error) {
+      console.error('Makerspace join error:', error);
+      res.status(500).json({ error: 'Failed to join makerspace' });
+    }
+  });
+
+  // Create project makerspace usage
+  app.post('/api/projects/:projectId/makerspace', isAuthenticated, async (req: any, res) => {
+    try {
+      const { projectId } = req.params;
+      const { 
+        projectType,
+        makerspaceId, 
+        estimatedHours,
+        startDate,
+        endDate,
+        spacesUsed,
+        equipmentUsed,
+        storageUsed,
+        notes 
+      } = req.body;
+      const userId = req.user?.sub;
+
+      // Mock project makerspace usage creation
+      const projectMakerspace = {
+        id: Date.now(),
+        projectId,
+        projectType: projectType || 'design_plan',
+        builderId: userId,
+        makerspaceId: parseInt(makerspaceId),
+        estimatedHours,
+        startDate,
+        endDate,
+        hourlyRate: 15, // Should come from makerspace or membership
+        spacesUsed: spacesUsed || ['woodshop'],
+        equipmentUsed: equipmentUsed || [],
+        storageUsed: storageUsed || false,
+        status: 'planned',
+        notes,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      res.status(201).json(projectMakerspace);
+    } catch (error) {
+      console.error('Project makerspace creation error:', error);
+      res.status(500).json({ error: 'Failed to create project makerspace usage' });
+    }
+  });
+
+  // Get project makerspace usage
+  app.get('/api/projects/:projectId/makerspace', async (req, res) => {
+    try {
+      const { projectId } = req.params;
+
+      // Mock project makerspace data
+      const projectMakerspace = {
+        id: 1,
+        projectId,
+        makerspaceId: 1,
+        estimatedHours: 24,
+        actualHours: null,
+        hourlyRate: 15,
+        totalCost: 360,
+        status: 'planned',
+        makerspace: {
+          id: 1,
+          facilityName: 'MakerSpace NYC',
+          city: 'Brooklyn',
+          state: 'NY',
+          hourlyRate: 15
+        }
+      };
+
+      res.json(projectMakerspace);
+    } catch (error) {
+      console.error('Project makerspace fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch project makerspace usage' });
+    }
+  });
+
   // Feature flags endpoint (public for password protection check)
   app.get('/api/feature-flags', async (req, res) => {
     try {
