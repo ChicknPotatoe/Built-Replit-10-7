@@ -434,6 +434,232 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============= SOCIAL SHARING ROUTES =============
+
+  // Get shares for specific content
+  app.get('/api/social/shares/:contentType/:contentId', async (req, res) => {
+    try {
+      const { contentType, contentId } = req.params;
+      const userId = req.oidc?.user?.sub;
+
+      // Mock social shares data for now - in real implementation, query from database
+      const mockShares = [
+        {
+          id: 1,
+          platform: 'instagram',
+          upvotes: 45,
+          downvotes: 3,
+          totalVotes: 48,
+          shareCount: 12,
+          viewCount: 234,
+          userVote: userId ? (Math.random() > 0.7 ? 'upvote' : null) : null,
+          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 2,
+          platform: 'tiktok',
+          upvotes: 23,
+          downvotes: 1,
+          totalVotes: 24,
+          shareCount: 8,
+          viewCount: 156,
+          userVote: userId ? (Math.random() > 0.8 ? 'downvote' : null) : null,
+          createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString()
+        }
+      ];
+
+      res.json(mockShares);
+    } catch (error) {
+      console.error('Error fetching shares:', error);
+      res.status(500).json({ error: 'Failed to fetch shares' });
+    }
+  });
+
+  // Create new social share
+  app.post('/api/social/shares', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.oidc.user?.sub;
+      const { contentType, contentId, title, description, imageUrl, platform, shareText } = req.body;
+
+      // In real implementation, save to database using storage.createSocialShare()
+      const newShare = {
+        id: Math.floor(Math.random() * 1000),
+        userId,
+        contentType,
+        contentId,
+        platform,
+        shareText,
+        title,
+        description,
+        imageUrl,
+        upvotes: 0,
+        downvotes: 0,
+        totalVotes: 0,
+        shareCount: 1,
+        viewCount: 0,
+        createdAt: new Date().toISOString()
+      };
+
+      res.status(201).json(newShare);
+    } catch (error) {
+      console.error('Error creating share:', error);
+      res.status(500).json({ error: 'Failed to create share' });
+    }
+  });
+
+  // Vote on a share
+  app.post('/api/social/votes', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.oidc.user?.sub;
+      const { shareId, voteType } = req.body;
+
+      if (!['upvote', 'downvote'].includes(voteType)) {
+        return res.status(400).json({ error: 'Invalid vote type' });
+      }
+
+      // In real implementation:
+      // 1. Check if user already voted on this share
+      // 2. If yes, update the vote or remove if same type
+      // 3. Update the share's vote counts
+      // 4. Save vote to database
+
+      const vote = {
+        id: Math.floor(Math.random() * 1000),
+        shareId,
+        userId,
+        voteType,
+        createdAt: new Date().toISOString()
+      };
+
+      res.status(201).json(vote);
+    } catch (error) {
+      console.error('Error creating vote:', error);
+      res.status(500).json({ error: 'Failed to create vote' });
+    }
+  });
+
+  // Get social media feed
+  app.get('/api/social/feed', async (req, res) => {
+    try {
+      const { 
+        contentType, 
+        platform, 
+        sortBy = 'recent', 
+        limit = 20 
+      } = req.query;
+
+      // Mock feed data - in real implementation, query database with filters
+      const mockFeedItems = [
+        {
+          id: 1,
+          userId: 'user1',
+          userName: 'Sarah Johnson',
+          userAvatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b647?w=100',
+          contentType: 'portfolio_item',
+          contentId: '123',
+          platform: 'instagram',
+          title: 'Modern Walnut Dining Table',
+          description: 'Handcrafted from sustainable walnut with traditional joinery',
+          imageUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=500',
+          shareText: 'Just finished this beautiful walnut table! What do you think? 🪵✨',
+          upvotes: 42,
+          downvotes: 2,
+          totalVotes: 44,
+          shareCount: 15,
+          viewCount: 320,
+          userVote: null,
+          createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 2,
+          userId: 'user2',
+          userName: 'Mike Chen',
+          userAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100',
+          contentType: 'design_plan',
+          contentId: '456',
+          platform: 'tiktok',
+          title: 'Custom Kitchen Island Build',
+          description: 'Step-by-step process for building a custom kitchen island',
+          imageUrl: 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=500',
+          shareText: 'Building this custom kitchen island from scratch! Follow for the full process 👷‍♂️',
+          upvotes: 78,
+          downvotes: 5,
+          totalVotes: 83,
+          shareCount: 23,
+          viewCount: 1240,
+          userVote: 'upvote',
+          createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 3,
+          userId: 'user3',
+          userName: 'Emma Rodriguez',
+          userAvatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100',
+          contentType: 'order',
+          contentId: '789',
+          platform: 'pinterest',
+          title: 'Rustic Bookshelf Design',
+          description: 'Custom bookshelf made from reclaimed barn wood',
+          imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500',
+          shareText: 'Love how this reclaimed wood bookshelf turned out! Perfect for any home library 📚',
+          upvotes: 34,
+          downvotes: 1,
+          totalVotes: 35,
+          shareCount: 8,
+          viewCount: 180,
+          userVote: null,
+          createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString()
+        }
+      ];
+
+      // Apply filters
+      let filteredItems = mockFeedItems;
+      
+      if (contentType && contentType !== '') {
+        filteredItems = filteredItems.filter(item => item.contentType === contentType);
+      }
+      
+      if (platform && platform !== '') {
+        filteredItems = filteredItems.filter(item => item.platform === platform);
+      }
+
+      // Apply sorting
+      switch (sortBy) {
+        case 'popular':
+          filteredItems.sort((a, b) => b.upvotes - a.upvotes);
+          break;
+        case 'trending':
+          filteredItems.sort((a, b) => (b.upvotes + b.shareCount + b.viewCount) - (a.upvotes + a.shareCount + a.viewCount));
+          break;
+        default: // recent
+          filteredItems.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      }
+
+      // Apply limit
+      const limitNum = parseInt(limit as string) || 20;
+      filteredItems = filteredItems.slice(0, limitNum);
+
+      res.json(filteredItems);
+    } catch (error) {
+      console.error('Error fetching social feed:', error);
+      res.status(500).json({ error: 'Failed to fetch social feed' });
+    }
+  });
+
+  // Get shared content page (for external sharing)
+  app.get('/shared/:contentType/:contentId', async (req, res) => {
+    try {
+      const { contentType, contentId } = req.params;
+      
+      // In real implementation, fetch content details and increment view count
+      // For now, redirect to the main app with content context
+      res.redirect(`/?shared=${contentType}/${contentId}`);
+    } catch (error) {
+      console.error('Error serving shared content:', error);
+      res.status(500).json({ error: 'Content not found' });
+    }
+  });
+
   // Smart Features Routes
 
   // Generate AI quote

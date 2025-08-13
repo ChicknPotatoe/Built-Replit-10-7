@@ -310,6 +310,67 @@ export const alternativeOptions = pgTable("alternative_options", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Social Shares - Track when designs/projects are shared on social media
+export const socialShares = pgTable("social_shares", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  
+  // What's being shared
+  contentType: varchar("content_type").notNull(), // "portfolio_item", "order", "design_plan", "builder_profile"
+  contentId: varchar("content_id").notNull(), // ID of the portfolio item, order, etc.
+  
+  // Social platform details
+  platform: varchar("platform").notNull(), // "instagram", "tiktok", "facebook", "twitter", "pinterest"
+  shareUrl: varchar("share_url"), // URL where it was shared (if trackable)
+  shareText: text("share_text"), // Caption/text used when sharing
+  
+  // Engagement metrics
+  upvotes: integer("upvotes").default(0),
+  downvotes: integer("downvotes").default(0),
+  totalVotes: integer("total_votes").default(0),
+  shareCount: integer("share_count").default(1), // How many times this has been shared
+  viewCount: integer("view_count").default(0),
+  
+  // Content details for sharing
+  title: varchar("title").notNull(),
+  description: text("description"),
+  imageUrl: varchar("image_url"),
+  
+  // Tracking
+  isPublic: boolean("is_public").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Social Votes - Track individual user votes on shared content
+export const socialVotes = pgTable("social_votes", {
+  id: serial("id").primaryKey(),
+  shareId: integer("share_id").references(() => socialShares.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  voteType: varchar("vote_type").notNull(), // "upvote" or "downvote"
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Social Comments - Comments on shared designs
+export const socialComments = pgTable("social_comments", {
+  id: serial("id").primaryKey(),
+  shareId: integer("share_id").references(() => socialShares.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  parentCommentId: integer("parent_comment_id").references(() => socialComments.id, { onDelete: "cascade" }), // For replies
+  
+  content: text("content").notNull(),
+  isPublic: boolean("is_public").default(true),
+  isModerated: boolean("is_moderated").default(false),
+  
+  // Engagement on comments
+  upvotes: integer("upvotes").default(0),
+  downvotes: integer("downvotes").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Trade-off Analysis
 export const tradeoffAnalyses = pgTable("tradeoff_analyses", {
   id: serial("id").primaryKey(),
@@ -1750,3 +1811,40 @@ export type InsertMaterialOrder = z.infer<typeof insertMaterialOrderSchema>;
 
 export type MaterialOrderItem = typeof materialOrderItems.$inferSelect;
 export type InsertMaterialOrderItem = z.infer<typeof insertMaterialOrderItemSchema>;
+
+// ============= SOCIAL SHARING SYSTEM =============
+
+// Social sharing insert schemas
+export const insertSocialShareSchema = createInsertSchema(socialShares).omit({
+  id: true,
+  upvotes: true,
+  downvotes: true,
+  totalVotes: true,
+  viewCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSocialVoteSchema = createInsertSchema(socialVotes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSocialCommentSchema = createInsertSchema(socialComments).omit({
+  id: true,
+  upvotes: true,
+  downvotes: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Social sharing types
+export type SocialShare = typeof socialShares.$inferSelect;
+export type InsertSocialShare = z.infer<typeof insertSocialShareSchema>;
+
+export type SocialVote = typeof socialVotes.$inferSelect;
+export type InsertSocialVote = z.infer<typeof insertSocialVoteSchema>;
+
+export type SocialComment = typeof socialComments.$inferSelect;
+export type InsertSocialComment = z.infer<typeof insertSocialCommentSchema>;
