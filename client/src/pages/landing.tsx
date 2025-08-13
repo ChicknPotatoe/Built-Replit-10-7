@@ -556,6 +556,27 @@ export default function Landing() {
                 )}
               </CardContent>
             </Card>
+            
+            {/* Can You Build This? Section */}
+            <Card className="bg-white shadow-lg border border-gray-100">
+              <CardContent className="p-0">
+                <button
+                  onClick={() => window.location.href = '/can-you-build-this'}
+                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center mr-4">
+                      <Search className="h-6 w-6 text-purple-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-display text-neutral">Can You Build This?</h3>
+                      <p className="text-neutral-light mt-1">Upload a photo and find builders who can make it</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-5 w-5 text-gray-400" />
+                </button>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </section>

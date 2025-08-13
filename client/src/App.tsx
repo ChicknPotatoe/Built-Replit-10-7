@@ -51,6 +51,7 @@ import ProjectEstimator from "@/pages/project-estimator";
 import BuilderMakerspaces from "@/pages/builder-makerspaces";
 import EnhancedCommunication from "@/pages/enhanced-communication";
 import RegressionTesting from "@/pages/admin/regression-testing";
+import CanYouBuildThis from "@/pages/can-you-build-this";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
@@ -103,6 +104,7 @@ function Router() {
       <Route path="/project-estimator" component={ProjectEstimator} />
       <Route path="/builder/makerspaces" component={BuilderMakerspaces} />
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
+      <Route path="/can-you-build-this" component={CanYouBuildThis} />
 
       <Route path="/auth" component={AuthPage} />
       <Route path="/api/callback" component={AuthPage} />

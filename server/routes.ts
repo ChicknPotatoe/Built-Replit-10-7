@@ -10,14 +10,14 @@ import { AnalyticsService } from "./analyticsService";
 import Stripe from "stripe";
 import multer from "multer";
 import path from "path";
-import { promises as fs } from "fs";
+import fs from "fs";
 import OpenAI from "openai";
 import cookieParser from "cookie-parser";
 import { WebSocketManager } from "./websocket";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
-  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2024-12-18.acacia" })
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-06-30.basil" })
   : null;
 
 // Initialize OpenAI
@@ -28,9 +28,11 @@ const openai = process.env.OPENAI_API_KEY
 // Configure multer for file uploads
 const upload = multer({
   storage: multer.diskStorage({
-    destination: async (req, file, cb) => {
+    destination: (req, file, cb) => {
       const uploadDir = path.join(process.cwd(), 'uploads');
-      await fs.mkdir(uploadDir, { recursive: true });
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
       cb(null, uploadDir);
     },
     filename: (req, file, cb) => {
@@ -276,6 +278,159 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Files fetch error:', error);
       res.status(500).json({ error: 'Failed to fetch files' });
+    }
+  });
+
+  // Can You Build This - Image Analysis endpoint
+  app.post('/api/can-you-build-this/analyze', upload.single('image'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No image uploaded' });
+      }
+
+      // Convert image to base64 for OpenAI
+      const imageBuffer = fs.readFileSync(req.file.path);
+      const base64Image = imageBuffer.toString('base64');
+
+      // Check if OpenAI is initialized
+      if (!openai) {
+        return res.status(500).json({ error: 'OpenAI service not available' });
+      }
+
+      // Analyze image with OpenAI Vision
+      const openaiResponse = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `Analyze this furniture image and provide a detailed JSON response with:
+                - description: A detailed description of the furniture piece
+                - categories: Array of furniture categories (e.g., ["chair", "dining", "modern"])
+                - materials: Array of detected materials (e.g., ["wood", "metal", "fabric"])
+                - complexity: Simple, Moderate, or Complex
+                - style: The furniture style (e.g., "Modern", "Rustic", "Traditional")
+                - keywords: Array of search keywords for matching similar pieces
+
+                Return only valid JSON with no other text.`
+              },
+              {
+                type: "image_url",
+                image_url: {
+                  url: `data:image/jpeg;base64,${base64Image}`
+                }
+              }
+            ]
+          }
+        ],
+        max_tokens: 500,
+        response_format: { type: "json_object" }
+      });
+
+      const analysisData = JSON.parse(openaiResponse.choices[0].message.content || '{}');
+
+      // Get all builders with their portfolio images
+      const builders = await storage.getBuilders();
+      
+      // For each builder, calculate match score based on specialties and portfolio
+      const matchedBuilders = [];
+      
+      for (const builder of builders) {
+        let matchScore = 0;
+        const matchingImages: string[] = [];
+
+        // Check specialty matches
+        if (builder.specialties && analysisData.categories) {
+          const specialtyMatches = builder.specialties.filter((spec: string) =>
+            analysisData.categories.some((cat: string) => 
+              cat.toLowerCase().includes(spec.toLowerCase()) || 
+              spec.toLowerCase().includes(cat.toLowerCase())
+            )
+          );
+          matchScore += specialtyMatches.length * 20;
+        }
+
+        // Check style matches in bio
+        if (builder.bio && analysisData.style) {
+          if (builder.bio.toLowerCase().includes(analysisData.style.toLowerCase())) {
+            matchScore += 25;
+          }
+        }
+
+        // Simulate portfolio image matching (in real implementation, this would use image similarity)
+        // For now, we'll match based on keywords in image metadata or descriptions
+        if (builder.portfolioImages && builder.portfolioImages.length > 0) {
+          // Add some portfolio images as "matching" based on random selection
+          const sampleImages = builder.portfolioImages.slice(0, 3);
+          matchingImages.push(...sampleImages);
+          matchScore += 30; // Bonus for having portfolio
+        }
+
+        // Estimate pricing based on complexity and builder tier
+        let estimatedPrice = '';
+        if (analysisData.complexity === 'Simple') {
+          estimatedPrice = '$500 - $1,500';
+        } else if (analysisData.complexity === 'Moderate') {
+          estimatedPrice = '$1,500 - $4,000';
+        } else {
+          estimatedPrice = '$4,000 - $15,000';
+        }
+
+        // Estimate timeframe
+        const estimatedTimeframe = analysisData.complexity === 'Simple' ? 
+          '2-4 weeks' : analysisData.complexity === 'Moderate' ? 
+          '4-8 weeks' : '8-16 weeks';
+
+        // Only include builders with some match potential
+        if (matchScore > 20 || (builder.specialties && builder.specialties.length > 0)) {
+          matchedBuilders.push({
+            id: builder.id,
+            businessName: builder.businessName,
+            location: builder.location,
+            averageRating: builder.averageRating || 4.5,
+            totalProjects: builder.totalProjects || 0,
+            profileImageUrl: builder.profileImageUrl,
+            matchScore: Math.min(matchScore, 95), // Cap at 95%
+            matchingImages,
+            specialties: builder.specialties || [],
+            estimatedPrice,
+            estimatedTimeframe
+          });
+        }
+      }
+
+      // Sort by match score and limit results
+      matchedBuilders.sort((a, b) => b.matchScore - a.matchScore);
+      const topMatches = matchedBuilders.slice(0, 10);
+
+      // Clean up uploaded file
+      fs.unlinkSync(req.file.path);
+
+      const result = {
+        description: analysisData.description || 'Custom furniture piece',
+        categories: analysisData.categories || [],
+        materials: analysisData.materials || [],
+        complexity: analysisData.complexity || 'Moderate',
+        style: analysisData.style || 'Custom',
+        matchedBuilders: topMatches
+      };
+
+      res.json(result);
+
+    } catch (error) {
+      console.error('Image analysis error:', error);
+      
+      // Clean up file if it exists
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      
+      res.status(500).json({ 
+        error: 'Failed to analyze image',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 
