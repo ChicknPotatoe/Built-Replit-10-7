@@ -23,6 +23,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { AdminRouteGuard } from "@/components/admin/admin-route-guard";
 
 interface DashboardStats {
   userRegistrations: number;
@@ -125,7 +126,8 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <AdminRouteGuard>
+      <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
@@ -527,5 +529,6 @@ export default function AdminDashboard() {
         )}
       </div>
     </div>
+    </AdminRouteGuard>
   );
 }

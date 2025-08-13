@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { CheckCircle, XCircle, Clock, Play, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { AdminRouteGuard } from "@/components/admin/admin-route-guard";
 import { apiRequest } from "@/lib/queryClient";
 
 interface TestResult {
@@ -261,7 +262,8 @@ export default function RegressionTesting() {
   const failedTests = results.flatMap(c => c.tests).filter(t => t.status === 'failed').length;
 
   return (
-    <div className="min-h-screen bg-stone-50 p-6">
+    <AdminRouteGuard>
+      <div className="min-h-screen bg-stone-50 p-6">
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div>
@@ -472,5 +474,6 @@ export default function RegressionTesting() {
         </Tabs>
       </div>
     </div>
+    </AdminRouteGuard>
   );
 }
