@@ -8,6 +8,8 @@ import { CheckCircle, XCircle, Clock, Play, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { AdminRouteGuard } from "@/components/admin/admin-route-guard";
 import { apiRequest } from "@/lib/queryClient";
+import { SocialShare } from "@/components/social/social-share";
+import { SocialFeed } from "@/components/social/social-feed";
 
 interface TestResult {
   id: string;
@@ -128,6 +130,22 @@ export default function RegressionTesting() {
         { id: "analytics-users", name: "User Analytics", category: "analytics", status: 'pending' },
         { id: "analytics-orders", name: "Order Analytics", category: "analytics", status: 'pending' },
         { id: "analytics-performance", name: "Performance Metrics", category: "analytics", status: 'pending' },
+      ]
+    },
+    {
+      name: "Social Sharing & Voting",
+      description: "Social media sharing and community voting system",
+      tests: [
+        { id: "social-share-instagram", name: "Instagram Share Integration", category: "social", status: 'pending' },
+        { id: "social-share-tiktok", name: "TikTok Share Integration", category: "social", status: 'pending' },
+        { id: "social-share-facebook", name: "Facebook Share Integration", category: "social", status: 'pending' },
+        { id: "social-share-twitter", name: "Twitter Share Integration", category: "social", status: 'pending' },
+        { id: "social-share-pinterest", name: "Pinterest Share Integration", category: "social", status: 'pending' },
+        { id: "social-voting-upvote", name: "Upvote Functionality", category: "social", status: 'pending' },
+        { id: "social-voting-downvote", name: "Downvote Functionality", category: "social", status: 'pending' },
+        { id: "social-feed-display", name: "Social Feed Display", category: "social", status: 'pending' },
+        { id: "social-feed-filters", name: "Feed Filtering System", category: "social", status: 'pending' },
+        { id: "social-engagement-metrics", name: "Engagement Metrics Tracking", category: "social", status: 'pending' },
       ]
     }
   ]);
@@ -431,6 +449,38 @@ export default function RegressionTesting() {
                   <CardDescription>{category.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
+                  {/* Special demo section for Social Sharing & Voting */}
+                  {category.name === "Social Sharing & Voting" && (
+                    <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                      <h4 className="font-semibold text-blue-900 mb-3">Live Demo Components</h4>
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div className="space-y-3">
+                          <h5 className="font-medium text-blue-800">Social Share Component</h5>
+                          <div className="bg-white p-3 rounded border">
+                            <SocialShare
+                              contentType="portfolio_item"
+                              contentId="demo-123"
+                              title="Admin Test: Handcrafted Oak Table"
+                              description="Testing social sharing functionality from admin regression testing suite"
+                              imageUrl="https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&q=80"
+                              showVoting={true}
+                              showSharing={true}
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-3">
+                          <h5 className="font-medium text-blue-800">Social Feed Component</h5>
+                          <div className="bg-white p-3 rounded border max-h-64 overflow-y-auto">
+                            <SocialFeed limit={3} showFilters={false} />
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-sm text-blue-700 mt-3">
+                        ⚡ These components are fully functional and connected to the same API endpoints being tested below.
+                      </p>
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     {category.tests.map((test) => (
                       <div
