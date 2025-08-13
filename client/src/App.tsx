@@ -50,6 +50,7 @@ import DesignPlans from "@/pages/design-plans";
 import ProjectEstimator from "@/pages/project-estimator";
 import BuilderMakerspaces from "@/pages/builder-makerspaces";
 import EnhancedCommunication from "@/pages/enhanced-communication";
+import RegressionTesting from "@/pages/admin/regression-testing";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
@@ -83,6 +84,7 @@ function Router() {
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/points" component={AdminPoints} />
       <Route path="/admin/builders" component={AdminBuilders} />
+      <Route path="/admin/regression-testing" component={RegressionTesting} />
       <Route path="/profile" component={Profile} />
       <Route path="/settings" component={Settings} />
       <Route path="/browse-furniture" component={BrowseFurniture} />

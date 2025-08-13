@@ -17,7 +17,8 @@ import {
   Settings,
   Flag,
   ClipboardList,
-  BarChart3
+  BarChart3,
+  TestTube
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -132,13 +133,14 @@ export default function AdminDashboard() {
         </div>
 
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-7">
+          <TabsList className="grid w-full grid-cols-8">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             <TabsTrigger value="builders">Builders</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
             <TabsTrigger value="flags">Feature Flags</TabsTrigger>
+            <TabsTrigger value="regression">Testing</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
 
@@ -437,6 +439,31 @@ export default function AdminDashboard() {
                     data-testid="link-builder-management"
                   >
                     Open Builder Management
+                  </a>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="regression">
+            <Card>
+              <CardHeader>
+                <CardTitle>Regression Testing</CardTitle>
+                <CardDescription>Run comprehensive system tests to verify platform functionality</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <TestTube className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">System Testing</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Execute automated regression tests to verify all platform features are working correctly.
+                  </p>
+                  <a 
+                    href="/admin/regression-testing" 
+                    className="inline-flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                    data-testid="link-regression-testing"
+                  >
+                    Open Testing Console
                   </a>
                 </div>
               </CardContent>
