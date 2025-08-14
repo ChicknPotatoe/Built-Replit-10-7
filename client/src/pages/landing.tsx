@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import BuilderMap from "@/components/builder-map";
+import BuilderMap from "@/components/builder-map-new";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
 import { VideoBackground } from "@/components/video-background";

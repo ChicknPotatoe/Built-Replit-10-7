@@ -55,6 +55,7 @@ Request: Continue implementing all features systematically before review
 - **Makerspace System**: Full integration allowing builders to associate with existing makerspaces, including cost line items and search functionality.
 - **US Makerspaces Database**: 65+ verified facilities for builder associations with comprehensive facility details and equipment listings.
 - **Social Sharing & Voting System**: Complete social media integration with platform-specific sharing (Instagram, TikTok, Facebook, Twitter, Pinterest), bi-directional voting functionality, and community engagement metrics integrated into admin testing suite.
+- **Data Consistency Fix**: Unified builder map data source - both home page and builders page now use the same database-backed map component, eliminating count discrepancies caused by mock data fallbacks.
 
 ### UI/UX Decisions
 - **Typography**: Playfair Display for headings, Source Sans Pro for body text.
