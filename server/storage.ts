@@ -6,7 +6,10 @@ import {
   messages,
   orderUpdates,
   reviews,
-  builderApplications,
+  builderApplications as legacyBuilderApplications,
+  builderApplications as verificationApplications,
+  applicationPortfolio,
+  applicationReferrals,
   furnitureRatings,
   builtHubs,
   designAnalyses,
@@ -41,8 +44,13 @@ import {
   type InsertOrderUpdate,
   type Review,
   type InsertReview,
-  type BuilderApplication,
+  type BuilderApplication as LegacyBuilderApplication,
+  type InsertBuilderApplication as LegacyInsertBuilderApplication,
   type InsertBuilderApplication,
+  type ApplicationPortfolio,
+  type InsertApplicationPortfolio,
+  type ApplicationReferral,
+  type InsertApplicationReferral,
   type FurnitureRating,
   type InsertFurnitureRating,
   type BuiltHub,
@@ -163,12 +171,36 @@ export interface IStorage {
   
   // Profile claiming operations
   getAvailableProfiles(): Promise<Builder[]>;
-  submitBuilderApplication(application: InsertBuilderApplication): Promise<BuilderApplication>;
+  submitBuilderApplication(application: LegacyInsertBuilderApplication): Promise<LegacyBuilderApplication>;
   
   // Admin operations
-  getPendingApplications(): Promise<BuilderApplication[]>;
-  approveApplication(applicationId: number, adminId: string): Promise<BuilderApplication | null>;
-  rejectApplication(applicationId: number, adminId: string, notes: string): Promise<BuilderApplication | null>;
+  getPendingApplications(): Promise<LegacyBuilderApplication[]>;
+  approveApplication(applicationId: number, adminId: string): Promise<LegacyBuilderApplication | null>;
+  rejectApplication(applicationId: number, adminId: string, notes: string): Promise<LegacyBuilderApplication | null>;
+
+  // Builder verification workflow operations
+  createBuilderApplication(application: InsertBuilderApplication): Promise<BuilderApplication>;
+  createApplicationPortfolio(portfolio: InsertApplicationPortfolio): Promise<ApplicationPortfolio>;
+  createApplicationReferral(referral: InsertApplicationReferral): Promise<ApplicationReferral>;
+  getBuilderApplicationByUser(userId: string): Promise<BuilderApplication | null>;
+  getBuilderApplications(status?: string): Promise<BuilderApplication[]>;
+  getBuilderApplicationWithDetails(applicationId: number): Promise<(BuilderApplication & {
+    portfolioItems: ApplicationPortfolio[];
+    referrals: ApplicationReferral[];
+  }) | null>;
+  reviewBuilderApplication(
+    applicationId: number,
+    status: string,
+    adminReviewerId: string,
+    adminNotes?: string,
+    rejectionReason?: string
+  ): Promise<BuilderApplication>;
+  createBuilderFromApplication(applicationId: number): Promise<Builder>;
+  verifyApplicationReferral(
+    referralId: number,
+    verified: boolean,
+    verificationNotes?: string
+  ): Promise<ApplicationReferral>;
   
   // Furniture rating operations
   createFurnitureRating(rating: any): Promise<any>;
@@ -2422,6 +2454,166 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.auth0Id, auth0Id))
       .returning();
     return updatedUser;
+  }
+  // Builder verification workflow methods
+  async createBuilderApplication(application: InsertBuilderApplication): Promise<BuilderApplication> {
+    const [result] = await db.insert(verificationApplications).values(application).returning();
+    return result;
+  }
+
+  async createApplicationPortfolio(portfolio: InsertApplicationPortfolio): Promise<ApplicationPortfolio> {
+    const [result] = await db.insert(applicationPortfolio).values(portfolio).returning();
+    return result;
+  }
+
+  async createApplicationReferral(referral: InsertApplicationReferral): Promise<ApplicationReferral> {
+    const [result] = await db.insert(applicationReferrals).values(referral).returning();
+    return result;
+  }
+
+  async getBuilderApplicationByUser(userId: string): Promise<BuilderApplication | null> {
+    const [result] = await db
+      .select()
+      .from(verificationApplications)
+      .where(eq(verificationApplications.userId, parseInt(userId)))
+      .orderBy(desc(verificationApplications.createdAt))
+      .limit(1);
+    
+    return result || null;
+  }
+
+  async getBuilderApplications(status?: string): Promise<BuilderApplication[]> {
+    const query = db.select().from(verificationApplications);
+    
+    if (status) {
+      query.where(eq(verificationApplications.status, status));
+    }
+    
+    return query.orderBy(desc(verificationApplications.createdAt));
+  }
+
+  async getBuilderApplicationWithDetails(applicationId: number): Promise<(BuilderApplication & {
+    portfolioItems: ApplicationPortfolio[];
+    referrals: ApplicationReferral[];
+  }) | null> {
+    const [application] = await db
+      .select()
+      .from(verificationApplications)
+      .where(eq(verificationApplications.id, applicationId));
+
+    if (!application) {
+      return null;
+    }
+
+    const portfolioItems = await db
+      .select()
+      .from(applicationPortfolio)
+      .where(eq(applicationPortfolio.applicationId, applicationId))
+      .orderBy(desc(applicationPortfolio.createdAt));
+
+    const referrals = await db
+      .select()
+      .from(applicationReferrals)
+      .where(eq(applicationReferrals.applicationId, applicationId))
+      .orderBy(desc(applicationReferrals.createdAt));
+
+    return {
+      ...application,
+      portfolioItems,
+      referrals,
+    };
+  }
+
+  async reviewBuilderApplication(
+    applicationId: number,
+    status: string,
+    adminReviewerId: string,
+    adminNotes?: string,
+    rejectionReason?: string
+  ): Promise<BuilderApplication> {
+    const [result] = await db
+      .update(verificationApplications)
+      .set({
+        status,
+        adminReviewerId: parseInt(adminReviewerId),
+        adminNotes,
+        rejectionReason,
+        reviewedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(verificationApplications.id, applicationId))
+      .returning();
+
+    return result;
+  }
+
+  async createBuilderFromApplication(applicationId: number): Promise<Builder> {
+    const application = await this.getBuilderApplicationWithDetails(applicationId);
+    
+    if (!application) {
+      throw new Error("Application not found");
+    }
+
+    // Create builder profile from application data
+    const [builder] = await db.insert(builders).values({
+      userId: application.userId.toString(),
+      businessName: application.businessName,
+      bio: application.bio,
+      specialties: application.specialties,
+      location: application.location,
+      zipCode: application.zipCode,
+      businessPhone: application.businessPhone,
+      businessAddress: application.businessAddress,
+      websiteUrl: application.websiteUrl,
+      instagramUrl: application.instagramUrl,
+      tiktokUrl: application.tiktokUrl,
+      foundedYear: application.foundedYear,
+      hourlyRate: application.hourlyRate,
+      maturity: application.maturity,
+      status: "verified", // Mark as verified since they passed the verification process
+      isActive: true,
+    }).returning();
+
+    // Create portfolio items from application portfolio
+    if (application.portfolioItems.length > 0) {
+      const portfolioData = application.portfolioItems.map(item => ({
+        builderId: builder.id,
+        title: item.title,
+        description: item.description,
+        imageUrl: item.imageUrl,
+        category: item.category,
+        materials: item.materials,
+        completionDate: item.completionDate,
+        clientLocation: item.clientLocation,
+        approximatePrice: item.approximatePrice,
+        timeToComplete: item.timeToComplete,
+        specialTechniques: item.specialTechniques,
+      }));
+
+      await db.insert(portfolioItems).values(portfolioData);
+    }
+
+    return builder;
+  }
+
+  async verifyApplicationReferral(
+    referralId: number,
+    verified: boolean,
+    verificationNotes?: string
+  ): Promise<ApplicationReferral> {
+    const [result] = await db
+      .update(applicationReferrals)
+      .set({
+        verified,
+        verificationNotes,
+        verifiedAt: verified ? new Date() : null,
+        contactAttempted: true,
+        contactedAt: new Date(),
+      })
+      .where(eq(applicationReferrals.id, referralId))
+      .returning();
+
+    return result;
   }
 }
 

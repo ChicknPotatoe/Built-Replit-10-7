@@ -717,6 +717,75 @@ export const makerspaceVerifications = pgTable("makerspace_verifications", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Builder verification applications
+export const builderApplications = pgTable("builder_applications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  businessName: varchar("business_name").notNull(),
+  bio: text("bio").notNull(),
+  specialties: text("specialties").array().notNull(),
+  location: varchar("location").notNull(),
+  zipCode: varchar("zip_code").notNull(),
+  businessPhone: varchar("business_phone").notNull(),
+  businessAddress: varchar("business_address"),
+  websiteUrl: varchar("website_url"),
+  instagramUrl: varchar("instagram_url"),
+  tiktokUrl: varchar("tiktok_url"),
+  foundedYear: integer("founded_year"),
+  hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
+  maturity: varchar("maturity").notNull().default("Professional"),
+  additionalInfo: text("additional_info"),
+  
+  // Application status and admin review
+  status: varchar("status").notNull().default("pending"), // "pending", "under_review", "approved", "rejected"
+  adminReviewerId: integer("admin_reviewer_id").references(() => users.id),
+  adminNotes: text("admin_notes"),
+  rejectionReason: text("rejection_reason"),
+  reviewedAt: timestamp("reviewed_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Portfolio pieces for verification (minimum 10 required)
+export const applicationPortfolio = pgTable("application_portfolio", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id").references(() => builderApplications.id, { onDelete: "cascade" }).notNull(),
+  title: varchar("title").notNull(),
+  description: text("description").notNull(),
+  imageUrl: varchar("image_url").notNull(),
+  category: varchar("category").notNull(),
+  materials: text("materials").array(),
+  completionDate: date("completion_date"),
+  clientLocation: varchar("client_location"), // City, State for privacy
+  approximatePrice: decimal("approximate_price", { precision: 10, scale: 2 }),
+  timeToComplete: varchar("time_to_complete"), // "2 weeks", "1 month", etc.
+  specialTechniques: text("special_techniques").array(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Customer referrals for verification (minimum 3 required)
+export const applicationReferrals = pgTable("application_referrals", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id").references(() => builderApplications.id, { onDelete: "cascade" }).notNull(),
+  customerName: varchar("customer_name").notNull(),
+  customerEmail: varchar("customer_email").notNull(),
+  customerPhone: varchar("customer_phone"),
+  projectDescription: text("project_description").notNull(),
+  projectCompletionDate: date("project_completion_date"),
+  customerRating: integer("customer_rating"), // 1-5 stars
+  customerTestimonial: text("customer_testimonial"),
+  
+  // Verification status
+  contactAttempted: boolean("contact_attempted").default(false),
+  contactedAt: timestamp("contacted_at"),
+  verified: boolean("verified").default(false),
+  verifiedAt: timestamp("verified_at"),
+  verificationNotes: text("verification_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   builderProfile: many(builders),
@@ -1047,6 +1116,22 @@ export const makerspaceVerificationsRelations = relations(makerspaceVerification
   makerspace: one(makerspaces, { fields: [makerspaceVerifications.makerspaceId], references: [makerspaces.id] }),
 }));
 
+// Builder application relations
+export const builderApplicationsRelations = relations(builderApplications, ({ one, many }) => ({
+  user: one(users, { fields: [builderApplications.userId], references: [users.id] }),
+  adminReviewer: one(users, { fields: [builderApplications.adminReviewerId], references: [users.id] }),
+  portfolioItems: many(applicationPortfolio),
+  referrals: many(applicationReferrals),
+}));
+
+export const applicationPortfolioRelations = relations(applicationPortfolio, ({ one }) => ({
+  application: one(builderApplications, { fields: [applicationPortfolio.applicationId], references: [builderApplications.id] }),
+}));
+
+export const applicationReferralsRelations = relations(applicationReferrals, ({ one }) => ({
+  application: one(builderApplications, { fields: [applicationReferrals.applicationId], references: [builderApplications.id] }),
+}));
+
 // Schemas
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -1175,6 +1260,26 @@ export const insertMakerspaceVerificationSchema = createInsertSchema(makerspaceV
   makerspaceId: true,
 });
 
+// Builder application schemas
+export const insertBuilderApplicationSchema = createInsertSchema(builderApplications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  reviewedAt: true,
+});
+
+export const insertApplicationPortfolioSchema = createInsertSchema(applicationPortfolio).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertApplicationReferralSchema = createInsertSchema(applicationReferrals).omit({
+  id: true,
+  createdAt: true,
+  contactedAt: true,
+  verifiedAt: true,
+});
+
 // Admin types
 export type InsertAdminAccount = z.infer<typeof insertAdminAccountSchema>;
 export type AdminAccount = typeof adminAccounts.$inferSelect;
@@ -1197,6 +1302,16 @@ export type UsageAnalytics = typeof usageAnalytics.$inferSelect;
 
 export type InsertMakerspaceVerification = z.infer<typeof insertMakerspaceVerificationSchema>;
 export type MakerspaceVerification = typeof makerspaceVerifications.$inferSelect;
+
+// Builder application types
+export type InsertBuilderApplication = z.infer<typeof insertBuilderApplicationSchema>;
+export type BuilderApplication = typeof builderApplications.$inferSelect;
+
+export type InsertApplicationPortfolio = z.infer<typeof insertApplicationPortfolioSchema>;
+export type ApplicationPortfolio = typeof applicationPortfolio.$inferSelect;
+
+export type InsertApplicationReferral = z.infer<typeof insertApplicationReferralSchema>;
+export type ApplicationReferral = typeof applicationReferrals.$inferSelect;
 
 // Points system relations
 export const pointsConfigurationRelations = relations(pointsConfiguration, ({ one }) => ({
@@ -1382,34 +1497,7 @@ export type InsertAlternativeOption = z.infer<typeof insertAlternativeOptionSche
 export type TradeoffAnalysis = typeof tradeoffAnalyses.$inferSelect;
 export type InsertTradeoffAnalysis = z.infer<typeof insertTradeoffAnalysisSchema>;
 
-// Builder applications/claims awaiting admin approval
-export const builderApplications = pgTable("builder_applications", {
-  id: serial("id").primaryKey(),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }), // null for new applications
-  applicationType: varchar("application_type").notNull(), // "claim" or "new"
-  
-  // Verification data provided by applicant
-  businessName: varchar("business_name").notNull(),
-  businessAddress: varchar("business_address").notNull(),
-  businessPhone: varchar("business_phone").notNull(),
-  instagramHandle: varchar("instagram_handle"),
-  websiteUrl: varchar("website_url"),
-  additionalInfo: text("additional_info").notNull(),
-  
-  // Application status
-  status: varchar("status").notNull().default("pending"), // "pending", "approved", "rejected"
-  adminNotes: text("admin_notes"),
-  reviewedAt: timestamp("reviewed_at"),
-  reviewedBy: varchar("reviewed_by").references(() => users.id),
-  
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
 
-export const insertBuilderApplicationSchema = createInsertSchema(builderApplications);
-export type BuilderApplication = typeof builderApplications.$inferSelect;
-export type InsertBuilderApplication = typeof builderApplications.$inferInsert;
 
 // Marketplace schema definitions
 export const insertMarketplaceListingSchema = createInsertSchema(marketplaceListings).omit({

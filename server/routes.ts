@@ -3,7 +3,7 @@ import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
-import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema } from "@shared/schema";
+import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema } from "@shared/schema";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
 import { AnalyticsService } from "./analyticsService";
@@ -2574,6 +2574,239 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Builder verification workflow routes
+  
+  // Submit comprehensive builder verification application
+  app.post('/api/builder-verification/apply', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const application = await storage.createBuilderApplication({
+        userId: parseInt(userId),
+        businessName: req.body.businessName,
+        bio: req.body.bio,
+        specialties: req.body.specialties,
+        location: req.body.location,
+        zipCode: req.body.zipCode,
+        businessPhone: req.body.businessPhone,
+        businessAddress: req.body.businessAddress,
+        websiteUrl: req.body.websiteUrl,
+        instagramUrl: req.body.instagramUrl,
+        tiktokUrl: req.body.tiktokUrl,
+        foundedYear: req.body.foundedYear,
+        hourlyRate: req.body.hourlyRate,
+        maturity: req.body.maturity,
+        additionalInfo: req.body.additionalInfo,
+        status: 'pending'
+      });
+      
+      res.json({ 
+        message: "Builder verification application submitted successfully", 
+        application 
+      });
+    } catch (error) {
+      console.error("Error submitting builder verification application:", error);
+      res.status(500).json({ message: "Failed to submit builder verification application" });
+    }
+  });
+
+  // Add portfolio item to application
+  app.post('/api/builder-verification/:applicationId/portfolio', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.applicationId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user owns this application
+      const application = await storage.getBuilderApplicationByUser(userId);
+      if (!application || application.id !== applicationId) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+      
+      const portfolioItem = await storage.createApplicationPortfolio({
+        applicationId,
+        title: req.body.title,
+        description: req.body.description,
+        imageUrl: req.body.imageUrl,
+        category: req.body.category,
+        materials: req.body.materials,
+        completionDate: req.body.completionDate,
+        clientLocation: req.body.clientLocation,
+        approximatePrice: req.body.approximatePrice,
+        timeToComplete: req.body.timeToComplete,
+        specialTechniques: req.body.specialTechniques
+      });
+      
+      res.json({ 
+        message: "Portfolio item added successfully", 
+        portfolioItem 
+      });
+    } catch (error) {
+      console.error("Error adding portfolio item:", error);
+      res.status(500).json({ message: "Failed to add portfolio item" });
+    }
+  });
+
+  // Add customer referral to application
+  app.post('/api/builder-verification/:applicationId/referrals', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.applicationId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user owns this application
+      const application = await storage.getBuilderApplicationByUser(userId);
+      if (!application || application.id !== applicationId) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+      
+      const referral = await storage.createApplicationReferral({
+        applicationId,
+        customerName: req.body.customerName,
+        customerEmail: req.body.customerEmail,
+        customerPhone: req.body.customerPhone,
+        projectDescription: req.body.projectDescription,
+        customerRating: req.body.customerRating,
+        customerTestimonial: req.body.customerTestimonial,
+        projectCompletionDate: req.body.projectCompletionDate
+      });
+      
+      res.json({ 
+        message: "Customer referral added successfully", 
+        referral 
+      });
+    } catch (error) {
+      console.error("Error adding customer referral:", error);
+      res.status(500).json({ message: "Failed to add customer referral" });
+    }
+  });
+
+  // Get user's verification application status
+  app.get('/api/builder-verification/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const application = await storage.getBuilderApplicationByUser(userId);
+      
+      if (!application) {
+        return res.json({ hasApplication: false });
+      }
+      
+      const applicationDetails = await storage.getBuilderApplicationWithDetails(application.id);
+      
+      res.json({ 
+        hasApplication: true,
+        application: applicationDetails 
+      });
+    } catch (error) {
+      console.error("Error fetching application status:", error);
+      res.status(500).json({ message: "Failed to fetch application status" });
+    }
+  });
+
+  // Admin routes for builder verification
+  
+  // Get builder verification applications by status
+  app.get('/api/admin/builder-verification/:status', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check admin permissions (assuming admin claims are set up)
+      if (!req.user.claims.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      
+      const status = req.params.status;
+      const applications = await storage.getBuilderApplications(status === 'all' ? undefined : status);
+      
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching builder verification applications:", error);
+      res.status(500).json({ message: "Failed to fetch applications" });
+    }
+  });
+
+  // Get detailed builder verification application
+  app.get('/api/admin/builder-verification/:applicationId', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!req.user.claims.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      
+      const applicationId = parseInt(req.params.applicationId);
+      const application = await storage.getBuilderApplicationWithDetails(applicationId);
+      
+      if (!application) {
+        return res.status(404).json({ message: "Application not found" });
+      }
+      
+      res.json(application);
+    } catch (error) {
+      console.error("Error fetching application details:", error);
+      res.status(500).json({ message: "Failed to fetch application details" });
+    }
+  });
+
+  // Review builder verification application
+  app.put('/api/admin/builder-verification/:applicationId/review', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!req.user.claims.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      
+      const applicationId = parseInt(req.params.applicationId);
+      const adminId = req.user.claims.sub;
+      const { status, adminNotes, rejectionReason } = req.body;
+      
+      const reviewedApplication = await storage.reviewBuilderApplication(
+        applicationId,
+        status,
+        adminId,
+        adminNotes,
+        rejectionReason
+      );
+      
+      // If approved, create builder profile
+      if (status === 'approved') {
+        const builder = await storage.createBuilderFromApplication(applicationId);
+        res.json({ 
+          message: "Application approved and builder profile created", 
+          application: reviewedApplication,
+          builder 
+        });
+      } else {
+        res.json({ 
+          message: `Application ${status}`, 
+          application: reviewedApplication 
+        });
+      }
+    } catch (error) {
+      console.error("Error reviewing application:", error);
+      res.status(500).json({ message: "Failed to review application" });
+    }
+  });
+
+  // Verify customer referral
+  app.put('/api/admin/referrals/:referralId/verify', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!req.user.claims.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      
+      const referralId = parseInt(req.params.referralId);
+      const { verified, verificationNotes } = req.body;
+      
+      const verifiedReferral = await storage.verifyApplicationReferral(
+        referralId,
+        verified,
+        verificationNotes
+      );
+      
+      res.json({ 
+        message: "Referral verification updated", 
+        referral: verifiedReferral 
+      });
+    } catch (error) {
+      console.error("Error verifying referral:", error);
+      res.status(500).json({ message: "Failed to verify referral" });
+    }
+  });
+
   // Admin: Get pending applications
   app.get('/api/admin/applications', isAuthenticated, async (req: any, res) => {
     try {
@@ -2640,6 +2873,140 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching builder:", error);
       res.status(500).json({ message: "Failed to fetch builder" });
+    }
+  });
+
+  // Builder verification workflow endpoints
+  
+  // Submit new builder verification application
+  app.post('/api/builder-verification/apply', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const application = await storage.createBuilderApplication({
+        ...req.body,
+        userId
+      });
+      res.status(201).json(application);
+    } catch (error) {
+      console.error("Error creating builder verification application:", error);
+      res.status(500).json({ message: "Failed to create builder verification application" });
+    }
+  });
+
+  // Add portfolio item to verification application
+  app.post('/api/builder-verification/:id/portfolio', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const portfolioItem = await storage.createApplicationPortfolio({
+        ...req.body,
+        applicationId
+      });
+      res.status(201).json(portfolioItem);
+    } catch (error) {
+      console.error("Error adding portfolio item:", error);
+      res.status(500).json({ message: "Failed to add portfolio item" });
+    }
+  });
+
+  // Add referral to verification application
+  app.post('/api/builder-verification/:id/referrals', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const referral = await storage.createApplicationReferral({
+        ...req.body,
+        applicationId
+      });
+      res.status(201).json(referral);
+    } catch (error) {
+      console.error("Error adding referral:", error);
+      res.status(500).json({ message: "Failed to add referral" });
+    }
+  });
+
+  // Get user's verification application status
+  app.get('/api/builder-verification/my-application', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const application = await storage.getBuilderApplicationByUser(userId);
+      res.json(application);
+    } catch (error) {
+      console.error("Error fetching user application:", error);
+      res.status(500).json({ message: "Failed to fetch user application" });
+    }
+  });
+
+  // Admin: Get all verification applications
+  app.get('/api/admin/builder-verification', isAuthenticated, async (req: any, res) => {
+    try {
+      const { status } = req.query;
+      const applications = await storage.getBuilderApplications(status as string);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching builder verification applications:", error);
+      res.status(500).json({ message: "Failed to fetch builder verification applications" });
+    }
+  });
+
+  // Admin: Get specific verification application with full details
+  app.get('/api/admin/builder-verification/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const application = await storage.getBuilderApplicationWithDetails(applicationId);
+      
+      if (!application) {
+        return res.status(404).json({ message: "Verification application not found" });
+      }
+      
+      res.json(application);
+    } catch (error) {
+      console.error("Error fetching builder verification application:", error);
+      res.status(500).json({ message: "Failed to fetch builder verification application" });
+    }
+  });
+
+  // Admin: Review verification application
+  app.put('/api/admin/builder-verification/:id/review', isAuthenticated, async (req: any, res) => {
+    try {
+      const applicationId = parseInt(req.params.id);
+      const { status, adminNotes, rejectionReason } = req.body;
+      const adminReviewerId = req.user.claims.sub;
+      
+      const updatedApplication = await storage.reviewBuilderApplication(
+        applicationId,
+        status,
+        adminReviewerId,
+        adminNotes,
+        rejectionReason
+      );
+      
+      // If approved, create the actual builder profile
+      if (status === 'approved') {
+        await storage.createBuilderFromApplication(applicationId);
+      }
+      
+      res.json(updatedApplication);
+    } catch (error) {
+      console.error("Error reviewing builder verification application:", error);
+      res.status(500).json({ message: "Failed to review builder verification application" });
+    }
+  });
+
+  // Admin: Verify customer referral
+  app.put('/api/admin/referrals/:id/verify', isAuthenticated, async (req: any, res) => {
+    try {
+      const referralId = parseInt(req.params.id);
+      const { verified, verificationNotes } = req.body;
+      
+      const updatedReferral = await storage.verifyApplicationReferral(
+        referralId,
+        verified,
+        verificationNotes
+      );
+      
+      res.json(updatedReferral);
+    } catch (error) {
+      console.error("Error verifying referral:", error);
+      res.status(500).json({ message: "Failed to verify referral" });
     }
   });
 
