@@ -11,6 +11,7 @@ import {
   boolean,
   uuid,
   date,
+  foreignKey,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
@@ -357,7 +358,7 @@ export const socialComments = pgTable("social_comments", {
   id: serial("id").primaryKey(),
   shareId: integer("share_id").references(() => socialShares.id, { onDelete: "cascade" }).notNull(),
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  parentCommentId: integer("parent_comment_id").references(() => socialComments.id, { onDelete: "cascade" }), // For replies
+  parentCommentId: integer("parent_comment_id"), // For replies
   
   content: text("content").notNull(),
   isPublic: boolean("is_public").default(true),
@@ -369,7 +370,13 @@ export const socialComments = pgTable("social_comments", {
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (t) => ({
+  parentFk: foreignKey({
+    columns: [t.parentCommentId],
+    foreignColumns: [t.id],
+    name: "social_comments_parent_fk"
+  }).onDelete("cascade"),
+}));
 
 // Trade-off Analysis
 export const tradeoffAnalyses = pgTable("tradeoff_analyses", {
@@ -517,10 +524,16 @@ export const adminAccounts = pgTable("admin_accounts", {
   role: varchar("role", { length: 50 }).notNull().default("admin"), // admin, super_admin
   isActive: boolean("is_active").default(true).notNull(),
   lastLoginAt: timestamp("last_login_at"),
-  createdBy: integer("created_by").references(() => adminAccounts.id),
+  createdBy: integer("created_by"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (t) => ({
+  creatorFk: foreignKey({
+    columns: [t.createdBy],
+    foreignColumns: [t.id],
+    name: "admin_accounts_creator_fk"
+  }),
+}));
 
 // Admin sessions for secure login tracking
 export const adminSessions = pgTable("admin_sessions", {
@@ -1633,11 +1646,17 @@ export const materialCategories = pgTable("material_categories", {
   id: serial("id").primaryKey(),
   name: varchar("name").notNull().unique(), // "Wood", "Hardware", "Fabric", "Metal", etc.
   description: text("description"),
-  parentId: integer("parent_id").references(() => materialCategories.id), // For subcategories
+  parentId: integer("parent_id"), // For subcategories
   specifications: jsonb("specifications"), // Expected properties for this category
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => ({
+  parentFk: foreignKey({
+    columns: [t.parentId],
+    foreignColumns: [t.id],
+    name: "material_categories_parent_fk"
+  }),
+}));
 
 // Standardized materials database
 export const materials = pgTable("materials", {
