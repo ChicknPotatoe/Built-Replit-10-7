@@ -65,6 +65,7 @@ function Router() {
       {/* Landing page is always the home page for everyone */}
       <Route path="/" component={Landing} />
       <Route path="/dashboard" component={Home} />
+      <Route path="/browse" component={BrowseFurniture} />
       <Route path="/builders" component={Builders} />
       <Route path="/builder/:id" component={BuilderProfile} />
       <Route path="/create-order" component={CreateOrder} />
