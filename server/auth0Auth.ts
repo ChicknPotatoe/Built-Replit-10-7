@@ -6,19 +6,16 @@ export function setupAuth0Auth(app: Express) {
   app.set("trust proxy", 1);
 
   // Ensure issuer URL has protocol
-  const issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL!;
-  const formattedIssuerURL = issuerBaseURL.startsWith('http') 
-    ? issuerBaseURL 
-    : `https://${issuerBaseURL}`;
-
+  const issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL || `https://${process.env.AUTH0_DOMAIN}`;
+  
   // Auth0 configuration
   const config = {
     authRequired: false,
     auth0Logout: true,
-    secret: process.env.AUTH0_SECRET!,
-    baseURL: process.env.AUTH0_BASE_URL!,
-    clientID: process.env.AUTH0_CLIENT_ID!,
-    issuerBaseURL: formattedIssuerURL,
+    secret: process.env.AUTH0_SECRET,
+    baseURL: process.env.AUTH0_BASE_URL,
+    clientID: process.env.AUTH0_CLIENT_ID,
+    issuerBaseURL: issuerBaseURL,
     routes: {
       login: '/api/login',
       callback: '/api/callback',
