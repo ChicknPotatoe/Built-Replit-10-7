@@ -2000,15 +2000,13 @@ export class DatabaseStorage implements IStorage {
 
   // Builder Equity Dashboard implementation methods
   async getBuilderEquityData(builderId: number): Promise<any> {
-    // Get builder points summary
-    const [pointsSummary] = await db
-      .select()
-      .from(builderPointsSummary)
-      .where(eq(builderPointsSummary.builderId, builderId));
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
-    // Get vesting assignments
-    const vestingAssignments = await db
-      .select({
+    // Batch queries for points summary, vesting assignments, and monthly earnings
+    const [pointsSummary, vestingAssignments, monthlyEarnings] = await Promise.all([
+      db.select().from(builderPointsSummary).where(eq(builderPointsSummary.builderId, builderId)).limit(1),
+      db.select({
         totalAllocated: builderVestingAssignments.totalPointsAllocated,
         vested: builderVestingAssignments.vestedPoints,
         unvested: builderVestingAssignments.unvestedPoints,
@@ -2018,33 +2016,20 @@ export class DatabaseStorage implements IStorage {
       })
       .from(builderVestingAssignments)
       .leftJoin(vestingSchedules, eq(builderVestingAssignments.vestingScheduleId, vestingSchedules.id))
-      .where(and(
-        eq(builderVestingAssignments.builderId, builderId),
-        eq(builderVestingAssignments.isActive, true)
-      ));
-
-    // Calculate totals from vesting assignments
-    const totalVested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.vested), 0);
-    const totalUnvested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.unvested), 0);
-
-    // Get monthly earnings (last 6 months)
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-    const monthlyEarnings = await db
-      .select({
+      .where(and(eq(builderVestingAssignments.builderId, builderId), eq(builderVestingAssignments.isActive, true))),
+      db.select({
         month: sql`DATE_TRUNC('month', ${builderPoints.createdAt})`,
         points: sql`SUM(${builderPoints.points})`,
       })
       .from(builderPoints)
-      .where(
-        and(
-          eq(builderPoints.builderId, builderId),
-          sql`${builderPoints.createdAt} >= ${sixMonthsAgo}`
-        )
-      )
+      .where(and(eq(builderPoints.builderId, builderId), sql`${builderPoints.createdAt} >= ${sixMonthsAgo}`))
       .groupBy(sql`DATE_TRUNC('month', ${builderPoints.createdAt})`)
-      .orderBy(sql`DATE_TRUNC('month', ${builderPoints.createdAt})`);
+      .orderBy(sql`DATE_TRUNC('month', ${builderPoints.createdAt})`)
+    ]);
+
+    // Calculate totals from vesting assignments
+    const totalVested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.vested), 0);
+    const totalUnvested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.unvested), 0);
 
     // Format monthly earnings for chart
     const formattedEarnings = monthlyEarnings.map(earning => ({
