@@ -1,0 +1,16 @@
+1. Performance Bottlenecks
+Massive routes.ts and storage.ts: routes.ts exceeds 5,500 lines and storage.ts exceeds 2,600 lines. The sheer size causes slow IDE/LSP parsing (as seen by the 161 diagnostics) and increases the risk of side effects during modifications.
+Synchronous File Operations: Several routes (e.g., /api/can-you-build-this/analyze) use fs.readFileSync. In a high-traffic scenario, this blocks the event loop. These should be transitioned to fs.promises.readFile.
+N+1 Query Risks: In getOrdersByUser, a leftJoin is used correctly, but other complex data aggregations in storage.ts (like points history and vesting calculations) perform multiple independent database hits instead of utilizing optimized SQL views or joined queries.
+2. Unnecessary Complexity & Duplication
+Redundant Auth Systems: The project contains multiple auth-related files: auth0Auth.ts, customAuth.ts, replitAuth.ts, and adminAuth.ts. While designed for flexibility, this creates a high cognitive load for maintaining a consistent user session.
+Mock Overlap: The runRegressionTest function in routes.ts contains hundreds of lines of hardcoded mock success messages. This logic should reside in a dedicated test suite or service, not in the primary routing file.
+Schema Fragmentation: There are multiple schema files (schema.ts, makerspace-schema.ts, design-plan-schema.ts, etc.). While modular, the cross-references (like makerspaces being imported into the main schema) create circular dependency risks.
+3. Poor Patterns & Anti-patterns
+"Fat" Routes: Logic for OpenAI image analysis, match-score calculation, and price estimation is embedded directly in the route handlers. This violates the Single Responsibility Principle; this logic should be moved to service classes (e.g., AiAnalysisService).
+Implicit Error Handling: Many routes use a generic try/catch that returns a 500 status with the error message. This exposes internal server details to the client and lacks granular error categorization (e.g., 400 for validation vs 404 for missing resources).
+Hardcoded Configuration: Values like Stripe API versions and Auth0 domains are hardcoded in App.tsx and routes.ts instead of being exclusively managed via environment variables.
+4. Security & Scalability Concerns
+Local File Storage: Uploads are stored in a local /uploads directory using multer.diskStorage. This will not scale in a multi-instance or serverless deployment (like Replit's production environment). These must be moved to Object Storage.
+Database Constraints: Many varchar columns in the schema lack length constraints, and some business-critical fields (like budget) use decimal without explicit precision/scale handling in the frontend, potentially leading to rounding errors.
+Admin Route Exposure: While restricted, the admin routes are bundled in the same main application. For better scalability and security, the admin dashboard should be a separate microservice or at least have a distinct, isolated middleware chain.

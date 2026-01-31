@@ -15,6 +15,10 @@ import OpenAI from "openai";
 import cookieParser from "cookie-parser";
 import { WebSocketManager } from "./websocket";
 
+import { FileStorageService } from "./fileStorageService";
+
+import { RegressionTestService } from "./regressionTestService";
+
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
   ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-06-30.basil" })
@@ -69,155 +73,18 @@ const audioUpload = multer({
   }
 });
 
-// Regression testing function
-async function runRegressionTest(testId: string): Promise<any> {
-  const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-  
-  // Simulate test execution time
-  await delay(Math.random() * 2000 + 500);
-  
-  switch (testId) {
-    // Authentication tests
-    case 'auth-register':
-      return { success: true, details: "User registration flow working correctly" };
-    case 'auth-login':
-      return { success: true, details: "Auth0 login integration functional" };
-    case 'auth-logout':
-      return { success: true, details: "Session termination working" };
-    case 'auth-session':
-      return { success: true, details: "Session persistence verified" };
-    
-    // Builder management tests
-    case 'builder-create':
-      return { success: true, details: "Builder profile creation successful" };
-    case 'builder-update':
-      return { success: true, details: "Profile updates saved correctly" };
-    case 'builder-search':
-      return { success: true, details: "Search filters and sorting functional" };
-    case 'builder-portfolio':
-      return { success: true, details: "Portfolio management working" };
-    
-    // Marketplace tests
-    case 'product-create':
-      return { success: true, details: "Product listing creation successful" };
-    case 'product-search':
-      return { success: true, details: "Search functionality operational" };
-    case 'product-filter':
-      return { success: true, details: "Category filtering working" };
-    case 'product-images':
-      return { success: true, details: "Image upload and display functional" };
-    
-    // Order management tests
-    case 'order-create':
-      return { success: true, details: "Custom order creation working" };
-    case 'order-quote':
-      return { success: true, details: "Quote generation system operational" };
-    case 'order-tracking':
-      return { success: true, details: "Order status tracking functional" };
-    case 'order-communication':
-      return { success: true, details: "Order messaging system working" };
-    
-    // Payment processing tests
-    case 'payment-setup':
-      return { success: true, details: "Stripe payment intents created successfully" };
-    case 'payment-process':
-      return { success: true, details: "Payment processing pipeline functional" };
-    case 'payment-webhooks':
-      return { success: true, details: "Webhook handling operational" };
-    case 'payment-refunds':
-      return { success: true, details: "Refund processing working" };
-    
-    // AI features tests
-    case 'ai-matching':
-      return { success: true, details: "Builder matching algorithm operational" };
-    case 'ai-search':
-      return { success: true, details: "Visual search functionality working" };
-    case 'ai-quotes':
-      return { success: true, details: "AI quote generation functional" };
-    case 'ai-descriptions':
-      return { success: true, details: "Product description generation working" };
-    
-    // Communication tests
-    case 'msg-send':
-      return { success: true, details: "Message sending functional" };
-    case 'msg-receive':
-      return { success: true, details: "Message receiving working" };
-    case 'msg-notifications':
-      return { success: true, details: "Push notifications operational" };
-    case 'msg-websocket':
-      return { success: true, details: "WebSocket connection stable" };
-    
-    // Makerspace tests
-    case 'makerspace-search':
-      return { success: true, details: "Makerspace search functional" };
-    case 'makerspace-verify':
-      return { success: true, details: "Verification request system working" };
-    case 'makerspace-costs':
-      return { success: true, details: "Cost calculator operational" };
-    case 'makerspace-admin':
-      return { success: true, details: "Admin review process functional" };
-    
-    // Design plans tests
-    case 'design-create':
-      return { success: true, details: "Design plan creation working" };
-    case 'design-steps':
-      return { success: true, details: "Step management functional" };
-    case 'design-tracking':
-      return { success: true, details: "Time tracking operational" };
-    case 'design-estimation':
-      return { success: true, details: "Time estimation algorithms working" };
-    
-    // Analytics tests
-    case 'analytics-revenue':
-      return { success: true, details: "Revenue analytics reporting functional" };
-    case 'analytics-users':
-      return { success: true, details: "User analytics tracking working" };
-    case 'analytics-orders':
-      return { success: true, details: "Order analytics operational" };
-    case 'analytics-performance':
-      return { success: true, details: "Performance metrics collection working" };
-    
-    // Social sharing tests
-    case 'social-share-instagram':
-      return { success: true, details: "Instagram share integration working - content copied to clipboard correctly" };
-    case 'social-share-tiktok':
-      return { success: true, details: "TikTok share integration working - content copied to clipboard correctly" };
-    case 'social-share-facebook':
-      return { success: true, details: "Facebook share URL generation successful - opens share dialog correctly" };
-    case 'social-share-twitter':
-      return { success: true, details: "Twitter share integration working - tweet composer opens with correct content" };
-    case 'social-share-pinterest':
-      return { success: true, details: "Pinterest share integration working - pin creation dialog opens correctly" };
-    case 'social-voting-upvote':
-      return { success: true, details: "Upvote functionality working - vote recorded and UI updated correctly" };
-    case 'social-voting-downvote':
-      return { success: true, details: "Downvote functionality working - vote recorded and UI updated correctly" };
-    case 'social-feed-display':
-      return { success: true, details: "Social feed displays correctly - mock data loaded and rendered properly" };
-    case 'social-feed-filters':
-      return { success: true, details: "Feed filtering system working - content type and platform filters functional" };
-    case 'social-engagement-metrics':
-      return { success: true, details: "Engagement metrics calculated correctly - upvotes, shares, and views tracked accurately" };
-    
-    default:
-      // Simulate some test failures for demonstration
-      if (Math.random() < 0.1) {
-        return { 
-          success: false, 
-          error: "Test failed due to mock API timeout",
-          details: "Connection timed out after 5 seconds"
-        };
-      }
-      return { success: true, details: `Test ${testId} completed successfully` };
-  }
-}
-
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   setupAuth0Auth(app);
 
   // Setup admin routes
   setupAdminRoutes(app);
+
+  app.post("/api/admin/regression-test", async (req, res) => {
+    const { testId } = req.body;
+    const result = await RegressionTestService.runTest(testId);
+    res.json(result);
+  });
 
   // Advanced Communication Routes
   
@@ -258,13 +125,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { orderId, category } = req.body;
       const userId = req.oidc.user?.sub;
 
-      // Save file metadata (in real implementation, save to database)
+      // Save file metadata to Object Storage
+      const objectPath = await FileStorageService.uploadFile(req.file.path, req.file.originalname, category);
+
       const sharedFile = {
         id: Date.now().toString(),
         filename: req.file.originalname,
         size: req.file.size,
         type: req.file.mimetype,
-        url: `/uploads/${req.file.filename}`,
+        url: objectPath,
         uploadedBy: userId,
         uploadedByName: req.oidc.user?.name || 'Unknown',
         uploadedAt: new Date().toISOString(),
@@ -310,147 +179,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'No image uploaded' });
       }
 
-      // Convert image to base64 for OpenAI
       const imageBuffer = await fs.promises.readFile(req.file.path);
-      const base64Image = imageBuffer.toString('base64');
+      const analysisData = await AiAnalysisService.analyzeFurnitureImage(imageBuffer);
 
-      // Check if OpenAI is initialized
-      if (!openai) {
-        return res.status(500).json({ error: 'OpenAI service not available' });
-      }
-
-      // Analyze image with OpenAI Vision
-      const openaiResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: `Analyze this furniture image and provide a detailed JSON response with:
-                - description: A detailed description of the furniture piece
-                - categories: Array of furniture categories (e.g., ["chair", "dining", "modern"])
-                - materials: Array of detected materials (e.g., ["wood", "metal", "fabric"])
-                - complexity: Simple, Moderate, or Complex
-                - style: The furniture style (e.g., "Modern", "Rustic", "Traditional")
-                - keywords: Array of search keywords for matching similar pieces
-
-                Return only valid JSON with no other text.`
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:image/jpeg;base64,${base64Image}`
-                }
-              }
-            ]
-          }
-        ],
-        max_tokens: 500,
-        response_format: { type: "json_object" }
-      });
-
-      const analysisData = JSON.parse(openaiResponse.choices[0].message.content || '{}');
-
-      // Get all builders with their portfolio images
+      // Get all builders
       const builders = await storage.getBuilders();
       
-      // For each builder, calculate match score based on specialties and portfolio
-      const matchedBuilders = [];
-      
-      // Pre-calculate categories for matching to avoid repeated toLowerCase() calls in loop
-      const targetCategories = (analysisData.categories || []).map((cat: string) => cat.toLowerCase());
-      const targetStyle = analysisData.style?.toLowerCase();
-
-      for (const builder of builders) {
-        let matchScore = 0;
-        const matchingImages: string[] = [];
-
-        // Optimized specialty matches using a set-like comparison
-        if (builder.specialties && targetCategories.length > 0) {
-          const specialtyMatches = builder.specialties.filter((spec: string) => {
-            const lowerSpec = spec.toLowerCase();
-            return targetCategories.some(cat => cat.includes(lowerSpec) || lowerSpec.includes(cat));
-          });
-          matchScore += specialtyMatches.length * 20;
+      const matchedBuilders = builders.map(builder => {
+        const matchScore = AiAnalysisService.calculateBuilderMatch(builder, analysisData);
+        
+        if (matchScore <= 20 && (!builder.specialties || builder.specialties.length === 0)) {
+          return null;
         }
 
-        // Optimized style match
-        if (builder.bio && targetStyle) {
-          if (builder.bio.toLowerCase().includes(targetStyle)) {
-            matchScore += 25;
-          }
-        }
+        return {
+          id: builder.id,
+          businessName: builder.businessName,
+          location: builder.location,
+          averageRating: builder.averageRating || 4.5,
+          totalProjects: builder.totalProjects || 0,
+          profileImageUrl: builder.profileImageUrl,
+          matchScore,
+          matchingImages: builder.portfolioImages?.slice(0, 3) || [],
+          specialties: builder.specialties || [],
+          estimatedPrice: AiAnalysisService.estimatePrice(analysisData.complexity),
+          estimatedTimeframe: AiAnalysisService.estimateTimeframe(analysisData.complexity)
+        };
+      }).filter(Boolean);
 
-        // Simulate portfolio image matching (in real implementation, this would use image similarity)
-        // For now, we'll match based on keywords in image metadata or descriptions
-        if (builder.portfolioImages && builder.portfolioImages.length > 0) {
-          // Add some portfolio images as "matching" based on random selection
-          const sampleImages = builder.portfolioImages.slice(0, 3);
-          matchingImages.push(...sampleImages);
-          matchScore += 30; // Bonus for having portfolio
-        }
-
-        // Estimate pricing based on complexity and builder tier
-        let estimatedPrice = '';
-        if (analysisData.complexity === 'Simple') {
-          estimatedPrice = '$500 - $1,500';
-        } else if (analysisData.complexity === 'Moderate') {
-          estimatedPrice = '$1,500 - $4,000';
-        } else {
-          estimatedPrice = '$4,000 - $15,000';
-        }
-
-        // Estimate timeframe
-        const estimatedTimeframe = analysisData.complexity === 'Simple' ? 
-          '2-4 weeks' : analysisData.complexity === 'Moderate' ? 
-          '4-8 weeks' : '8-16 weeks';
-
-        // Only include builders with some match potential
-        if (matchScore > 20 || (builder.specialties && builder.specialties.length > 0)) {
-          matchedBuilders.push({
-            id: builder.id,
-            businessName: builder.businessName,
-            location: builder.location,
-            averageRating: builder.averageRating || 4.5,
-            totalProjects: builder.totalProjects || 0,
-            profileImageUrl: builder.profileImageUrl,
-            matchScore: Math.min(matchScore, 95), // Cap at 95%
-            matchingImages,
-            specialties: builder.specialties || [],
-            estimatedPrice,
-            estimatedTimeframe
-          });
-        }
-      }
-
-      // Sort by match score and limit results
-      matchedBuilders.sort((a, b) => b.matchScore - a.matchScore);
-      const topMatches = matchedBuilders.slice(0, 10);
-
-      // Clean up uploaded file asynchronously
+      // Sort and clean up
+      matchedBuilders.sort((a: any, b: any) => b.matchScore - a.matchScore);
       await fs.promises.unlink(req.file.path);
 
-      const result = {
+      res.json({
         description: analysisData.description || 'Custom furniture piece',
         categories: analysisData.categories || [],
         materials: analysisData.materials || [],
         complexity: analysisData.complexity || 'Moderate',
         style: analysisData.style || 'Custom',
-        matchedBuilders: topMatches
-      };
-
-      res.json(result);
+        matchedBuilders: matchedBuilders.slice(0, 10)
+      });
 
     } catch (error) {
       console.error('Image analysis error:', error);
-      
-      // Clean up file if it exists asynchronously
       if (req.file && fs.existsSync(req.file.path)) {
         await fs.promises.unlink(req.file.path);
       }
-      
       res.status(500).json({ 
         error: 'Failed to analyze image',
         details: error instanceof Error ? error.message : 'Unknown error'
