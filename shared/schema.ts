@@ -833,6 +833,70 @@ export const timeTracking = pgTable('time_tracking', {
   createdAt: timestamp("created_at").defaultNow().notNull()
 });
 
+// Admin System
+export const adminAccounts = pgTable("admin_accounts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  username: varchar("username", { length: 100 }).unique().notNull(),
+  role: varchar("role", { length: 50 }).default("admin").notNull(),
+  lastLogin: timestamp("last_login"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const adminSessions = pgTable("admin_sessions", {
+  sid: varchar("sid", { length: 255 }).primaryKey(),
+  sess: jsonb("sess").notNull(),
+  expire: timestamp("expire").notNull(),
+});
+
+export const adminActivityLog = pgTable("admin_activity_log", {
+  id: serial("id").primaryKey(),
+  adminId: integer("admin_id").references(() => adminAccounts.id, { onDelete: "cascade" }),
+  action: varchar("action", { length: 255 }).notNull(),
+  entityType: varchar("entity_type", { length: 100 }),
+  entityId: varchar("entity_id", { length: 255 }),
+  details: jsonb("details"),
+  ipAddress: varchar("ip_address", { length: 50 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdminAccountSchema = createInsertSchema(adminAccounts);
+export type AdminAccount = typeof adminAccounts.$inferSelect;
+export type InsertAdminAccount = z.infer<typeof insertAdminAccountSchema>;
+
+export const insertAdminActivityLogSchema = createInsertSchema(adminActivityLog);
+export type AdminActivityLog = typeof adminActivityLog.$inferSelect;
+export type InsertAdminActivityLog = z.infer<typeof insertAdminActivityLogSchema>;
+
+// Analytics System
+export const siteUsageLog = pgTable("site_usage_log", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  action: varchar("action", { length: 255 }).notNull(),
+  path: varchar("path", { length: 500 }),
+  metadata: jsonb("metadata"),
+  ipAddress: varchar("ip_address", { length: 50 }),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSiteUsageLogSchema = createInsertSchema(siteUsageLog);
+export type SiteUsageLog = typeof siteUsageLog.$inferSelect;
+export type InsertSiteUsageLog = z.infer<typeof insertSiteUsageLogSchema>;
+
+export const usageAnalytics = pgTable("usage_analytics", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  eventType: varchar("event_type", { length: 100 }).notNull(),
+  pagePath: varchar("page_path", { length: 255 }),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUsageAnalyticsSchema = createInsertSchema(usageAnalytics);
+export type UsageAnalytics = typeof usageAnalytics.$inferSelect;
+export type InsertUsageAnalytics = z.infer<typeof insertUsageAnalyticsSchema>;
+
 // Feature Flags
 export const featureFlags = pgTable("feature_flags", {
   id: serial("id").primaryKey(),
@@ -1047,6 +1111,9 @@ export type InsertMakerspace = z.infer<typeof insertMakerspaceSchema>;
 export const insertMessageSchema = createInsertSchema(messages);
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 
+export const insertPortfolioItemSchema = createInsertSchema(portfolioItems);
+export const selectPortfolioItemSchema = createSelectSchema(portfolioItems);
+
 export const insertOrderUpdateSchema = createInsertSchema(orderUpdates);
 export type InsertOrderUpdate = z.infer<typeof insertOrderUpdateSchema>;
 
@@ -1199,6 +1266,9 @@ export type InsertOrderMaterial = z.infer<typeof insertOrderMaterialSchema>;
 export const insertMaterialOrderSchema = createInsertSchema(materialOrders);
 export type MaterialOrder = typeof materialOrders.$inferSelect;
 export type InsertMaterialOrder = z.infer<typeof insertMaterialOrderSchema>;
+
+export const insertReviewSchema = createInsertSchema(reviews);
+export type InsertReview = z.infer<typeof insertReviewSchema>;
 
 export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications);
 export type BuilderNotification = typeof builderNotifications.$inferSelect;
