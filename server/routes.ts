@@ -73,18 +73,14 @@ const audioUpload = multer({
   }
 });
 
+import adminRouter from "./admin/router";
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   setupAuth0Auth(app);
 
-  // Setup admin routes
-  setupAdminRoutes(app);
-
-  app.post("/api/admin/regression-test", async (req, res) => {
-    const { testId } = req.body;
-    const result = await RegressionTestService.runTest(testId);
-    res.json(result);
-  });
+  // Isolated Admin Routes
+  app.use("/api/admin", adminRouter);
 
   // Advanced Communication Routes
   
