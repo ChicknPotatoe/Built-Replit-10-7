@@ -1036,24 +1036,170 @@ export type MarketplaceListing = typeof marketplaceListings.$inferSelect;
 export type MarketplaceInquiry = typeof marketplaceInquiries.$inferSelect;
 export type MarketplaceTransaction = typeof marketplaceTransactions.$inferSelect;
 export type MarketplaceMessage = typeof marketplaceMessages.$inferSelect;
+export type Review = typeof reviews.$inferSelect;
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertBuilder = z.infer<typeof insertBuilderSchema>;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type InsertDesignPlan = z.infer<typeof insertDesignPlanSchema>;
 export type InsertMakerspace = z.infer<typeof insertMakerspaceSchema>;
-export type InsertMessage = z.infer<typeof createInsertSchema(messages)>;
-export type InsertOrderUpdate = z.infer<typeof createInsertSchema(orderUpdates)>;
-export type InsertMarketplaceListing = z.infer<typeof createInsertSchema(marketplaceListings)>;
-export type InsertMarketplaceInquiry = z.infer<typeof createInsertSchema(marketplaceInquiries)>;
-export type InsertMarketplaceTransaction = z.infer<typeof createInsertSchema(marketplaceTransactions)>;
-export type InsertAdminTask = z.infer<typeof createInsertSchema(adminTasks)>;
-export type InsertMakerspaceVerification = z.infer<typeof createInsertSchema(makerspaceVerifications)>;
-export type InsertBuilderApplication = z.infer<typeof createInsertSchema(verificationApplications)>;
-export type InsertApplicationPortfolio = z.infer<typeof createInsertSchema(applicationPortfolio)>;
-export type InsertApplicationReferral = z.infer<typeof createInsertSchema(applicationReferrals)>;
-export type InsertVestingSchedule = z.infer<typeof createInsertSchema(vestingSchedules)>;
-export type InsertBuilderVestingAssignment = z.infer<typeof createInsertSchema(builderVestingAssignments)>;
-export type InsertPointsRedemptions = z.infer<typeof createInsertSchema(pointsRedemptions)>;
-export type InsertBuilderVoteResponses = z.infer<typeof createInsertSchema(builderVoteResponses)>;
-export type InsertReview = z.infer<typeof createInsertSchema(reviews)>;
+
+export const insertMessageSchema = createInsertSchema(messages);
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+export const insertOrderUpdateSchema = createInsertSchema(orderUpdates);
+export type InsertOrderUpdate = z.infer<typeof insertOrderUpdateSchema>;
+
+export const insertMarketplaceListingSchema = createInsertSchema(marketplaceListings);
+export type InsertMarketplaceListing = z.infer<typeof insertMarketplaceListingSchema>;
+
+export const insertMarketplaceInquirySchema = createInsertSchema(marketplaceInquiries);
+export type InsertMarketplaceInquiry = z.infer<typeof insertMarketplaceInquirySchema>;
+
+export const insertMarketplaceTransactionSchema = createInsertSchema(marketplaceTransactions);
+export type InsertMarketplaceTransaction = z.infer<typeof insertMarketplaceTransactionSchema>;
+
+export const insertAdminTaskSchema = createInsertSchema(adminTasks);
+export type InsertAdminTask = z.infer<typeof insertAdminTaskSchema>;
+
+export const insertMakerspaceVerificationSchema = createInsertSchema(makerspaceVerifications);
+export type InsertMakerspaceVerification = z.infer<typeof insertMakerspaceVerificationSchema>;
+
+export const insertBuilderApplicationSchema = createInsertSchema(verificationApplications);
+export type InsertBuilderApplication = z.infer<typeof insertBuilderApplicationSchema>;
+
+export const insertApplicationPortfolioSchema = createInsertSchema(applicationPortfolio);
+export type InsertApplicationPortfolio = z.infer<typeof insertApplicationPortfolioSchema>;
+
+export const insertApplicationReferralSchema = createInsertSchema(applicationReferrals);
+export type InsertApplicationReferral = z.infer<typeof insertApplicationReferralSchema>;
+
+export const insertVestingScheduleSchema = createInsertSchema(vestingSchedules);
+export type InsertVestingSchedule = z.infer<typeof insertVestingScheduleSchema>;
+
+export const insertBuilderVestingAssignmentSchema = createInsertSchema(builderVestingAssignments);
+export type InsertBuilderVestingAssignment = z.infer<typeof insertBuilderVestingAssignmentSchema>;
+
+export const insertPointsRedemptionsSchema = createInsertSchema(pointsRedemptions);
+export type InsertPointsRedemptions = z.infer<typeof insertPointsRedemptionsSchema>;
+
+export const insertBuilderVoteResponsesSchema = createInsertSchema(builderVoteResponses);
+export type InsertBuilderVoteResponses = z.infer<typeof insertBuilderVoteResponsesSchema>;
+
+// Builder Notifications
+export const builderNotifications = pgTable("builder_notifications", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  message: text("message").notNull(),
+  type: varchar("type", { length: 50 }).notNull(), // 'order', 'payment', 'system', 'message'
+  isRead: boolean("is_read").default(false),
+  link: varchar("link", { length: 500 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Supplier System
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  location: varchar("location", { length: 255 }).notNull(),
+  website: varchar("website", { length: 500 }),
+  rating: decimal("rating", { precision: 3, scale: 2 }).default("0"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const materialCategories = pgTable("material_categories", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+});
+
+export const materials = pgTable("materials", {
+  id: serial("id").primaryKey(),
+  categoryId: integer("category_id").references(() => materialCategories.id).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+});
+
+export const supplierInventory = pgTable("supplier_inventory", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "cascade" }).notNull(),
+  materialId: integer("material_id").references(() => materials.id).notNull(),
+  price: decimal("price", { precision: 12, scale: 2 }).notNull(),
+  unit: varchar("unit", { length: 50 }).notNull(), // board-foot, sq-ft, sheet, linear-ft
+  inStock: boolean("in_stock").default(true),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const builderMaterials = pgTable("builder_materials", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  materialId: integer("material_id").references(() => materials.id).notNull(),
+  currentStock: decimal("current_stock", { precision: 12, scale: 2 }),
+  unit: varchar("unit", { length: 50 }),
+});
+
+export const orderMaterials = pgTable("order_materials", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  materialId: integer("material_id").references(() => materials.id).notNull(),
+  quantity: decimal("quantity", { precision: 12, scale: 2 }).notNull(),
+  estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }),
+});
+
+export const materialOrders = pgTable("material_orders", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+  supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
+  status: varchar("status", { length: 50 }).default("pending").notNull(), // pending, ordered, delivered, cancelled
+  totalCost: decimal("total_cost", { precision: 12, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const materialOrderItems = pgTable("material_order_items", {
+  id: serial("id").primaryKey(),
+  materialOrderId: integer("material_order_id").references(() => materialOrders.id, { onDelete: "cascade" }).notNull(),
+  inventoryId: integer("inventory_id").references(() => supplierInventory.id).notNull(),
+  quantity: decimal("quantity", { precision: 12, scale: 2 }).notNull(),
+  priceAtOrder: decimal("price_at_order", { precision: 12, scale: 2 }).notNull(),
+});
+
+export const insertMaterialOrderItemSchema = createInsertSchema(materialOrderItems);
+export type MaterialOrderItem = typeof materialOrderItems.$inferSelect;
+export type InsertMaterialOrderItem = z.infer<typeof insertMaterialOrderItemSchema>;
+
+export const insertSupplierSchema = createInsertSchema(suppliers);
+export type Supplier = typeof suppliers.$inferSelect;
+export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
+
+export const insertMaterialCategorySchema = createInsertSchema(materialCategories);
+export type MaterialCategory = typeof materialCategories.$inferSelect;
+export type InsertMaterialCategory = z.infer<typeof insertMaterialCategorySchema>;
+
+export const insertMaterialSchema = createInsertSchema(materials);
+export type Material = typeof materials.$inferSelect;
+export type InsertMaterial = z.infer<typeof insertMaterialSchema>;
+
+export const insertSupplierInventorySchema = createInsertSchema(supplierInventory);
+export type SupplierInventory = typeof supplierInventory.$inferSelect;
+export type InsertSupplierInventory = z.infer<typeof insertSupplierInventorySchema>;
+
+export const insertBuilderMaterialSchema = createInsertSchema(builderMaterials);
+export type BuilderMaterial = typeof builderMaterials.$inferSelect;
+export type InsertBuilderMaterial = z.infer<typeof insertBuilderMaterialSchema>;
+
+export const insertOrderMaterialSchema = createInsertSchema(orderMaterials);
+export type OrderMaterial = typeof orderMaterials.$inferSelect;
+export type InsertOrderMaterial = z.infer<typeof insertOrderMaterialSchema>;
+
+export const insertMaterialOrderSchema = createInsertSchema(materialOrders);
+export type MaterialOrder = typeof materialOrders.$inferSelect;
+export type InsertMaterialOrder = z.infer<typeof insertMaterialOrderSchema>;
+
+export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications);
+export type BuilderNotification = typeof builderNotifications.$inferSelect;
+export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
