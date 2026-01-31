@@ -40,6 +40,7 @@ export const users = pgTable("users", {
   profileImageUrl: varchar("profile_image_url", { length: 500 }),
   userType: varchar("user_type", { length: 50 }).notNull().default("buyer"),
   stripeCustomerId: varchar("stripe_customer_id", { length: 255 }),
+  stripeSubscriptionId: varchar("stripe_subscription_id", { length: 255 }),
   isAdmin: boolean("is_admin").default(false),
   password: varchar("password", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow(),
@@ -79,6 +80,9 @@ export const builders = pgTable("builders", {
   disabledBy: integer("disabled_by"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+  profileImageUrl: varchar("profile_image_url_extra", { length: 500 }),
+  totalProjects: integer("total_projects").default(0),
+  portfolioImages: text("portfolio_images").array(),
 });
 
 export const portfolioItems = pgTable("portfolio_items", {
@@ -219,15 +223,17 @@ export const adminAccounts = pgTable("admin_accounts", {
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
   firstName: varchar("first_name", { length: 100 }),
   lastName: varchar("last_name", { length: 100 }),
-  role: varchar("role", { length: 50 }).notNull().default("admin"), // super_admin, admin, moderator
+  name: varchar("name", { length: 255 }),
+  role: varchar("role", { length: 50 }).notNull().default("admin"),
   lastLoginAt: timestamp("last_login_at"),
   isActive: boolean("is_active").default(true),
+  createdBy: integer("created_by"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const adminSessions = pgTable("admin_sessions", {
-  id: varchar("id", { length: 255 }).primaryKey(), // Session ID
+  id: varchar("id", { length: 255 }).primaryKey(),
   adminId: integer("admin_id").references(() => adminAccounts.id, { onDelete: "cascade" }).notNull(),
   data: jsonb("data").default({}),
   expiresAt: timestamp("expires_at").notNull(),
@@ -247,14 +253,383 @@ export const adminActivityLog = pgTable("admin_activity_log", {
 });
 
 // ==========================================
+// COMPATIBILITY TABLES
+// ==========================================
+
+export const orderUpdates = pgTable("order_updates", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  senderId: varchar("sender_id", { length: 255 }).references(() => users.id, { onDelete: "cascade" }).notNull(),
+  message: text("message").notNull(),
+  imageUrls: text("image_urls").array(),
+  milestone: varchar("milestone", { length: 100 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  senderId: varchar("sender_id", { length: 255 }).references(() => users.id, { onDelete: "cascade" }).notNull(),
+  senderType: varchar("sender_type", { length: 20 }).notNull(),
+  messageType: varchar("message_type", { length: 50 }).default('text'),
+  content: text("content").notNull(),
+  imageUrl: varchar("image_url", { length: 500 }),
+  metadata: jsonb("metadata"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const reviews = pgTable("reviews", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  buyerId: varchar("buyer_id", { length: 255 }).references(() => users.id, { onDelete: "cascade" }).notNull(),
+  rating: decimal("rating", { precision: 3, scale: 2 }),
+  comment: text("comment"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const builderApplications = pgTable("builder_applications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const applicationPortfolio = pgTable("application_portfolio", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id").references(() => builderApplications.id).notNull(),
+  imageUrl: varchar("image_url", { length: 500 }).notNull(),
+});
+
+export const applicationReferrals = pgTable("application_referrals", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id").references(() => builderApplications.id).notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+});
+
+export const furnitureRatings = pgTable("furniture_ratings", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id", { length: 255 }).references(() => users.id).notNull(),
+  furnitureId: varchar("furniture_id", { length: 255 }).notNull(),
+  rating: integer("rating").notNull(),
+});
+
+export const builtHubs = pgTable("built_hubs", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  location: varchar("location", { length: 500 }).notNull(),
+});
+
+export const designAnalyses = pgTable("design_analyses", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id).notNull(),
+  analysis: jsonb("analysis").notNull(),
+});
+
+export const alternativeOptions = pgTable("alternative_options", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id).notNull(),
+  options: jsonb("options").notNull(),
+});
+
+export const tradeoffAnalyses = pgTable("tradeoff_analyses", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id).notNull(),
+  analysis: jsonb("analysis").notNull(),
+});
+
+export const marketplaceListings = pgTable("marketplace_listings", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  price: decimal("price", { precision: 12, scale: 2 }).notNull(),
+});
+
+export const marketplaceInquiries = pgTable("marketplace_inquiries", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").references(() => marketplaceListings.id).notNull(),
+});
+
+export const marketplaceTransactions = pgTable("marketplace_transactions", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").references(() => marketplaceListings.id).notNull(),
+  status: varchar("status", { length: 50 }).default("pending"),
+});
+
+export const marketplaceMessages = pgTable("marketplace_messages", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").references(() => marketplaceListings.id).notNull(),
+});
+
+export const builderNotifications = pgTable("builder_notifications", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const builderIdVerification = pgTable("builder_id_verification", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const pointsConfiguration = pgTable("points_configuration", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 255 }).notNull(),
+  value: integer("value").notNull(),
+});
+
+export const builderPoints = pgTable("builder_points", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const builderPointsSummary = pgTable("builder_points_summary", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const pointsRewards = pgTable("points_rewards", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+});
+
+export const pointsRedemptions = pgTable("points_redemptions", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const builderVotes = pgTable("builder_votes", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const builderVoteResponses = pgTable("builder_vote_responses", {
+  id: serial("id").primaryKey(),
+  voteId: integer("vote_id").references(() => builderVotes.id).notNull(),
+});
+
+export const vestingSchedules = pgTable("vesting_schedules", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+});
+
+export const builderVestingAssignments = pgTable("builder_vesting_assignments", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const featureFlags = pgTable("feature_flags", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 255 }).notNull(),
+  name: varchar("name", { length: 255 }),
+  enabled: boolean("enabled").default(false),
+  configData: jsonb("config_data"),
+  updatedBy: integer("updated_by"),
+  updatedAt: timestamp("updated_at"),
+});
+
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+});
+
+export const materialCategories = pgTable("material_categories", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+});
+
+export const materials = pgTable("materials", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+});
+
+export const supplierInventory = pgTable("supplier_inventory", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
+});
+
+export const builderMaterials = pgTable("builder_materials", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const orderMaterials = pgTable("order_materials", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id).notNull(),
+});
+
+export const materialOrders = pgTable("material_orders", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id).notNull(),
+});
+
+export const materialOrderItems = pgTable("material_order_items", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => materialOrders.id).notNull(),
+});
+
+export const makerspaceVerifications = pgTable("makerspace_verifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+});
+
+export const adminTasks = pgTable("admin_tasks", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  taskType: varchar("task_type", { length: 50 }),
+  description: text("description"),
+  priority: varchar("priority", { length: 20 }),
+  status: varchar("status", { length: 50 }).default("pending"),
+  userId: varchar("user_id", { length: 255 }),
+  builderId: integer("builder_id"),
+  orderId: varchar("order_id", { length: 255 }),
+  assignedTo: integer("assigned_to"),
+  createdBy: integer("created_by"),
+  completedBy: integer("completed_by"),
+  completedAt: timestamp("completed_at"),
+  dueDate: timestamp("due_date"),
+  notes: text("notes"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const siteUsageLog = pgTable("site_usage_log", {
+  id: serial("id").primaryKey(),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  action: varchar("action", { length: 255 }).notNull(),
+  eventType: varchar("event_type", { length: 100 }),
+  userId: varchar("user_id", { length: 255 }),
+  builderId: integer("builder_id"),
+  orderId: varchar("order_id", { length: 255 }),
+  sessionId: varchar("session_id", { length: 255 }),
+  metadata: jsonb("metadata"),
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const usageAnalytics = pgTable("usage_analytics", {
+  id: serial("id").primaryKey(),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  metric: varchar("metric", { length: 255 }).notNull(),
+  value: integer("value").notNull(),
+  date: varchar("date", { length: 10 }),
+  period: varchar("period", { length: 20 }),
+  newUserRegistrations: integer("new_user_registrations"),
+  newBuilderRegistrations: integer("new_builder_registrations"),
+  activeUsers: integer("active_users"),
+  activeBuilders: integer("active_builders"),
+  ordersCreated: integer("orders_created"),
+  ordersCompleted: integer("orders_completed"),
+  ordersCancelled: integer("orders_cancelled"),
+  totalOrderValue: decimal("total_order_value", { precision: 20, scale: 2 }),
+  buildersVerified: integer("builders_verified"),
+  builderApplications: integer("builder_applications"),
+  marketplaceListings: integer("marketplace_listings"),
+  marketplaceSales: integer("marketplace_sales"),
+  marketplaceSalesValue: decimal("marketplace_sales_value", { precision: 20, scale: 2 }),
+  pageViews: integer("page_views"),
+  uniqueVisitors: integer("unique_visitors"),
+});
+
+// ==========================================
 // ZOD SCHEMAS & TYPES
 // ==========================================
 
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAdminAccountSchema = createInsertSchema(adminAccounts).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertFeatureFlagSchema = createInsertSchema(featureFlags).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPortfolioItemSchema = createInsertSchema(portfolioItems).omit({ id: true, createdAt: true });
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });
+export const insertOrderUpdateSchema = createInsertSchema(orderUpdates).omit({ id: true, createdAt: true });
+export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, createdAt: true });
+export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications).omit({ id: true });
+export const insertMakerspaceVerificationSchema = createInsertSchema(makerspaceVerifications).omit({ id: true });
+export const insertBuilderApplicationSchema = createInsertSchema(builderApplications).omit({ id: true, createdAt: true });
+export const insertApplicationPortfolioSchema = createInsertSchema(applicationPortfolio).omit({ id: true });
+export const insertApplicationReferralSchema = createInsertSchema(applicationReferrals).omit({ id: true });
 
 export type User = typeof users.$inferSelect;
 export type Builder = typeof builders.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type AdminAccount = typeof adminAccounts.$inferSelect;
+
+// Compatibility aliases
+export type InsertBuilderApplication = any;
+export type BuilderApplication = any;
+export type InsertApplicationPortfolio = any;
+export type InsertApplicationReferral = any;
+export type FurnitureRating = any;
+export type InsertFurnitureRating = any;
+export type BuiltHub = any;
+export type DesignAnalysis = any;
+export type AlternativeOption = any;
+export type TradeoffAnalysis = any;
+export type MarketplaceListing = any;
+export type InsertMarketplaceListing = any;
+export type MarketplaceInquiry = any;
+export type InsertMarketplaceInquiry = any;
+export type MarketplaceTransaction = any;
+export type InsertMarketplaceTransaction = any;
+export type MarketplaceMessage = any;
+export type InsertMarketplaceMessage = any;
+export type BuilderNotification = any;
+export type InsertBuilderNotification = any;
+export type BuilderIdVerification = any;
+export type InsertBuilderIdVerification = any;
+export type PointsConfiguration = any;
+export type InsertPointsConfiguration = any;
+export type BuilderPoints = any;
+export type InsertBuilderPoints = any;
+export type BuilderPointsSummary = any;
+export type InsertBuilderPointsSummary = any;
+export type PointsRewards = any;
+export type InsertPointsRewards = any;
+export type PointsRedemptions = any;
+export type InsertPointsRedemptions = any;
+export type BuilderVotes = any;
+export type InsertBuilderVotes = any;
+export type BuilderVoteResponses = any;
+export type InsertBuilderVoteResponses = any;
+export type VestingSchedule = any;
+export type InsertVestingSchedule = any;
+export type BuilderVestingAssignment = any;
+export type InsertBuilderVestingAssignment = any;
+export type FeatureFlag = any;
+export type InsertFeatureFlag = any;
+export type Supplier = any;
+export type InsertSupplier = any;
+export type MaterialCategory = any;
+export type InsertMaterialCategory = any;
+export type Material = any;
+export type InsertMaterial = any;
+export type SupplierInventory = any;
+export type InsertSupplierInventory = any;
+export type BuilderMaterial = any;
+export type InsertBuilderMaterial = any;
+export type OrderMaterial = any;
+export type InsertOrderMaterial = any;
+export type MaterialOrder = any;
+export type InsertMaterialOrder = any;
+export type MaterialOrderItem = any;
+export type InsertMaterialOrderItem = any;
+export type MakerspaceVerification = any;
+export type InsertMakerspaceVerification = any;
+export type AdminTask = any;
+export type InsertAdminTask = any;
+export type UpsertUser = any;
+export type PortfolioItem = any;
+export type InsertPortfolioItem = any;
+export type Message = any;
+export type InsertMessage = any;
+export type OrderUpdate = any;
+export type InsertOrderUpdate = any;
+export type Review = any;
+export type InsertReview = any;
+export type SiteUsageLog = typeof siteUsageLog.$inferSelect;
+export type InsertSiteUsageLog = any;
+export type UsageAnalytics = typeof usageAnalytics.$inferSelect;
+export type InsertUsageAnalytics = any;

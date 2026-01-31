@@ -78,7 +78,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth0Auth(app);
 
   // Setup admin routes
-  app.use("/api/admin", setupAdminRoutes());
+  setupAdminRoutes(app);
 
   // Advanced Communication Routes
   
