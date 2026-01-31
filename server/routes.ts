@@ -17,7 +17,7 @@ import { WebSocketManager } from "./websocket";
 
 import { FileStorageService } from "./fileStorageService";
 
-import { RegressionTestService } from "./regressionTestService";
+import { ErrorHandler } from "./errorHandler";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
@@ -110,8 +110,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(voiceMessage);
     } catch (error) {
-      console.error('Voice message upload error:', error);
-      res.status(500).json({ error: 'Failed to upload voice message' });
+      ErrorHandler.handle(res, error, "Voice message upload");
     }
   });
 
@@ -142,8 +141,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(sharedFile);
     } catch (error) {
-      console.error('File upload error:', error);
-      res.status(500).json({ error: 'Failed to upload file' });
+      ErrorHandler.handle(res, error, "File upload");
     }
   });
 
