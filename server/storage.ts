@@ -585,22 +585,20 @@ export class DatabaseStorage implements IStorage {
   async createReview(review: InsertReview): Promise<Review> {
     const [newReview] = await db.insert(reviews).values(review).returning();
     
-    // Update builder's rating
-    const avgRating = await db
-      .select({ avg: sql`AVG(${reviews.rating})` })
-      .from(reviews)
-      .where(eq(reviews.builderId, review.builderId));
-    
-    const reviewCount = await db
-      .select({ count: sql`COUNT(*)` })
+    // Update builder's rating and count in a single batch-friendly query
+    const [stats] = await db
+      .select({ 
+        avg: sql`AVG(${reviews.rating})`,
+        count: sql`COUNT(*)`
+      })
       .from(reviews)
       .where(eq(reviews.builderId, review.builderId));
     
     await db
       .update(builders)
       .set({
-        rating: avgRating[0].avg as string,
-        reviewCount: reviewCount[0].count as number,
+        rating: stats.avg as string,
+        reviewCount: stats.count as number,
       })
       .where(eq(builders.id, review.builderId));
     
@@ -870,7 +868,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBuilderRating(builderId: number): Promise<void> {
-    // Calculate average rating
+    // Calculate average rating and count in one trip
     const [result] = await db
       .select({
         avgRating: sql`AVG(${reviews.rating})::float`,
@@ -880,13 +878,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(reviews.builderId, builderId));
 
     // Update builder
-    await db
-      .update(builders)
-      .set({
-        rating: result.avgRating?.toString() || "0",
-        reviewCount: result.count || 0
-      })
-      .where(eq(builders.id, builderId));
+    if (result) {
+      await db
+        .update(builders)
+        .set({
+          rating: result.avgRating?.toString() || "0",
+          reviewCount: result.count || 0
+        })
+        .where(eq(builders.id, builderId));
+    }
   }
 
   // Built Hub operations

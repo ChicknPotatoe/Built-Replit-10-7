@@ -311,7 +311,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Convert image to base64 for OpenAI
-      const imageBuffer = fs.readFileSync(req.file.path);
+      const imageBuffer = await fs.promises.readFile(req.file.path);
       const base64Image = imageBuffer.toString('base64');
 
       // Check if OpenAI is initialized
@@ -359,24 +359,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // For each builder, calculate match score based on specialties and portfolio
       const matchedBuilders = [];
       
+      // Pre-calculate categories for matching to avoid repeated toLowerCase() calls in loop
+      const targetCategories = (analysisData.categories || []).map((cat: string) => cat.toLowerCase());
+      const targetStyle = analysisData.style?.toLowerCase();
+
       for (const builder of builders) {
         let matchScore = 0;
         const matchingImages: string[] = [];
 
-        // Check specialty matches
-        if (builder.specialties && analysisData.categories) {
-          const specialtyMatches = builder.specialties.filter((spec: string) =>
-            analysisData.categories.some((cat: string) => 
-              cat.toLowerCase().includes(spec.toLowerCase()) || 
-              spec.toLowerCase().includes(cat.toLowerCase())
-            )
-          );
+        // Optimized specialty matches using a set-like comparison
+        if (builder.specialties && targetCategories.length > 0) {
+          const specialtyMatches = builder.specialties.filter((spec: string) => {
+            const lowerSpec = spec.toLowerCase();
+            return targetCategories.some(cat => cat.includes(lowerSpec) || lowerSpec.includes(cat));
+          });
           matchScore += specialtyMatches.length * 20;
         }
 
-        // Check style matches in bio
-        if (builder.bio && analysisData.style) {
-          if (builder.bio.toLowerCase().includes(analysisData.style.toLowerCase())) {
+        // Optimized style match
+        if (builder.bio && targetStyle) {
+          if (builder.bio.toLowerCase().includes(targetStyle)) {
             matchScore += 25;
           }
         }
@@ -427,8 +429,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       matchedBuilders.sort((a, b) => b.matchScore - a.matchScore);
       const topMatches = matchedBuilders.slice(0, 10);
 
-      // Clean up uploaded file
-      fs.unlinkSync(req.file.path);
+      // Clean up uploaded file asynchronously
+      await fs.promises.unlink(req.file.path);
 
       const result = {
         description: analysisData.description || 'Custom furniture piece',
@@ -444,9 +446,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Image analysis error:', error);
       
-      // Clean up file if it exists
+      // Clean up file if it exists asynchronously
       if (req.file && fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
+        await fs.promises.unlink(req.file.path);
       }
       
       res.status(500).json({ 
