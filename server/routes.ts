@@ -17,7 +17,7 @@ import { WebSocketManager } from "./websocket";
 
 import { FileStorageService } from "./fileStorageService";
 
-import { ErrorHandler } from "./errorHandler";
+import { setupAdminRoutes } from "./adminRoutes";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
@@ -78,13 +78,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth0Auth(app);
 
   // Setup admin routes
-  setupAdminRoutes(app);
-
-  app.post("/api/admin/regression-test", async (req, res) => {
-    const { testId } = req.body;
-    const result = await RegressionTestService.runTest(testId);
-    res.json(result);
-  });
+  app.use("/api/admin", setupAdminRoutes());
 
   // Advanced Communication Routes
   
