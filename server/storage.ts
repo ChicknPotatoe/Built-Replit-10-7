@@ -171,6 +171,10 @@ export class DatabaseStorage {
     return builder;
   }
 
+  async getBuilders(): Promise<Builder[]> {
+    return await db.select().from(builders);
+  }
+
   async getBuilderByUserId(userId: number): Promise<Builder | undefined> {
     const [builder] = await db.select().from(builders).where(eq(builders.userId, userId));
     return builder;
@@ -180,15 +184,38 @@ export class DatabaseStorage {
     return await db.select().from(builders).where(eq(builders.isActive, true));
   }
 
+  async getAllBuilders(): Promise<Builder[]> {
+    return await db.select().from(builders);
+  }
+
   async createBuilder(insertBuilder: InsertBuilder): Promise<Builder> {
     const [builder] = await db.insert(builders).values(insertBuilder).returning();
     return builder;
+  }
+
+  async updateBuilder(id: number, update: Partial<Builder>): Promise<Builder> {
+    const [builder] = await db.update(builders).set(update).where(eq(builders.id, id)).returning();
+    return builder;
+  }
+
+  // Feature flag methods
+  async getFeatureFlags(): Promise<FeatureFlag[]> {
+    return await db.select().from(featureFlags);
+  }
+
+  async updateFeatureFlag(id: number, enabled: boolean): Promise<FeatureFlag> {
+    const [flag] = await db.update(featureFlags).set({ enabled, updatedAt: new Date() }).where(eq(featureFlags.id, id)).returning();
+    return flag;
   }
 
   // Order methods
   async getOrder(id: string): Promise<Order | undefined> {
     const [order] = await db.select().from(orders).where(eq(orders.id, id));
     return order;
+  }
+
+  async getOrders(): Promise<Order[]> {
+    return await db.select().from(orders).orderBy(desc(orders.createdAt));
   }
 
   async listOrdersByBuyer(buyerId: number): Promise<Order[]> {
@@ -204,6 +231,11 @@ export class DatabaseStorage {
     return order;
   }
 
+  async updateOrder(id: string, update: Partial<Order>): Promise<Order> {
+    const [order] = await db.update(orders).set({ ...update, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
+    return order;
+  }
+
   async updateOrderStatus(id: string, status: string): Promise<Order> {
     const [order] = await db.update(orders).set({ status, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
     return order;
@@ -215,12 +247,20 @@ export class DatabaseStorage {
     return item;
   }
 
+  async getPortfolioItems(): Promise<PortfolioItem[]> {
+    return await db.select().from(portfolioItems);
+  }
+
+  async getAllPortfolioItems(): Promise<PortfolioItem[]> {
+    return await db.select().from(portfolioItems);
+  }
+
   async listPortfolioByBuilder(builderId: number): Promise<PortfolioItem[]> {
-    return await db.select().from(portfolioItems).where(eq(portfolioItems.id, builderId));
+    return await db.select().from(portfolioItems).where(eq(portfolioItems.builderId, builderId));
   }
 
   // Message methods
-  async getMessagesByOrder(orderId: string): Promise<Message[]> {
+  async getMessagesByOrderId(orderId: string): Promise<Message[]> {
     return await db.select().from(messages).where(eq(messages.orderId, orderId)).orderBy(asc(messages.createdAt));
   }
 
