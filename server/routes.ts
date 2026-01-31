@@ -17,11 +17,11 @@ import { WebSocketManager } from "./websocket";
 
 import { FileStorageService } from "./fileStorageService";
 
-import { setupAdminRoutes } from "./adminRoutes";
+import { ErrorHandler } from "./errorHandler";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
-  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: (process.env.STRIPE_API_VERSION as any) || "2025-06-30.basil" })
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-06-30.basil" })
   : null;
 
 // Initialize OpenAI
@@ -79,6 +79,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Setup admin routes
   setupAdminRoutes(app);
+
+  app.post("/api/admin/regression-test", async (req, res) => {
+    const { testId } = req.body;
+    const result = await RegressionTestService.runTest(testId);
+    res.json(result);
+  });
 
   // Advanced Communication Routes
   

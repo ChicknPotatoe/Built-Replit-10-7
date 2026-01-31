@@ -39,10 +39,6 @@ const updateFeatureFlagSchema = z.object({
 });
 
 export function setupAdminRoutes(app: Express) {
-  if (!app) {
-    console.error("Express app is undefined in setupAdminRoutes");
-    return;
-  }
   
   // Admin login
   app.post("/api/admin/login", async (req: Request, res: Response) => {
