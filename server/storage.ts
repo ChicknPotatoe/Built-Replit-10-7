@@ -554,7 +554,7 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           eq(messages.orderId, orderId),
-          eq(messages.receiverId, userId)
+          ne(messages.senderId, userId)
         )
       );
   }
@@ -605,220 +605,7 @@ export class DatabaseStorage implements IStorage {
     return newReview;
   }
 
-  // Search operations
-  async searchBuilders(query: string, location?: string, maturity?: string): Promise<Builder[]> {
-    let searchQuery = db
-      .select()
-      .from(builders)
-      .where(
-        and(
-          eq(builders.isActive, true),
-          or(
-            like(builders.businessName, `%${query}%`),
-            sql`${builders.specialties} && ARRAY[${query}]`
-          )
-        )
-      );
-
-    if (location) {
-      searchQuery = searchQuery.where(like(builders.location, `%${location}%`));
-    }
-
-    if (maturity) {
-      searchQuery = searchQuery.where(eq(builders.maturity, maturity));
-    }
-
-    return await searchQuery.orderBy(desc(builders.rating));
-  }
-
-  // Profile claiming operations
-  async getAvailableProfiles(): Promise<Builder[]> {
-    const profiles = await db.select().from(builders).where(eq(builders.status, "identified"));
-    return profiles;
-  }
-
-  async submitBuilderApplication(application: InsertBuilderApplication): Promise<BuilderApplication> {
-    // If it's a claim application, update the builder status to pending_claim
-    if (application.builderId) {
-      await db
-        .update(builders)
-        .set({ status: "pending_claim" })
-        .where(eq(builders.id, application.builderId));
-    }
-    
-    const [newApplication] = await db
-      .insert(builderApplications)
-      .values(application)
-      .returning();
-    
-    return newApplication;
-  }
-
-  // Admin operations
-  async getPendingApplications(): Promise<BuilderApplication[]> {
-    const applications = await db
-      .select({
-        application: builderApplications,
-        user: users,
-        builder: builders,
-      })
-      .from(builderApplications)
-      .leftJoin(users, eq(builderApplications.userId, users.id))
-      .leftJoin(builders, eq(builderApplications.builderId, builders.id))
-      .where(eq(builderApplications.status, "pending"))
-      .orderBy(desc(builderApplications.createdAt));
-    
-    return applications.map(row => ({
-      ...row.application,
-      user: row.user,
-      builder: row.builder,
-    })) as any;
-  }
-
-  async approveApplication(applicationId: number, adminId: string): Promise<BuilderApplication | null> {
-    try {
-      const [application] = await db
-        .select()
-        .from(builderApplications)
-        .where(eq(builderApplications.id, applicationId));
-      
-      if (!application || application.status !== "pending") {
-        return null;
-      }
-      
-      // Update application status
-      const [updatedApp] = await db
-        .update(builderApplications)
-        .set({
-          status: "approved",
-          reviewedAt: new Date(),
-          reviewedBy: adminId,
-        })
-        .where(eq(builderApplications.id, applicationId))
-        .returning();
-      
-      if (application.applicationType === "claim" && application.builderId) {
-        // Approve profile claim
-        await db
-          .update(builders)
-          .set({
-            userId: application.userId,
-            status: "verified",
-            verified: true,
-            claimedAt: new Date(),
-            updatedAt: new Date(),
-          })
-          .where(eq(builders.id, application.builderId));
-      } else if (application.applicationType === "new") {
-        // Create new builder profile
-        await db
-          .insert(builders)
-          .values({
-            userId: application.userId,
-            businessName: application.businessName,
-            bio: "Professional furniture maker", // Default bio
-            specialties: ["Custom Furniture"], // Default specialties
-            location: application.businessAddress,
-            zipCode: "00000", // Will be updated by builder
-            hourlyRate: "75.00", // Default rate
-            maturity: "Professional",
-            verified: true,
-            status: "verified",
-            claimedAt: new Date(),
-            instagramUrl: application.instagramHandle,
-          });
-      }
-      
-      return updatedApp;
-    } catch (error) {
-      console.error("Error approving application:", error);
-      return null;
-    }
-  }
-
-  async rejectApplication(applicationId: number, adminId: string, notes: string): Promise<BuilderApplication | null> {
-    try {
-      const [application] = await db
-        .select()
-        .from(builderApplications)
-        .where(eq(builderApplications.id, applicationId));
-      
-      if (!application || application.status !== "pending") {
-        return null;
-      }
-      
-      // Update application status
-      const [updatedApp] = await db
-        .update(builderApplications)
-        .set({
-          status: "rejected",
-          adminNotes: notes,
-          reviewedAt: new Date(),
-          reviewedBy: adminId,
-        })
-        .where(eq(builderApplications.id, applicationId))
-        .returning();
-      
-      // If it was a claim application, reset builder status
-      if (application.applicationType === "claim" && application.builderId) {
-        await db
-          .update(builders)
-          .set({ status: "identified" })
-          .where(eq(builders.id, application.builderId));
-      }
-      
-      return updatedApp;
-    } catch (error) {
-      console.error("Error rejecting application:", error);
-      return null;
-    }
-  }
-
-  // Furniture rating operations
-  async createFurnitureRating(rating: any): Promise<any> {
-    // First check if the user has already rated this furniture
-    const existingRating = await db
-      .select()
-      .from(furnitureRatings)
-      .where(
-        and(
-          eq(furnitureRatings.userId, rating.userId),
-          eq(furnitureRatings.furnitureId, rating.furnitureId)
-        )
-      );
-
-    if (existingRating.length > 0) {
-      // Update existing rating
-      const [updated] = await db
-        .update(furnitureRatings)
-        .set({
-          rating: rating.rating,
-          furnitureData: rating.furnitureData,
-        })
-        .where(eq(furnitureRatings.id, existingRating[0].id))
-        .returning();
-      return updated;
-    } else {
-      // Create new rating
-      const [newRating] = await db
-        .insert(furnitureRatings)
-        .values(rating)
-        .returning();
-      return newRating;
-    }
-  }
-
-  async getFurnitureRatings(userId: string): Promise<any[]> {
-    const ratings = await db
-      .select()
-      .from(furnitureRatings)
-      .where(eq(furnitureRatings.userId, userId))
-      .orderBy(desc(furnitureRatings.createdAt));
-    return ratings;
-  }
-
-  // Review operations
-  async createReview(reviewData: any): Promise<any> {
+  async createReviewOld(reviewData: any): Promise<any> {
     // First get the order to find the builder
     const [order] = await db.select().from(orders).where(eq(orders.id, reviewData.orderId));
     if (!order || !order.builderId) {
@@ -2004,7 +1791,7 @@ export class DatabaseStorage implements IStorage {
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
     // Batch queries for points summary, vesting assignments, and monthly earnings
-    const [pointsSummary, vestingAssignments, monthlyEarnings] = await Promise.all([
+    const [pointsSummaryResults, vestingAssignments, monthlyEarnings] = await Promise.all([
       db.select().from(builderPointsSummary).where(eq(builderPointsSummary.builderId, builderId)).limit(1),
       db.select({
         totalAllocated: builderVestingAssignments.totalPointsAllocated,
@@ -2027,9 +1814,11 @@ export class DatabaseStorage implements IStorage {
       .orderBy(sql`DATE_TRUNC('month', ${builderPoints.createdAt})`)
     ]);
 
+    const pointsSummary = pointsSummaryResults[0];
+
     // Calculate totals from vesting assignments
-    const totalVested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.vested), 0);
-    const totalUnvested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.unvested), 0);
+    const totalVested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.vested || '0'), 0);
+    const totalUnvested = vestingAssignments.reduce((sum, v) => sum + parseFloat(v.unvested || '0'), 0);
 
     // Format monthly earnings for chart
     const formattedEarnings = monthlyEarnings.map(earning => ({
