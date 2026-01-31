@@ -5,24 +5,20 @@ import { storage } from "./storage";
 export function setupAuth0Auth(app: Express) {
   app.set("trust proxy", 1);
 
-  // Ensure issuer URL has protocol and is a valid URI
-  let issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL;
-  if (!issuerBaseURL && process.env.AUTH0_DOMAIN) {
-    issuerBaseURL = `https://${process.env.AUTH0_DOMAIN}`;
-  }
-  
-  if (issuerBaseURL && !issuerBaseURL.startsWith('http')) {
-    issuerBaseURL = `https://${issuerBaseURL}`;
-  }
-  
+  // Ensure issuer URL has protocol
+  const issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL!;
+  const formattedIssuerURL = issuerBaseURL.startsWith('http') 
+    ? issuerBaseURL 
+    : `https://${issuerBaseURL}`;
+
   // Auth0 configuration
   const config = {
     authRequired: false,
     auth0Logout: true,
-    secret: process.env.AUTH0_SECRET,
-    baseURL: process.env.AUTH0_BASE_URL,
-    clientID: process.env.AUTH0_CLIENT_ID,
-    issuerBaseURL: issuerBaseURL,
+    secret: process.env.AUTH0_SECRET!,
+    baseURL: process.env.AUTH0_BASE_URL!,
+    clientID: process.env.AUTH0_CLIENT_ID!,
+    issuerBaseURL: formattedIssuerURL,
     routes: {
       login: '/api/login',
       callback: '/api/callback',
@@ -53,10 +49,9 @@ export function setupAuth0Auth(app: Express) {
           lastName: auth0User.family_name || null,
           profileImageUrl: auth0User.picture || null,
           auth0Id: auth0User.sub,
-          userType: 'buyer',
+          userType: 'buyer', // default role
           stripeCustomerId: null,
-          isAdmin: false,
-          password: null,
+          stripeSubscriptionId: null,
         });
       } else if (!user.auth0Id) {
         // Update existing user with Auth0 ID
