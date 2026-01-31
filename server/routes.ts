@@ -3,7 +3,16 @@ import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
-import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema } from "@shared/schema";
+import { 
+  insertBuilderSchema, 
+  insertOrderSchema, 
+  insertPortfolioItemSchema, 
+  insertMessageSchema, 
+  insertOrderUpdateSchema, 
+  insertReviewSchema, 
+  insertBuilderApplicationSchema,
+  insertBuilderNotificationSchema,
+} from "@shared/schema";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
 import { AnalyticsService } from "./analyticsService";

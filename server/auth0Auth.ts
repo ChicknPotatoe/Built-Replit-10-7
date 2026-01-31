@@ -5,8 +5,15 @@ import { storage } from "./storage";
 export function setupAuth0Auth(app: Express) {
   app.set("trust proxy", 1);
 
-  // Ensure issuer URL has protocol
-  const issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL || `https://${process.env.AUTH0_DOMAIN}`;
+  // Ensure issuer URL has protocol and is a valid URI
+  let issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL;
+  if (!issuerBaseURL && process.env.AUTH0_DOMAIN) {
+    issuerBaseURL = `https://${process.env.AUTH0_DOMAIN}`;
+  }
+  
+  if (issuerBaseURL && !issuerBaseURL.startsWith('http')) {
+    issuerBaseURL = `https://${issuerBaseURL}`;
+  }
   
   // Auth0 configuration
   const config = {
@@ -46,9 +53,10 @@ export function setupAuth0Auth(app: Express) {
           lastName: auth0User.family_name || null,
           profileImageUrl: auth0User.picture || null,
           auth0Id: auth0User.sub,
-          userType: 'buyer', // default role
+          userType: 'buyer',
           stripeCustomerId: null,
-          stripeSubscriptionId: null,
+          isAdmin: false,
+          password: null,
         });
       } else if (!user.auth0Id) {
         // Update existing user with Auth0 ID

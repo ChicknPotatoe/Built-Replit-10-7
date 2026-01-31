@@ -10,26 +10,16 @@ import {
   decimal,
   boolean,
   uuid,
-  date,
-  foreignKey,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// ==========================================
-// CORE SYSTEM TABLES
-// ==========================================
-
-export const sessions = pgTable(
-  "sessions",
-  {
-    sid: varchar("sid", { length: 255 }).primaryKey(),
-    sess: jsonb("sess").notNull(),
-    expire: timestamp("expire").notNull(),
-  },
-  (table) => [index("IDX_session_expire").on(table.expire)],
-);
+export const sessions = pgTable("sessions", {
+  sid: varchar("sid", { length: 255 }).primaryKey(),
+  sess: jsonb("sess").notNull(),
+  expire: timestamp("expire").notNull(),
+}, (table) => [index("IDX_session_expire").on(table.expire)]);
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -45,10 +35,6 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
-
-// ==========================================
-// BUILDER & MAKERSPACE TABLES
-// ==========================================
 
 export const makerspaces = pgTable('makerspaces', {
   id: serial('id').primaryKey(),
@@ -119,29 +105,17 @@ export const builders = pgTable("builders", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const builderMakerspaces = pgTable('builder_makerspaces', {
-  id: serial('id').primaryKey(),
-  builderId: integer('builder_id').references(() => builders.id, { onDelete: 'cascade' }).notNull(),
-  makerspaceId: integer('makerspace_id').notNull().references(() => makerspaces.id, { onDelete: 'cascade' }),
-  membershipType: varchar('membership_type', { length: 100 }),
-  membershipStatus: varchar('membership_status', { length: 50 }).default('active').notNull(),
-  memberSince: timestamp('member_since'),
-  membershipExpiry: timestamp('membership_expiry'),
-  customHourlyRate: decimal('custom_hourly_rate', { precision: 10, scale: 2 }),
-  customDailyRate: decimal('custom_daily_rate', { precision: 10, scale: 2 }),
-  customMonthlyRate: decimal('custom_monthly_rate', { precision: 10, scale: 2 }),
-  accessLevel: varchar('access_level', { length: 50 }).default('basic').notNull(),
-  has24_7Access: boolean('has_24_7_access').default(false),
-  hasStorageAccess: boolean('has_storage_access').default(false),
-  certifications: jsonb('certifications'),
-  notes: text('notes'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull()
+export const portfolioItems = pgTable("portfolio_items", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  imageUrl: varchar("image_url", { length: 500 }).notNull(),
+  category: varchar("category", { length: 100 }),
+  materials: text("materials").array(),
+  price: decimal("price", { precision: 12, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
 });
-
-// ==========================================
-// ORDER & PROJECT TABLES
-// ==========================================
 
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -161,6 +135,39 @@ export const orders = pgTable("orders", {
   actualCompletion: timestamp("actual_completion"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  senderId: integer("sender_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  senderType: varchar("sender_type", { length: 20 }).notNull(),
+  messageType: varchar("message_type", { length: 50 }).default('text'),
+  content: text("content").notNull(),
+  imageUrl: varchar("image_url", { length: 500 }),
+  metadata: jsonb("metadata"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const orderUpdates = pgTable("order_updates", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  senderId: integer("sender_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  message: text("message").notNull(),
+  imageUrls: text("image_urls").array(),
+  milestone: varchar("milestone", { length: 100 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const reviews = pgTable("reviews", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  buyerId: integer("buyer_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  rating: decimal("rating", { precision: 3, scale: 2 }).notNull(),
+  content: text("content"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const designPlans = pgTable('design_plans', {
@@ -197,9 +204,154 @@ export const designPlanSteps = pgTable('design_plan_steps', {
   updatedAt: timestamp('updated_at').defaultNow().notNull()
 });
 
-// ==========================================
-// RELATIONS
-// ==========================================
+export const adminAccounts = pgTable("admin_accounts", {
+  id: serial("id").primaryKey(),
+  email: varchar("email", { length: 255 }).unique().notNull(),
+  passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+  role: varchar("role", { length: 50 }).notNull().default("admin"),
+  isActive: boolean("is_active").default(true),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const adminSessions = pgTable("admin_sessions", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  adminId: integer("admin_id").references(() => adminAccounts.id, { onDelete: "cascade" }).notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  data: jsonb("data"),
+});
+
+export const adminActivityLog = pgTable("admin_activity_log", {
+  id: serial("id").primaryKey(),
+  adminId: integer("admin_id").references(() => adminAccounts.id),
+  action: varchar("action", { length: 255 }).notNull(),
+  targetType: varchar("target_type", { length: 100 }),
+  targetId: varchar("target_id", { length: 255 }),
+  details: jsonb("details"),
+  ipAddress: varchar("ip_address", { length: 50 }),
+  userAgent: varchar("user_agent", { length: 500 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const builderNotifications = pgTable("builder_notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  message: text("message").notNull(),
+  type: varchar("type", { length: 50 }).default("info"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const builderApplications = pgTable("builder_applications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  businessName: varchar("business_name", { length: 255 }).notNull(),
+  bio: text("bio").notNull(),
+  specialties: text("specialties").array(),
+  location: varchar("location", { length: 255 }).notNull(),
+  zipCode: varchar("zip_code", { length: 20 }).notNull(),
+  status: varchar("status", { length: 50 }).default("pending").notNull(),
+  adminNotes: text("admin_notes"),
+  rejectionReason: text("rejection_reason"),
+  adminReviewerId: integer("admin_reviewer_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const applicationPortfolio = pgTable("application_portfolio", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id").references(() => builderApplications.id).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  imageUrl: varchar("image_url", { length: 500 }).notNull(),
+  category: varchar("category", { length: 100 }),
+  materials: text("materials").array(),
+});
+
+export const applicationReferrals = pgTable("application_referrals", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id").references(() => builderApplications.id).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 50 }),
+  relationship: varchar("relationship", { length: 100 }),
+});
+
+export const builderMakerspaces = pgTable('builder_makerspaces', {
+  id: serial('id').primaryKey(),
+  builderId: integer('builder_id').references(() => builders.id, { onDelete: 'cascade' }).notNull(),
+  makerspaceId: integer('makerspace_id').notNull().references(() => makerspaces.id, { onDelete: 'cascade' }),
+  membershipStatus: varchar('membership_status', { length: 50 }).default('active').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull()
+});
+
+export const marketplaceListings = pgTable("marketplace_listings", {
+  id: serial("id").primaryKey(),
+  sellerId: integer("seller_id").references(() => users.id).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description").notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  askingPrice: decimal("asking_price", { precision: 12, scale: 2 }).notNull(),
+  zipCode: varchar("zip_code", { length: 20 }).notNull(),
+  status: varchar("status", { length: 50 }).default("active").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const marketplaceInquiries = pgTable("marketplace_inquiries", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").references(() => marketplaceListings.id).notNull(),
+  buyerId: integer("buyer_id").references(() => users.id).notNull(),
+  sellerId: integer("seller_id").references(() => users.id).notNull(),
+  status: varchar("status", { length: 50 }).default("pending").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const marketplaceTransactions = pgTable("marketplace_transactions", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").references(() => marketplaceListings.id).notNull(),
+  inquiryId: integer("inquiry_id").references(() => marketplaceInquiries.id).notNull(),
+  buyerId: integer("buyer_id").references(() => users.id).notNull(),
+  sellerId: integer("seller_id").references(() => users.id).notNull(),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  status: varchar("status", { length: 50 }).default("pending").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const adminTasks = pgTable("admin_tasks", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const builtHubs = pgTable("built_hubs", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  location: varchar("location", { length: 255 }).notNull(),
+  zipCode: varchar("zip_code", { length: 20 }).notNull(),
+  latitude: decimal("latitude", { precision: 10, scale: 8 }),
+  longitude: decimal("longitude", { precision: 11, scale: 8 }),
+});
+
+export const designAnalyses = pgTable("design_analyses", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  originalDescription: text("original_description").notNull(),
+});
+
+export const alternativeOptions = pgTable("alternative_options", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  source: varchar("source", { length: 100 }).notNull(),
+  productName: varchar("product_name", { length: 255 }).notNull(),
+});
+
+export const tradeoffAnalyses = pgTable("tradeoff_analyses", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+});
 
 export const userRelations = relations(users, ({ many }) => ({
   orders: many(orders),
@@ -208,17 +360,7 @@ export const userRelations = relations(users, ({ many }) => ({
 
 export const builderRelations = relations(builders, ({ one, many }) => ({
   user: one(users, { fields: [builders.userId], references: [users.id] }),
-  makerspaceMemberships: many(builderMakerspaces),
   orders: many(orders),
-}));
-
-export const makerspaceRelations = relations(makerspaces, ({ many }) => ({
-  builderMemberships: many(builderMakerspaces),
-}));
-
-export const builderMakerspaceRelations = relations(builderMakerspaces, ({ one }) => ({
-  builder: one(builders, { fields: [builderMakerspaces.builderId], references: [builders.id] }),
-  makerspace: one(makerspaces, { fields: [builderMakerspaces.makerspaceId], references: [makerspaces.id] }),
 }));
 
 export const designPlanRelations = relations(designPlans, ({ many, one }) => ({
@@ -227,10 +369,6 @@ export const designPlanRelations = relations(designPlans, ({ many, one }) => ({
   order: one(orders, { fields: [designPlans.orderId], references: [orders.id] }),
 }));
 
-// ==========================================
-// SCHEMAS & TYPES
-// ==========================================
-
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true, updatedAt: true });
 export const selectUserSchema = createSelectSchema(users);
 export type User = typeof users.$inferSelect;
@@ -238,12 +376,72 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, createdAt: true, updatedAt: true });
 export type Builder = typeof builders.$inferSelect;
+export type InsertBuilder = z.infer<typeof insertBuilderSchema>;
 
 export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, createdAt: true, updatedAt: true });
 export type Order = typeof orders.$inferSelect;
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
 
-export const insertMakerspaceSchema = createInsertSchema(makerspaces).omit({ id: true, createdAt: true, updatedAt: true });
-export type Makerspace = typeof makerspaces.$inferSelect;
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+export const insertPortfolioItemSchema = createInsertSchema(portfolioItems).omit({ id: true, createdAt: true });
+export type PortfolioItem = typeof portfolioItems.$inferSelect;
+export type InsertPortfolioItem = z.infer<typeof insertPortfolioItemSchema>;
+
+export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, createdAt: true });
+export type Review = typeof reviews.$inferSelect;
+export type InsertReview = z.infer<typeof insertReviewSchema>;
+
+export const insertBuilderApplicationSchema = createInsertSchema(builderApplications).omit({ id: true, createdAt: true, updatedAt: true });
+export type BuilderApplication = typeof builderApplications.$inferSelect;
+export type InsertBuilderApplication = z.infer<typeof insertBuilderApplicationSchema>;
+
+export const insertOrderUpdateSchema = createInsertSchema(orderUpdates).omit({ id: true, createdAt: true });
+export type OrderUpdate = typeof orderUpdates.$inferSelect;
+export type InsertOrderUpdate = z.infer<typeof insertOrderUpdateSchema>;
+
+export const insertAdminTaskSchema = createInsertSchema(adminTasks).omit({ id: true, createdAt: true });
+export type AdminTask = typeof adminTasks.$inferSelect;
+export type InsertAdminTask = z.infer<typeof insertAdminTaskSchema>;
 
 export const insertDesignPlanSchema = createInsertSchema(designPlans).omit({ id: true, createdAt: true, updatedAt: true });
 export type DesignPlan = typeof designPlans.$inferSelect;
+export type InsertDesignPlan = z.infer<typeof insertDesignPlanSchema>;
+
+export const insertDesignPlanStepSchema = createInsertSchema(designPlanSteps).omit({ id: true, createdAt: true, updatedAt: true });
+export type DesignPlanStep = typeof designPlanSteps.$inferSelect;
+export type InsertDesignPlanStep = z.infer<typeof insertDesignPlanStepSchema>;
+
+export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications).omit({ id: true, createdAt: true });
+export type BuilderNotification = typeof builderNotifications.$inferSelect;
+export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
+
+export const insertApplicationPortfolioSchema = createInsertSchema(applicationPortfolio).omit({ id: true });
+export type ApplicationPortfolio = typeof applicationPortfolio.$inferSelect;
+export type InsertApplicationPortfolio = z.infer<typeof insertApplicationPortfolioSchema>;
+
+export const insertApplicationReferralSchema = createInsertSchema(applicationReferrals).omit({ id: true });
+export type ApplicationReferral = typeof applicationReferrals.$inferSelect;
+export type InsertApplicationReferral = z.infer<typeof insertApplicationReferralSchema>;
+
+export const insertMarketplaceListingSchema = createInsertSchema(marketplaceListings).omit({ id: true, createdAt: true });
+export type MarketplaceListing = typeof marketplaceListings.$inferSelect;
+export type InsertMarketplaceListing = z.infer<typeof insertMarketplaceListingSchema>;
+
+export const insertMarketplaceInquirySchema = createInsertSchema(marketplaceInquiries).omit({ id: true, createdAt: true });
+export type MarketplaceInquiry = typeof marketplaceInquiries.$inferSelect;
+export type InsertMarketplaceInquiry = z.infer<typeof insertMarketplaceInquirySchema>;
+
+export const insertMarketplaceTransactionSchema = createInsertSchema(marketplaceTransactions).omit({ id: true, createdAt: true });
+export type MarketplaceTransaction = typeof marketplaceTransactions.$inferSelect;
+export type InsertMarketplaceTransaction = z.infer<typeof insertMarketplaceTransactionSchema>;
+
+export type Makerspace = typeof makerspaces.$inferSelect;
+export type BuilderMakerspace = typeof builderMakerspaces.$inferSelect;
+export type AdminAccount = typeof adminAccounts.$inferSelect;
+export type BuiltHub = typeof builtHubs.$inferSelect;
+export type DesignAnalysis = typeof designAnalyses.$inferSelect;
+export type AlternativeOption = typeof alternativeOptions.$inferSelect;
+export type TradeoffAnalysis = typeof tradeoffAnalyses.$inferSelect;
