@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useState } from "react";
 import { Compass, Store, Hammer } from "lucide-react";
 import Builders from "./builders";
 import MarketplaceBrowse from "./marketplace-browse";
 
 export default function Explore() {
-  const [location] = useLocation();
   const [tab, setTab] = useState<"builders" | "marketplace">(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -15,8 +12,8 @@ export default function Explore() {
     return "builders";
   });
 
-  const handleTabChange = (value: string) => {
-    setTab(value as "builders" | "marketplace");
+  const handleTabChange = (value: "builders" | "marketplace") => {
+    setTab(value);
     const url = new URL(window.location.href);
     url.searchParams.set("tab", value);
     window.history.replaceState(null, "", url.toString());
@@ -57,17 +54,11 @@ export default function Explore() {
         </div>
       </div>
 
-      <div>
-        {tab === "builders" ? (
-          <div id="explore-builders">
-            <Builders embedded />
-          </div>
-        ) : (
-          <div id="explore-marketplace">
-            <MarketplaceBrowse embedded />
-          </div>
-        )}
-      </div>
+      {tab === "builders" ? (
+        <Builders embedded />
+      ) : (
+        <MarketplaceBrowse embedded />
+      )}
     </div>
   );
 }

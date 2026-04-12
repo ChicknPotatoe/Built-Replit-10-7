@@ -202,7 +202,7 @@ export default function BuilderDashboard() {
               <p className="text-sm font-medium text-primary mb-3">Get started as a builder</p>
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  { label: "Set Up Profile", description: "Add your bio, location, and specialties", href: "/portfolio", done: !!builder },
+                  { label: "Claim Profile", description: "Verify your identity as a local builder", href: "/claim-builder", done: !!builder },
                   { label: "Add Portfolio", description: "Upload photos of past work to attract buyers", href: "/portfolio", done: false },
                   { label: "Set Your Rates", description: "Define your hourly rate and project minimums", href: "/builder/profitability", done: false },
                 ].map((step, i) => (
@@ -216,7 +216,7 @@ export default function BuilderDashboard() {
                 ))}
               </div>
               <div className="mt-4 flex gap-2">
-                <a href="/portfolio">
+                <a href={builder ? "/portfolio" : "/claim-builder"}>
                   <Button size="sm" className="bg-primary hover:bg-primary/90 text-white text-xs">
                     Complete Setup <ArrowRight className="h-3 w-3 ml-1" />
                   </Button>
