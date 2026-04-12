@@ -11,7 +11,7 @@ import BuilderMap from "@/components/builder-map-new";
 import { Search, Map, List, Filter, SlidersHorizontal } from "lucide-react";
 import { useLocation } from "wouter";
 
-export default function Builders() {
+export default function Builders({ embedded = false }: { embedded?: boolean } = {}) {
   const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
@@ -67,8 +67,8 @@ export default function Builders() {
   }) : [];
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className={embedded ? "bg-background" : "min-h-screen bg-background"}>
+      {!embedded && <Header />}
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}

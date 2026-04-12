@@ -36,6 +36,7 @@ interface MarketplaceListing {
 
 interface MarketplaceBrowseProps {
   zipCode?: string;
+  embedded?: boolean;
 }
 
 // Mock listings data - replace with real API data
@@ -177,7 +178,7 @@ function MapComponent({ listings, selectedListing, onListingSelect }: {
   return <div ref={mapRef} className="w-full h-full min-h-[400px]" />;
 }
 
-export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrowseProps) {
+export default function MarketplaceBrowse({ zipCode = "10001", embedded = false }: MarketplaceBrowseProps) {
   const [searchZip, setSearchZip] = useState(zipCode);
   const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -279,10 +280,10 @@ export default function MarketplaceBrowse({ zipCode = "10001" }: MarketplaceBrow
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <UnifiedHeader />
+    <div className={embedded ? "bg-gray-50" : "min-h-screen bg-gray-50"}>
+      {!embedded && <UnifiedHeader />}
       
-      <div className="pt-16">
+      <div className={embedded ? "" : "pt-16"}>
         {/* Header */}
         <div className="bg-white border-b border-gray-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

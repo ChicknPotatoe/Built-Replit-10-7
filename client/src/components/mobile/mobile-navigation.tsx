@@ -59,7 +59,7 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
       exact: true
     },
     {
-      path: "/builders",
+      path: "/explore",
       icon: Compass,
       label: "Explore"
     },
@@ -86,9 +86,9 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
     if (exact) {
       return location === path;
     }
-    // Explore is active for both /builders and /marketplace
-    if (path === "/builders") {
-      return location.startsWith("/builders") || location.startsWith("/marketplace");
+    // Explore is active for /explore, /builders and /marketplace
+    if (path === "/explore") {
+      return location.startsWith("/explore") || location.startsWith("/builders") || location.startsWith("/marketplace");
     }
     return location.startsWith(path);
   };
