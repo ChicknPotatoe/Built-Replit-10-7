@@ -4,16 +4,17 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
-import { User, Settings, LogOut, Bell, Menu, X } from "lucide-react";
+import { User, Settings, LogOut, Bell, Menu, ChevronDown, ChevronRight, Hammer } from "lucide-react";
 import { MobileNav } from "./mobile-nav";
 import { Link } from "wouter";
 
 export function UnifiedHeader() {
   const { user, isAuthenticated } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [builderToolsOpen, setBuilderToolsOpen] = useState(false);
 
   const handleLogin = () => {
-    window.location.href = "/login";
+    window.location.href = "/auth";
   };
 
   const handleLogout = () => {
@@ -41,7 +42,6 @@ export function UnifiedHeader() {
             </Link>
             <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Get It Built</a>
             <a href="#builders" className="text-neutral-light hover:text-neutral transition-colors font-medium">Explore Builders</a>
-
 
             {user?.userType === "builder" && (
               <>
@@ -93,32 +93,49 @@ export function UnifiedHeader() {
                   </div>
 
                   {/* Navigation Links */}
-                  <nav className="flex flex-col space-y-4 py-6">
+                  <nav className="flex flex-col space-y-1 py-6">
                     <Link href="/marketplace/browse" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Browse Already Built</span>
                     </Link>
                     <a href="#what-do-you-need" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Get It Built</a>
                     <a href="#builders" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Browse Builders</a>
 
-
+                    {/* Builder Tools - collapsible accordion */}
                     {user?.userType === "builder" && (
-                      <>
-                        <Link href="/builder/business-tools" onClick={() => setMobileMenuOpen(false)}>
-                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Business Tools</span>
-                        </Link>
-                        <Link href="/builder/profitability" onClick={() => setMobileMenuOpen(false)}>
-                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Profitability</span>
-                        </Link>
-                        <Link href="/design-plans" onClick={() => setMobileMenuOpen(false)}>
-                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Design Plans</span>
-                        </Link>
-                        <Link href="/project-estimator" onClick={() => setMobileMenuOpen(false)}>
-                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Project Estimator</span>
-                        </Link>
-                        <Link href="/builder/makerspaces" onClick={() => setMobileMenuOpen(false)}>
-                          <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Makerspaces</span>
-                        </Link>
-                      </>
+                      <div className="mt-2">
+                        <button
+                          onClick={() => setBuilderToolsOpen(!builderToolsOpen)}
+                          className="flex items-center justify-between w-full text-lg text-neutral-light hover:text-neutral transition-colors font-medium py-2"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Hammer className="h-4 w-4" />
+                            Builder Tools
+                          </span>
+                          {builderToolsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        </button>
+                        {builderToolsOpen && (
+                          <div className="pl-6 flex flex-col space-y-1 border-l-2 border-primary/20 ml-2">
+                            <Link href="/builder-dashboard" onClick={() => setMobileMenuOpen(false)}>
+                              <span className="text-base text-neutral-light hover:text-neutral transition-colors cursor-pointer block py-1.5">Dashboard</span>
+                            </Link>
+                            <Link href="/builder/business-tools" onClick={() => setMobileMenuOpen(false)}>
+                              <span className="text-base text-neutral-light hover:text-neutral transition-colors cursor-pointer block py-1.5">Business Tools</span>
+                            </Link>
+                            <Link href="/builder/profitability" onClick={() => setMobileMenuOpen(false)}>
+                              <span className="text-base text-neutral-light hover:text-neutral transition-colors cursor-pointer block py-1.5">Profitability</span>
+                            </Link>
+                            <Link href="/design-plans" onClick={() => setMobileMenuOpen(false)}>
+                              <span className="text-base text-neutral-light hover:text-neutral transition-colors cursor-pointer block py-1.5">Design Plans</span>
+                            </Link>
+                            <Link href="/project-estimator" onClick={() => setMobileMenuOpen(false)}>
+                              <span className="text-base text-neutral-light hover:text-neutral transition-colors cursor-pointer block py-1.5">Project Estimator</span>
+                            </Link>
+                            <Link href="/builder/makerspaces" onClick={() => setMobileMenuOpen(false)}>
+                              <span className="text-base text-neutral-light hover:text-neutral transition-colors cursor-pointer block py-1.5">Makerspaces</span>
+                            </Link>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </nav>
 
@@ -145,19 +162,25 @@ export function UnifiedHeader() {
                         </div>
                         
                         {/* Menu Items */}
-                        <div className="space-y-2">
-                          <Button variant="ghost" className="w-full justify-start text-left">
-                            <User className="mr-2 h-4 w-4" />
-                            Profile
-                          </Button>
-                          <Button variant="ghost" className="w-full justify-start text-left">
-                            <Bell className="mr-2 h-4 w-4" />
-                            Notifications
-                          </Button>
-                          <Button variant="ghost" className="w-full justify-start text-left">
-                            <Settings className="mr-2 h-4 w-4" />
-                            Settings
-                          </Button>
+                        <div className="space-y-1">
+                          <Link href="/profile" onClick={() => setMobileMenuOpen(false)}>
+                            <Button variant="ghost" className="w-full justify-start text-left">
+                              <User className="mr-2 h-4 w-4" />
+                              Profile
+                            </Button>
+                          </Link>
+                          <Link href="/orders" onClick={() => setMobileMenuOpen(false)}>
+                            <Button variant="ghost" className="w-full justify-start text-left">
+                              <Bell className="mr-2 h-4 w-4" />
+                              My Orders
+                            </Button>
+                          </Link>
+                          <Link href="/settings" onClick={() => setMobileMenuOpen(false)}>
+                            <Button variant="ghost" className="w-full justify-start text-left">
+                              <Settings className="mr-2 h-4 w-4" />
+                              Settings
+                            </Button>
+                          </Link>
                         </div>
                         
                         {/* Logout */}
@@ -224,4 +247,4 @@ export function UnifiedHeader() {
       </div>
     </header>
   );
-}/* Cache refresh Fri Aug  8 09:53:32 PM UTC 2025 */
+}

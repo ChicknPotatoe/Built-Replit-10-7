@@ -282,6 +282,40 @@ export class DatabaseStorage {
   async markNotificationRead(id: number): Promise<void> {
     await db.update(builderNotifications).set({ isRead: true }).where(eq(builderNotifications.id, id));
   }
+
+  // Marketplace listing methods
+  async getMarketplaceListings(zipCode?: string, radius?: number, category?: string): Promise<MarketplaceListing[]> {
+    const conditions: any[] = [eq(marketplaceListings.status, 'active')];
+    if (category) {
+      conditions.push(eq(marketplaceListings.category, category));
+    }
+    return await db.select().from(marketplaceListings)
+      .where(conditions.length === 1 ? conditions[0] : and(...conditions))
+      .orderBy(desc(marketplaceListings.createdAt));
+  }
+
+  async getMarketplaceListing(id: number): Promise<MarketplaceListing | undefined> {
+    const [listing] = await db.select().from(marketplaceListings).where(eq(marketplaceListings.id, id));
+    return listing;
+  }
+
+  async getMarketplaceListingsByUser(userId: string): Promise<MarketplaceListing[]> {
+    return await db.select().from(marketplaceListings).where(eq(marketplaceListings.sellerId, userId)).orderBy(desc(marketplaceListings.createdAt));
+  }
+
+  async createMarketplaceListing(data: InsertMarketplaceListing): Promise<MarketplaceListing> {
+    const [listing] = await db.insert(marketplaceListings).values(data).returning();
+    return listing;
+  }
+
+  async updateMarketplaceListing(id: number, data: Partial<MarketplaceListing>): Promise<MarketplaceListing> {
+    const [listing] = await db.update(marketplaceListings).set(data).where(eq(marketplaceListings.id, id)).returning();
+    return listing;
+  }
+
+  async deleteMarketplaceListing(id: number): Promise<void> {
+    await db.delete(marketplaceListings).where(eq(marketplaceListings.id, id));
+  }
 }
 
 export const storage = new DatabaseStorage();

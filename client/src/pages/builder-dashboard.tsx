@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { X, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -173,11 +174,58 @@ export default function BuilderDashboard() {
     totalReviews: builder?.reviewCount || 0,
   };
 
+  const [builderOnboardingDismissed, setBuilderOnboardingDismissed] = useState(
+    () => localStorage.getItem("builder-onboarding-dismissed") === "true"
+  );
+
+  const isNewBuilder = !builder || !builderOrders?.length;
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Builder Onboarding Checklist */}
+        {isNewBuilder && !builderOnboardingDismissed && (
+          <Card className="border border-primary/20 bg-gradient-to-r from-primary/5 to-transparent relative mb-6">
+            <button
+              onClick={() => {
+                setBuilderOnboardingDismissed(true);
+                localStorage.setItem("builder-onboarding-dismissed", "true");
+              }}
+              className="absolute top-3 right-3 p-1 rounded-full text-neutral-light hover:text-neutral hover:bg-gray-100 transition-colors"
+              aria-label="Dismiss"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <CardContent className="p-5">
+              <p className="text-sm font-medium text-primary mb-3">Get started as a builder</p>
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: "Set Up Profile", description: "Add your bio, location, and specialties", href: "/portfolio", done: !!builder },
+                  { label: "Add Portfolio", description: "Upload photos of past work to attract buyers", href: "/portfolio", done: false },
+                  { label: "Set Your Rates", description: "Define your hourly rate and project minimums", href: "/builder/profitability", done: false },
+                ].map((step, i) => (
+                  <div key={i} className="flex flex-col items-center text-center gap-1.5">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step.done ? 'bg-green-100' : 'bg-primary/10'}`}>
+                      <span className={`text-sm font-bold ${step.done ? 'text-green-600' : 'text-primary'}`}>{step.done ? '✓' : i + 1}</span>
+                    </div>
+                    <span className="text-xs font-semibold text-neutral">{step.label}</span>
+                    <span className="text-[10px] text-neutral-light hidden sm:block">{step.description}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 flex gap-2">
+                <a href="/portfolio">
+                  <Button size="sm" className="bg-primary hover:bg-primary/90 text-white text-xs">
+                    Complete Setup <ArrowRight className="h-3 w-3 ml-1" />
+                  </Button>
+                </a>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Welcome Section */}
         <div className="mb-8">
           <div className="flex items-center justify-between">

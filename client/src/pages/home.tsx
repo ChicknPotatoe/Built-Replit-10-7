@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,9 +8,67 @@ import { OrderTimeline } from "@/components/order-timeline";
 import { AirbnbStyleDashboard } from "@/components/airbnb-style-dashboard";
 import { ReviewModal } from "@/components/review-system";
 import { useAuth } from "@/hooks/useAuth";
-import { Hammer, Plus, Clock, DollarSign, ShoppingBag, Tag } from "lucide-react";
+import { Hammer, Plus, Clock, DollarSign, ShoppingBag, Tag, Search, X, ArrowRight } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Order, MarketplaceListing } from "@shared/schema";
+
+function BuyerOnboardingBanner() {
+  const [dismissed, setDismissed] = useState(() => {
+    return localStorage.getItem("buyer-onboarding-dismissed") === "true";
+  });
+
+  if (dismissed) return null;
+
+  const steps = [
+    { icon: Search, label: "Find Builders", description: "Browse verified local craftspeople" },
+    { icon: Hammer, label: "Request a Build", description: "Describe your dream piece" },
+    { icon: Clock, label: "Track Progress", description: "Follow your order in real time" },
+  ];
+
+  return (
+    <Card className="border border-primary/20 bg-gradient-to-r from-primary/5 to-transparent relative">
+      <button
+        onClick={() => {
+          setDismissed(true);
+          localStorage.setItem("buyer-onboarding-dismissed", "true");
+        }}
+        className="absolute top-3 right-3 p-1 rounded-full text-neutral-light hover:text-neutral hover:bg-gray-100 transition-colors"
+        aria-label="Dismiss"
+      >
+        <X className="h-4 w-4" />
+      </button>
+      <CardContent className="p-5">
+        <p className="text-sm font-medium text-primary mb-3">How it works</p>
+        <div className="grid grid-cols-3 gap-3">
+          {steps.map((step, i) => {
+            const Icon = step.icon;
+            return (
+              <div key={i} className="flex flex-col items-center text-center gap-1.5">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Icon className="h-4 w-4 text-primary" />
+                </div>
+                <span className="text-xs font-semibold text-neutral">{step.label}</span>
+                <span className="text-[10px] text-neutral-light hidden sm:block">{step.description}</span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <Link href="/builders">
+            <Button size="sm" className="bg-primary hover:bg-primary/90 text-white text-xs">
+              Browse Builders <ArrowRight className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+          <Link href="/create-order">
+            <Button size="sm" variant="outline" className="text-xs">
+              Create a Request
+            </Button>
+          </Link>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Home() {
   const { user } = useAuth();
@@ -34,8 +93,11 @@ export default function Home() {
       <UnifiedHeader />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Always Show Airbnb-Style Dashboard */}
         <div className="space-y-8">
+          {/* Onboarding banner for new buyers (no orders yet) */}
+          {orders.length === 0 && !ordersLoading && <BuyerOnboardingBanner />}
+
+          {/* Always Show Airbnb-Style Dashboard */}
           <AirbnbStyleDashboard orders={orders} user={user} />
           
           {/* Show timeline if orders exist, otherwise show empty state */}

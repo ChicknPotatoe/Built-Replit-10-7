@@ -67,6 +67,9 @@ function Router() {
       <Route path="/dashboard" component={Home} />
       <Route path="/browse" component={BrowseFurniture} />
       <Route path="/builders" component={Builders} />
+      <Route path="/builder/business-tools" component={BuilderBusinessTools} />
+      <Route path="/builder/profitability" component={BuilderProfitability} />
+      <Route path="/builder/makerspaces" component={BuilderMakerspaces} />
       <Route path="/builder/:id" component={BuilderProfile} />
       <Route path="/create-order" component={CreateOrder} />
       <Route path="/orders" component={Orders} />
@@ -99,11 +102,8 @@ function Router() {
       {/* Admin routes temporarily disabled for security */}
       {/* <Route path="/admin-console" component={AdminConsoleSimple} /> */}
       {/* <Route path="/admin/analytics" component={AdminAnalytics} /> */}
-      <Route path="/builder/business-tools" component={BuilderBusinessTools} />
-      <Route path="/builder/profitability" component={BuilderProfitability} />
       <Route path="/design-plans" component={DesignPlans} />
       <Route path="/project-estimator" component={ProjectEstimator} />
-      <Route path="/builder/makerspaces" component={BuilderMakerspaces} />
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
       <Route path="/can-you-build-this" component={CanYouBuildThis} />
 

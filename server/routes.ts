@@ -3693,7 +3693,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/marketplace/listings/user", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId?.toString();
       const listings = await storage.getMarketplaceListingsByUser(userId);
       res.json(listings);
     } catch (error) {
@@ -4084,7 +4084,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ID Verification endpoints
   app.post("/api/builder-id-verification", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4105,7 +4105,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/builder-id-verification", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4123,7 +4123,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Points summary and history endpoints
   app.get("/api/builder-points-summary", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4151,7 +4151,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/builder-points-history", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4186,7 +4186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/redeem-points", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4246,7 +4246,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/builder-redemptions", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4264,7 +4264,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Voting system endpoints
   app.get("/api/builder-votes", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4294,7 +4294,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/submit-vote", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.userId;
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {

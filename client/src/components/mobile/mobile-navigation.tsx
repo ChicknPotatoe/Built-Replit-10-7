@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Home, Search, ShoppingBag, MessageCircle, User, Plus, Bell } from "lucide-react";
+import { Home, Compass, MessageCircle, User, Plus } from "lucide-react";
 import { useWebSocket } from "@/lib/websocket";
 import { useAuth } from "@/hooks/useAuth";
 import { usePWAStatus } from "./pwa-installer";
@@ -60,13 +60,8 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
     },
     {
       path: "/builders",
-      icon: Search,
-      label: "Builders"
-    },
-    {
-      path: "/marketplace",
-      icon: ShoppingBag,
-      label: "Shop"
+      icon: Compass,
+      label: "Explore"
     },
     {
       path: "/create-order",
@@ -77,7 +72,7 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
     {
       path: "/orders",
       icon: MessageCircle,
-      label: "Orders",
+      label: "My Orders",
       badge: notifications.length > 0 ? notifications.length : undefined
     },
     {
@@ -90,6 +85,10 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
   const isActive = (path: string, exact?: boolean) => {
     if (exact) {
       return location === path;
+    }
+    // Explore is active for both /builders and /marketplace
+    if (path === "/builders") {
+      return location.startsWith("/builders") || location.startsWith("/marketplace");
     }
     return location.startsWith(path);
   };
@@ -121,7 +120,7 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
                   } ${
                     item.primary ? 'min-w-[60px]' : 'min-w-[50px]'
                   }`}
-                  data-testid={`nav-${item.label.toLowerCase()}`}
+                  data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                 >
                   <div className="relative">
                     <Icon 
