@@ -2385,7 +2385,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }, (err) => {
       if (err) {
         console.error('Error serving video:', err);
-        res.status(404).send('Video not found');
+        if (!res.headersSent) {
+          res.status(404).send('Video not found');
+        }
       }
     });
   });
