@@ -18,7 +18,9 @@ import {
   Flag,
   ClipboardList,
   BarChart3,
-  TestTube
+  TestTube,
+  Download,
+  Package,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -58,6 +60,96 @@ interface ActivityLog {
   metadata?: any;
   createdAt: string;
 }
+
+// ── Admin Order List sub-component ───────────────────────────────────────
+function AdminOrderList() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [editId, setEditId] = useState<string | null>(null);
+  const [newStatus, setNewStatus] = useState("");
+
+  const { data: orders = [], isLoading } = useQuery({
+    queryKey: ["/api/admin/orders"],
+    queryFn: async () => {
+      const r = await fetch("/api/admin/orders");
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      apiRequest("PUT", `/api/admin/orders/${id}/status`, { status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      toast({ title: "Status updated" });
+      setEditId(null);
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update status.", variant: "destructive" }),
+  });
+
+  const STATUS_OPTIONS = ["draft","submitted","quoted","deposit_pending","in_progress","ready_to_ship","delivered","completed","cancelled"];
+
+  if (isLoading) return <div className="animate-pulse h-32 bg-gray-100 rounded" />;
+  if (!orders.length) return <p className="text-sm text-muted-foreground py-6 text-center">No orders found.</p>;
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-left text-xs text-muted-foreground">
+            <th className="pb-2 pr-3">Title</th>
+            <th className="pb-2 pr-3">Category</th>
+            <th className="pb-2 pr-3">Status</th>
+            <th className="pb-2 pr-3">Quoted</th>
+            <th className="pb-2 pr-3">Prod. min</th>
+            <th className="pb-2 pr-3">Created</th>
+            <th className="pb-2">Action</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {orders.map((o: any) => (
+            <tr key={o.id} className="py-2">
+              <td className="py-2 pr-3 font-medium max-w-[180px] truncate">{o.title}</td>
+              <td className="py-2 pr-3 text-muted-foreground capitalize">{(o.category || '').replace(/_/g,' ')}</td>
+              <td className="py-2 pr-3">
+                {editId === o.id ? (
+                  <div className="flex items-center gap-1">
+                    <select
+                      className="text-xs border rounded px-1 py-0.5"
+                      value={newStatus}
+                      onChange={e => setNewStatus(e.target.value)}
+                    >
+                      {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                    <Button size="sm" className="h-6 text-xs px-2" onClick={() => statusMutation.mutate({ id: o.id, status: newStatus })}>Save</Button>
+                    <Button size="sm" variant="ghost" className="h-6 text-xs px-1" onClick={() => setEditId(null)}>✕</Button>
+                  </div>
+                ) : (
+                  <Badge variant="outline" className="text-xs capitalize">{o.status?.replace(/_/g,' ')}</Badge>
+                )}
+              </td>
+              <td className="py-2 pr-3">{o.quotedPrice ? `$${parseFloat(o.quotedPrice).toLocaleString()}` : '—'}</td>
+              <td className="py-2 pr-3">{o.productionMinutes ?? '—'}</td>
+              <td className="py-2 pr-3 text-muted-foreground">{new Date(o.createdAt).toLocaleDateString()}</td>
+              <td className="py-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 text-xs"
+                  onClick={() => { setEditId(o.id); setNewStatus(o.status); }}
+                >
+                  Override
+                </Button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+// ─────────────────────────────────────────────────────────────────────────
 
 export default function AdminDashboard() {
   const { toast } = useToast();
@@ -135,10 +227,11 @@ export default function AdminDashboard() {
         </div>
 
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-8">
+          <TabsList className="grid w-full grid-cols-9">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
+            <TabsTrigger value="orders">Orders</TabsTrigger>
             <TabsTrigger value="builders">Builders</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
             <TabsTrigger value="flags">Feature Flags</TabsTrigger>
@@ -468,6 +561,43 @@ export default function AdminDashboard() {
                     Open Testing Console
                   </a>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Orders + Commission Export */}
+          <TabsContent value="orders" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between flex-wrap gap-3">
+                  <div>
+                    <CardTitle className="flex items-center gap-2"><Package className="h-5 w-5" /> All Orders</CardTitle>
+                    <CardDescription>View all platform orders and export commission data</CardDescription>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.open('/api/admin/export?format=json', '_blank')}
+                    >
+                      <Download className="h-4 w-4 mr-2" /> Export JSON
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        const a = document.createElement('a');
+                        a.href = '/api/admin/export?format=csv';
+                        a.download = 'commissions.csv';
+                        a.click();
+                      }}
+                    >
+                      <Download className="h-4 w-4 mr-2" /> Export CSV
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <AdminOrderList />
               </CardContent>
             </Card>
           </TabsContent>

@@ -2454,34 +2454,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Test login route for development
-  app.get('/api/test-login/:userId', async (req, res) => {
-    try {
-      const userId = req.params.userId;
-      const user = await storage.getUser(userId);
-      
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      
-      // Create a mock session for testing
-      (req as any).session = {
-        user: {
-          claims: {
-            sub: userId,
-            email: user.email,
-            first_name: user.firstName,
-            last_name: user.lastName,
-            profile_image_url: user.profileImageUrl
-          }
-        }
-      };
-      
-      res.json({ message: "Test login successful", user });
-    } catch (error) {
-      console.error("Error in test login:", error);
-      res.status(500).json({ message: "Test login failed" });
-    }
-  });
+  // test-login bypass removed for security
 
   // Builder routes
   app.get('/api/builders', async (req, res) => {
@@ -3100,10 +3073,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Order routes
+  // ── Status-machine transition guard ──────────────────────────────────────
+  const VALID_TRANSITIONS: Record<string, string[]> = {
+    draft:           ['submitted', 'cancelled'],
+    submitted:       ['quoted', 'cancelled'],
+    pending:         ['quoted', 'cancelled'], // legacy alias for submitted
+    quoted:          ['deposit_pending', 'cancelled'],
+    deposit_pending: ['in_progress', 'cancelled'],
+    accepted:        ['in_progress', 'cancelled'], // legacy alias for deposit_pending
+    in_progress:     ['ready_to_ship'],
+    ready_to_ship:   ['delivered'],
+    delivered:       ['completed'],
+    completed:       [],
+    cancelled:       [],
+  };
+
+  function isValidTransition(current: string, next: string): boolean {
+    const allowed = VALID_TRANSITIONS[current] || [];
+    return allowed.includes(next);
+  }
+
+  async function notifyBuyer(orderId: string, buyerId: string, title: string, message: string) {
+    try {
+      await storage.createBuyerNotification({ userId: buyerId as any, orderId, title, message });
+    } catch (e) {
+      console.error('Failed to create buyer notification:', e);
+    }
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   app.get('/api/orders', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const orders = await storage.getOrders(userId);
+      const userId = req.userId;
+      const orders = await storage.listOrdersByBuyer(userId);
       res.json(orders);
     } catch (error) {
       console.error("Error fetching orders:", error);
@@ -3114,9 +3116,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const order = await storage.getOrder(req.params.id);
-      if (!order) {
-        return res.status(404).json({ message: "Order not found" });
-      }
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      // Ownership check — buyer or the assigned builder can see this order
+      const userId = req.userId;
+      const builder = await storage.getBuilderByUserId(userId);
+      const isOwner = order.buyerId === userId || (builder && order.builderId === builder.id);
+      const isAdmin = req.user?.isAdmin;
+      if (!isOwner && !isAdmin) return res.status(403).json({ message: "Access denied" });
+
       res.json(order);
     } catch (error) {
       console.error("Error fetching order:", error);
@@ -3126,17 +3134,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/orders', isAuthenticated, upload.array('images', 5), async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const buyerId = req.userId;
       const imageUrls = req.files ? req.files.map((file: any) => `/uploads/${file.filename}`) : [];
-      
-      const orderData = insertOrderSchema.parse({
-        ...req.body,
-        buyerId: userId,
+
+      let parameters: any = undefined;
+      if (req.body.parameters) {
+        try { parameters = JSON.parse(req.body.parameters); } catch {}
+      }
+
+      const orderData = {
+        buyerId,
+        title: req.body.title,
+        description: req.body.description,
+        category: req.body.category,
+        budget: req.body.budget || undefined,
+        dimensions: req.body.dimensions || undefined,
+        materials: req.body.materials ? JSON.parse(req.body.materials) : [],
+        parameters,
         imageUrls,
-        materials: req.body.materials ? JSON.parse(req.body.materials) : []
-      });
-      
-      const order = await storage.createOrder(orderData);
+        status: 'submitted',
+      };
+
+      const order = await storage.createOrder(orderData as any);
       res.json(order);
     } catch (error) {
       console.error("Error creating order:", error);
@@ -3144,9 +3163,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generic order update — only allows non-status fields; use lifecycle endpoints for status
   app.put('/api/orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      const userId = req.userId;
+      const builder = await storage.getBuilderByUserId(userId);
+      const isOwner = order.buyerId === userId || (builder && order.builderId === builder.id);
+      if (!isOwner && !req.user?.isAdmin) return res.status(403).json({ message: "Access denied" });
+
+      // If status is being updated, enforce transition
+      if (req.body.status && req.body.status !== order.status) {
+        if (!isValidTransition(order.status, req.body.status)) {
+          return res.status(400).json({ message: `Invalid status transition: ${order.status} → ${req.body.status}` });
+        }
+        await notifyBuyer(orderId, order.buyerId, 'Order Update', `Your order status changed to ${req.body.status.replace(/_/g,' ')}.`);
+      }
+
       const updatedOrder = await storage.updateOrder(orderId, req.body);
       res.json(updatedOrder);
     } catch (error) {
@@ -3154,6 +3190,313 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to update order" });
     }
   });
+
+  // ── Lifecycle endpoints ───────────────────────────────────────────────────
+
+  // Builder submits a formal quote
+  app.post('/api/orders/:id/quotes', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder) return res.status(403).json({ message: "Builder profile required" });
+
+      const { amount, depositPct, leadTimeWeeks, notes } = req.body;
+      if (!amount) return res.status(400).json({ message: "amount is required" });
+
+      const quote = await storage.createQuote({
+        orderId,
+        builderId: builder.id,
+        amount: amount.toString(),
+        depositPct: depositPct ?? 50,
+        leadTimeWeeks: leadTimeWeeks ?? null,
+        notes: notes ?? null,
+      });
+
+      // Advance order to quoted, link builder
+      await storage.updateOrder(orderId, { status: 'quoted', builderId: builder.id, quotedPrice: amount.toString() });
+      await notifyBuyer(orderId, order.buyerId, 'Quote Received', `${builder.businessName || 'Your builder'} submitted a quote for $${amount}.`);
+
+      res.json(quote);
+    } catch (error) {
+      console.error('Error creating quote:', error);
+      res.status(500).json({ message: 'Failed to submit quote' });
+    }
+  });
+
+  // Get all quotes for an order
+  app.get('/api/orders/:id/quotes', isAuthenticated, async (req: any, res) => {
+    try {
+      const quotes = await storage.getQuotesByOrder(req.params.id);
+      res.json(quotes);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch quotes' });
+    }
+  });
+
+  // Buyer accepts quote → deposit_pending
+  app.post('/api/orders/:id/accept-quote', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (order.buyerId !== req.userId) return res.status(403).json({ message: "Access denied" });
+      if (!isValidTransition(order.status, 'deposit_pending')) {
+        return res.status(400).json({ message: `Cannot accept quote from status: ${order.status}` });
+      }
+
+      const quote = await storage.getActiveQuoteForOrder(orderId);
+      if (!quote) return res.status(400).json({ message: "No pending quote found" });
+
+      await storage.updateQuote(quote.id, { status: 'accepted' });
+      const updated = await storage.updateOrder(orderId, { status: 'deposit_pending' });
+      await notifyBuyer(orderId, order.buyerId, 'Quote Accepted', 'You accepted the quote. The builder will begin once deposit is confirmed.');
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Error accepting quote:', error);
+      res.status(500).json({ message: 'Failed to accept quote' });
+    }
+  });
+
+  // Buyer declines quote → back to submitted
+  app.post('/api/orders/:id/decline-quote', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (order.buyerId !== req.userId) return res.status(403).json({ message: "Access denied" });
+
+      const quote = await storage.getActiveQuoteForOrder(orderId);
+      if (quote) await storage.updateQuote(quote.id, { status: 'declined' });
+      const updated = await storage.updateOrder(orderId, { status: 'submitted', builderId: null, quotedPrice: null });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to decline quote' });
+    }
+  });
+
+  // Advance deposit_pending → in_progress (mocked — deposit recorded)
+  app.post('/api/orders/:id/start-build', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder || order.builderId !== builder.id) return res.status(403).json({ message: "Access denied" });
+      if (!isValidTransition(order.status, 'in_progress')) {
+        return res.status(400).json({ message: `Cannot start build from status: ${order.status}` });
+      }
+
+      const updated = await storage.updateOrder(orderId, { status: 'in_progress' });
+      await notifyBuyer(orderId, order.buyerId, 'Build Started', 'Your builder has started working on your piece.');
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to start build' });
+    }
+  });
+
+  // Builder posts a milestone
+  app.post('/api/orders/:id/milestones', isAuthenticated, upload.single('photo'), async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder || order.builderId !== builder.id) return res.status(403).json({ message: "Builder access required" });
+
+      const photoUrl = req.file ? `/uploads/${req.file.filename}` : (req.body.photoUrl || null);
+      const milestone = await storage.createMilestone({
+        orderId,
+        builderId: builder.id,
+        title: req.body.title,
+        note: req.body.note || null,
+        photoUrl,
+      });
+
+      await notifyBuyer(orderId, order.buyerId, 'Build Update', `New milestone: ${req.body.title}`);
+      res.json(milestone);
+    } catch (error) {
+      console.error('Error creating milestone:', error);
+      res.status(500).json({ message: 'Failed to create milestone' });
+    }
+  });
+
+  // Get milestones for an order
+  app.get('/api/orders/:id/milestones', isAuthenticated, async (req: any, res) => {
+    try {
+      const milestones = await storage.getMilestonesByOrder(req.params.id);
+      res.json(milestones);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch milestones' });
+    }
+  });
+
+  // Builder marks ready to ship
+  app.post('/api/orders/:id/mark-ready', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder || order.builderId !== builder.id) return res.status(403).json({ message: "Builder access required" });
+      if (!isValidTransition(order.status, 'ready_to_ship')) {
+        return res.status(400).json({ message: `Cannot mark ready from status: ${order.status}` });
+      }
+
+      const updated = await storage.updateOrder(orderId, { status: 'ready_to_ship' });
+      await notifyBuyer(orderId, order.buyerId, 'Ready to Ship', 'Your piece is ready! Confirm delivery when received.');
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to mark ready to ship' });
+    }
+  });
+
+  // Buyer confirms delivery → delivered, then can complete
+  app.post('/api/orders/:id/confirm-delivery', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (order.buyerId !== req.userId) return res.status(403).json({ message: "Access denied" });
+      if (!isValidTransition(order.status, 'delivered')) {
+        return res.status(400).json({ message: `Cannot confirm delivery from status: ${order.status}` });
+      }
+
+      const updated = await storage.updateOrder(orderId, { status: 'delivered' });
+      await notifyBuyer(orderId, order.buyerId, 'Delivery Confirmed', 'Delivery confirmed. Thank you! Please leave a review.');
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to confirm delivery' });
+    }
+  });
+
+  // Buyer marks complete (after delivery confirmed)
+  app.post('/api/orders/:id/complete', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (order.buyerId !== req.userId) return res.status(403).json({ message: "Access denied" });
+      if (!isValidTransition(order.status, 'completed')) {
+        return res.status(400).json({ message: `Cannot complete from status: ${order.status}` });
+      }
+      const updated = await storage.updateOrder(orderId, { status: 'completed', actualCompletion: new Date() });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to complete order' });
+    }
+  });
+
+  // Builder logs production minutes
+  app.patch('/api/orders/:id/production-minutes', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder || order.builderId !== builder.id) return res.status(403).json({ message: "Builder access required" });
+
+      const { productionMinutes } = req.body;
+      if (typeof productionMinutes !== 'number' || productionMinutes < 0) {
+        return res.status(400).json({ message: "productionMinutes must be a non-negative number" });
+      }
+
+      const updated = await storage.updateOrder(orderId, { productionMinutes });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to update production minutes' });
+    }
+  });
+
+  // ── Buyer notifications ───────────────────────────────────────────────────
+  app.get('/api/buyer-notifications', isAuthenticated, async (req: any, res) => {
+    try {
+      const notifications = await storage.getBuyerNotifications(req.userId);
+      res.json(notifications);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch notifications' });
+    }
+  });
+
+  app.patch('/api/buyer-notifications/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.markBuyerNotificationRead(Number(req.params.id));
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to mark read' });
+    }
+  });
+
+  app.post('/api/buyer-notifications/read-all', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.markAllBuyerNotificationsRead(req.userId);
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to mark all read' });
+    }
+  });
+
+  // ── Admin: order management + dataset export ──────────────────────────────
+  app.get('/api/admin/orders', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!req.user?.isAdmin) return res.status(403).json({ message: "Admin access required" });
+      const orders = await storage.getAllOrders();
+      res.json(orders);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch orders' });
+    }
+  });
+
+  app.put('/api/admin/orders/:id/status', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!req.user?.isAdmin) return res.status(403).json({ message: "Admin access required" });
+      const { status } = req.body;
+      if (!status) return res.status(400).json({ message: "status is required" });
+      const updated = await storage.updateOrder(req.params.id, { status });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to update order status' });
+    }
+  });
+
+  app.get('/api/admin/export', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!req.user?.isAdmin) return res.status(403).json({ message: "Admin access required" });
+      const orders = await storage.exportCommissions();
+      const format = req.query.format || 'json';
+
+      if (format === 'csv') {
+        const header = ['id','title','category','status','productionMinutes','quotedPrice','finalPrice','budget','parameters','createdAt'].join(',');
+        const rows = orders.map(o => [
+          o.id,
+          `"${(o.title||'').replace(/"/g,'""')}"`,
+          o.category || '',
+          o.status,
+          o.productionMinutes || '',
+          o.quotedPrice || '',
+          o.finalPrice || '',
+          o.budget || '',
+          `"${JSON.stringify(o.parameters||{}).replace(/"/g,'""')}"`,
+          o.createdAt?.toISOString() || '',
+        ].join(','));
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename="commissions.csv"');
+        res.send([header, ...rows].join('\n'));
+      } else {
+        res.json(orders);
+      }
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to export commissions' });
+    }
+  });
+  // ─────────────────────────────────────────────────────────────────────────
 
   app.get('/api/builder/orders', isAuthenticated, async (req: any, res) => {
     try {
@@ -3552,25 +3895,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/submit-quote', isAuthenticated, async (req, res) => {
+  app.post('/api/submit-quote', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
-      const { orderId, amount, notes } = req.body;
-      
-      const builder = await storage.getBuilderByUserId(userId);
-      if (!builder) {
-        return res.status(404).json({ error: 'Builder profile not found' });
-      }
-      
-      await storage.submitQuote({
+      const { orderId, amount, depositPct, leadTimeWeeks, notes } = req.body;
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder) return res.status(404).json({ error: 'Builder profile not found' });
+
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+
+      const quote = await storage.createQuote({
         orderId,
         builderId: builder.id,
-        amount,
-        notes,
-        createdAt: new Date(),
+        amount: amount.toString(),
+        depositPct: depositPct ?? 50,
+        leadTimeWeeks: leadTimeWeeks ?? null,
+        notes: notes ?? null,
       });
-      
-      res.json({ success: true });
+
+      await storage.updateOrder(orderId, { status: 'quoted', builderId: builder.id, quotedPrice: amount.toString() });
+      await storage.createBuyerNotification({ userId: order.buyerId, orderId, title: 'Quote Received', message: `${builder.businessName || 'Your builder'} submitted a quote of $${amount}.` });
+
+      res.json({ success: true, quote });
     } catch (error) {
       console.error('Error submitting quote:', error);
       res.status(500).json({ error: 'Failed to submit quote' });

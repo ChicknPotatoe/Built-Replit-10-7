@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,10 @@ import {
   CheckCircle2,
   Timer,
   FileText,
-  Trophy
+  Trophy,
+  Truck,
+  Camera,
+  Plus,
 } from "lucide-react";
 
 interface QueueItem {
@@ -66,9 +69,22 @@ export default function BuilderDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [quoteAmount, setQuoteAmount] = useState("");
-  const [quoteNotes, setQuoteNotes] = useState("");
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [quoteAmount,        setQuoteAmount]        = useState("");
+  const [quoteDepositPct,    setQuoteDepositPct]    = useState("50");
+  const [quoteLeadWeeks,     setQuoteLeadWeeks]     = useState("");
+  const [quoteNotes,         setQuoteNotes]         = useState("");
+  const [selectedOrderId,    setSelectedOrderId]    = useState<string | null>(null);
+
+  // Milestone form state (per-order)
+  const [milestoneOrderId,   setMilestoneOrderId]   = useState<string | null>(null);
+  const [milestoneTitle,     setMilestoneTitle]     = useState("");
+  const [milestoneNote,      setMilestoneNote]      = useState("");
+  const [milestonePhoto,     setMilestonePhoto]     = useState<File | null>(null);
+  const milestoneFileRef = useRef<HTMLInputElement>(null);
+
+  // Production minutes state (per-order)
+  const [prodMinOrderId,    setProdMinOrderId]    = useState<string | null>(null);
+  const [prodMinutes,       setProdMinutes]       = useState("");
 
   // Get builder profile
   const { data: builder } = useQuery({
@@ -90,40 +106,67 @@ export default function BuilderDashboard() {
     queryKey: ["/api/builder-orders"],
   });
 
-  // Submit quote mutation
+  // Submit quote
   const submitQuoteMutation = useMutation({
-    mutationFn: async ({ orderId, amount, notes }: { orderId: string; amount: number; notes: string }) => {
-      return apiRequest("POST", "/api/submit-quote", { orderId, amount, notes });
-    },
+    mutationFn: async ({ orderId, amount, depositPct, leadTimeWeeks, notes }: any) =>
+      apiRequest("POST", "/api/submit-quote", { orderId, amount: parseFloat(amount), depositPct: parseInt(depositPct), leadTimeWeeks: leadTimeWeeks ? parseInt(leadTimeWeeks) : undefined, notes }),
     onSuccess: () => {
-      toast({
-        title: "Quote Submitted",
-        description: "Your quote has been sent to the customer.",
-      });
+      toast({ title: "Quote submitted!", description: "The customer will be notified." });
       queryClient.invalidateQueries({ queryKey: ["/api/pending-orders"] });
       setSelectedOrderId(null);
-      setQuoteAmount("");
-      setQuoteNotes("");
+      setQuoteAmount(""); setQuoteDepositPct("50"); setQuoteLeadWeeks(""); setQuoteNotes("");
     },
-    onError: (error) => {
-      toast({
-        title: "Error",
-        description: "Failed to submit quote. Please try again.",
-        variant: "destructive",
-      });
-    },
+    onError: () => toast({ title: "Error", description: "Failed to submit quote.", variant: "destructive" }),
   });
 
-  // Update progress mutation
-  const updateProgressMutation = useMutation({
-    mutationFn: async ({ orderId, progress, milestone }: { orderId: string; progress: number; milestone?: string }) => {
-      return apiRequest("POST", "/api/update-order-progress", { orderId, progress, milestone });
+  // Mark ready to ship
+  const markReadyMutation = useMutation({
+    mutationFn: (orderId: string) => apiRequest("POST", `/api/orders/${orderId}/mark-ready`, {}),
+    onSuccess: () => {
+      toast({ title: "Marked ready to ship", description: "The buyer will be notified." });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder-orders"] });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to mark ready.", variant: "destructive" }),
+  });
+
+  // Post a milestone
+  const milestoneMutation = useMutation({
+    mutationFn: async ({ orderId, title, note, photo }: any) => {
+      const fd = new FormData();
+      fd.append("title", title);
+      if (note) fd.append("note", note);
+      if (photo) fd.append("photo", photo);
+      const r = await fetch(`/api/orders/${orderId}/milestones`, { method: "POST", body: fd });
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
     },
     onSuccess: () => {
-      toast({
-        title: "Progress Updated",
-        description: "Order progress has been updated.",
-      });
+      toast({ title: "Milestone posted!" });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder-orders"] });
+      setMilestoneOrderId(null);
+      setMilestoneTitle(""); setMilestoneNote(""); setMilestonePhoto(null);
+    },
+    onError: () => toast({ title: "Error", description: "Failed to post milestone.", variant: "destructive" }),
+  });
+
+  // Log production minutes
+  const prodMinutesMutation = useMutation({
+    mutationFn: ({ orderId, productionMinutes }: any) =>
+      apiRequest("PATCH", `/api/orders/${orderId}/production-minutes`, { productionMinutes: parseInt(productionMinutes) }),
+    onSuccess: () => {
+      toast({ title: "Production time logged" });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder-orders"] });
+      setProdMinOrderId(null); setProdMinutes("");
+    },
+    onError: () => toast({ title: "Error", description: "Failed to log time.", variant: "destructive" }),
+  });
+
+  // Update progress (legacy queue-based)
+  const updateProgressMutation = useMutation({
+    mutationFn: async ({ orderId, progress, milestone }: { orderId: string; progress: number; milestone?: string }) =>
+      apiRequest("POST", "/api/update-order-progress", { orderId, progress, milestone }),
+    onSuccess: () => {
+      toast({ title: "Progress Updated" });
       queryClient.invalidateQueries({ queryKey: ["/api/builder-queue"] });
       queryClient.invalidateQueries({ queryKey: ["/api/builder-orders"] });
     },
@@ -506,43 +549,57 @@ export default function BuilderDashboard() {
                           </div>
 
                           {selectedOrderId === order.id ? (
-                            <div className="border-t pt-4 space-y-4">
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="border-t pt-4 space-y-3">
+                              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                                 <div>
-                                  <Label htmlFor="quote-amount">Quote Amount ($)</Label>
+                                  <Label className="text-xs">Quote Amount ($) *</Label>
                                   <Input
-                                    id="quote-amount"
                                     type="number"
-                                    placeholder="0.00"
+                                    placeholder="e.g. 2400"
                                     value={quoteAmount}
-                                    onChange={(e) => setQuoteAmount(e.target.value)}
+                                    onChange={e => setQuoteAmount(e.target.value)}
                                   />
                                 </div>
                                 <div>
-                                  <Label htmlFor="delivery-time">Estimated Delivery (days)</Label>
+                                  <Label className="text-xs">Deposit % (default 50)</Label>
                                   <Input
-                                    id="delivery-time"
                                     type="number"
-                                    placeholder="14"
+                                    min="0"
+                                    max="100"
+                                    placeholder="50"
+                                    value={quoteDepositPct}
+                                    onChange={e => setQuoteDepositPct(e.target.value)}
+                                  />
+                                </div>
+                                <div>
+                                  <Label className="text-xs">Lead Time (weeks)</Label>
+                                  <Input
+                                    type="number"
+                                    min="1"
+                                    placeholder="e.g. 6"
+                                    value={quoteLeadWeeks}
+                                    onChange={e => setQuoteLeadWeeks(e.target.value)}
                                   />
                                 </div>
                               </div>
                               <div>
-                                <Label htmlFor="quote-notes">Notes (optional)</Label>
+                                <Label className="text-xs">Notes for buyer (optional)</Label>
                                 <Textarea
-                                  id="quote-notes"
-                                  placeholder="Additional details about materials, timeline, or design modifications..."
+                                  placeholder="Materials, process, any changes from spec…"
                                   value={quoteNotes}
-                                  onChange={(e) => setQuoteNotes(e.target.value)}
+                                  onChange={e => setQuoteNotes(e.target.value)}
+                                  className="min-h-[60px]"
                                 />
                               </div>
                               <div className="flex gap-2">
-                                <Button onClick={handleSubmitQuote} disabled={submitQuoteMutation.isPending}>
-                                  {submitQuoteMutation.isPending ? "Submitting..." : "Submit Quote"}
+                                <Button
+                                  size="sm"
+                                  onClick={() => submitQuoteMutation.mutate({ orderId: order.id, amount: quoteAmount, depositPct: quoteDepositPct, leadTimeWeeks: quoteLeadWeeks, notes: quoteNotes })}
+                                  disabled={!quoteAmount || submitQuoteMutation.isPending}
+                                >
+                                  {submitQuoteMutation.isPending ? "Submitting…" : "Send Quote"}
                                 </Button>
-                                <Button variant="outline" onClick={() => setSelectedOrderId(null)}>
-                                  Cancel
-                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => setSelectedOrderId(null)}>Cancel</Button>
                               </div>
                             </div>
                           ) : (
@@ -577,11 +634,20 @@ export default function BuilderDashboard() {
 
           {/* My Orders */}
           <TabsContent value="orders" className="space-y-6">
+            {/* Hidden file input for milestone photos */}
+            <input
+              ref={milestoneFileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={e => setMilestonePhoto(e.target.files?.[0] ?? null)}
+            />
+
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Package className="h-5 w-5" />
-                  All Orders
+                  Active &amp; Recent Orders
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -589,35 +655,134 @@ export default function BuilderDashboard() {
                   <div className="space-y-4">
                     {builderOrders.map((order: Order) => (
                       <Card key={order.id} className="border border-gray-200">
-                        <CardContent className="p-4">
-                          <div className="flex items-center justify-between mb-3">
+                        <CardContent className="p-4 space-y-3">
+                          {/* Header row */}
+                          <div className="flex items-center justify-between">
                             <h4 className="font-medium">{order.title}</h4>
                             <Badge className={getStatusColor(order.status)}>
-                              {order.status}
+                              {order.status.replace(/_/g, ' ')}
                             </Badge>
                           </div>
-                          
-                          <p className="text-sm text-gray-600 mb-3">{order.description}</p>
-                          
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
+
+                          <p className="text-sm text-gray-600">{order.description}</p>
+
+                          <div className="flex flex-wrap gap-4 text-sm">
+                            {order.budget && (
                               <div>
-                                <Label className="text-xs text-gray-500">Budget</Label>
-                                <p className="text-sm font-medium">${order.budget}</p>
+                                <span className="text-xs text-gray-500">Budget </span>
+                                <span className="font-medium">${order.budget}</span>
                               </div>
-                              <div>
-                                <Label className="text-xs text-gray-500">Customer</Label>
-                                <p className="text-sm font-medium">
-                                  {order.buyer.firstName} {order.buyer.lastName}
-                                </p>
-                              </div>
+                            )}
+                            <div>
+                              <span className="text-xs text-gray-500">Customer </span>
+                              <span className="font-medium">{order.buyer?.firstName} {order.buyer?.lastName}</span>
                             </div>
-                            
-                            <Button size="sm" variant="outline">
-                              <MessageSquare className="h-4 w-4 mr-1" />
-                              Message
+                          </div>
+
+                          {/* Lifecycle action buttons */}
+                          <div className="flex flex-wrap gap-2 pt-1 border-t">
+
+                            {/* Mark ready to ship (when in_progress) */}
+                            {order.status === 'in_progress' && (
+                              <Button
+                                size="sm"
+                                className="bg-teal-600 hover:bg-teal-700 text-white"
+                                onClick={() => markReadyMutation.mutate(order.id)}
+                                disabled={markReadyMutation.isPending}
+                              >
+                                <Truck className="h-3 w-3 mr-1" /> Mark Ready to Ship
+                              </Button>
+                            )}
+
+                            {/* Post milestone (when in_progress or ready_to_ship) */}
+                            {['in_progress', 'ready_to_ship', 'deposit_pending', 'accepted'].includes(order.status) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setMilestoneOrderId(milestoneOrderId === order.id ? null : order.id)}
+                              >
+                                <Camera className="h-3 w-3 mr-1" /> Post Update
+                              </Button>
+                            )}
+
+                            {/* Log production time (when in_progress or ready_to_ship) */}
+                            {['in_progress', 'ready_to_ship', 'completed'].includes(order.status) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setProdMinOrderId(prodMinOrderId === order.id ? null : order.id)}
+                              >
+                                <Clock className="h-3 w-3 mr-1" /> Log Time
+                              </Button>
+                            )}
+
+                            <Button size="sm" variant="ghost">
+                              <MessageSquare className="h-3 w-3 mr-1" /> Message
                             </Button>
                           </div>
+
+                          {/* Milestone form (inline) */}
+                          {milestoneOrderId === order.id && (
+                            <div className="border rounded-lg p-3 space-y-2 bg-gray-50">
+                              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Post Build Update</p>
+                              <Input
+                                placeholder="Milestone title (e.g. Joinery complete)"
+                                value={milestoneTitle}
+                                onChange={e => setMilestoneTitle(e.target.value)}
+                              />
+                              <Textarea
+                                placeholder="Optional note for the buyer…"
+                                value={milestoneNote}
+                                onChange={e => setMilestoneNote(e.target.value)}
+                                className="min-h-[60px]"
+                              />
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  type="button"
+                                  onClick={() => milestoneFileRef.current?.click()}
+                                >
+                                  <Camera className="h-3 w-3 mr-1" />
+                                  {milestonePhoto ? milestonePhoto.name.slice(0,20) + '…' : 'Attach Photo'}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  onClick={() => milestoneMutation.mutate({ orderId: order.id, title: milestoneTitle, note: milestoneNote, photo: milestonePhoto })}
+                                  disabled={!milestoneTitle || milestoneMutation.isPending}
+                                >
+                                  <Plus className="h-3 w-3 mr-1" /> Post
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => setMilestoneOrderId(null)}>Cancel</Button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Production minutes form (inline) */}
+                          {prodMinOrderId === order.id && (
+                            <div className="border rounded-lg p-3 space-y-2 bg-gray-50">
+                              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Log Production Time</p>
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  placeholder="Total minutes on this project"
+                                  value={prodMinutes}
+                                  onChange={e => setProdMinutes(e.target.value)}
+                                  className="max-w-[200px]"
+                                />
+                                <Button
+                                  size="sm"
+                                  onClick={() => prodMinutesMutation.mutate({ orderId: order.id, productionMinutes: prodMinutes })}
+                                  disabled={!prodMinutes || prodMinutesMutation.isPending}
+                                >
+                                  Save
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => setProdMinOrderId(null)}>Cancel</Button>
+                              </div>
+                              <p className="text-xs text-gray-500">Enter cumulative minutes spent building this piece.</p>
+                            </div>
+                          )}
                         </CardContent>
                       </Card>
                     ))}
@@ -626,7 +791,7 @@ export default function BuilderDashboard() {
                   <div className="text-center py-8">
                     <Package className="h-12 w-12 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-lg font-medium text-gray-900 mb-2">No orders yet</h3>
-                    <p className="text-gray-600">Your accepted orders will appear here</p>
+                    <p className="text-gray-600">Accepted orders will appear here</p>
                   </div>
                 )}
               </CardContent>

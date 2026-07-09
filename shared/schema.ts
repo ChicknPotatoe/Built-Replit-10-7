@@ -104,14 +104,63 @@ export const orders = pgTable("orders", {
   budget: decimal("budget", { precision: 12, scale: 2 }),
   materials: text("materials").array(),
   dimensions: text("dimensions"),
+  // Structured commission parameters — required for dataset export
+  parameters: jsonb("parameters").$type<{
+    widthIn?: number;
+    heightIn?: number;
+    depthIn?: number;
+    woodSpecies?: string;
+    finish?: string;
+    options?: string[];
+    targetBudget?: number;
+  }>(),
   imageUrls: text("image_urls").array(),
-  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, quoted, accepted, in_progress, completed, cancelled
+  // 9-state lifecycle: draft → submitted → quoted → deposit_pending → in_progress → ready_to_ship → delivered → completed (+ cancelled)
+  status: varchar("status", { length: 50 }).notNull().default("submitted"),
+  // Production tracking — feeds labor-hour baseline
+  productionMinutes: integer("production_minutes"),
   quotedPrice: decimal("quoted_price", { precision: 12, scale: 2 }),
   finalPrice: decimal("final_price", { precision: 12, scale: 2 }),
   estimatedCompletion: timestamp("estimated_completion"),
   actualCompletion: timestamp("actual_completion"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Formal quotes submitted by builders
+export const quotes = pgTable("quotes", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  depositPct: integer("deposit_pct").notNull().default(50), // percent of amount required as deposit
+  leadTimeWeeks: integer("lead_time_weeks"),
+  notes: text("notes"),
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, accepted, declined
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Milestone updates posted by builders during production
+export const milestones = pgTable("milestones", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  note: text("note"),
+  photoUrl: varchar("photo_url", { length: 1000 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// In-app notifications for buyers on status changes
+export const buyerNotifications = pgTable("buyer_notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  message: text("message").notNull(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 // Order updates/progress tracking
@@ -1057,6 +1106,14 @@ export const selectBuilderSchema = createSelectSchema(builders);
 export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, createdAt: true, updatedAt: true });
 export const selectOrderSchema = createSelectSchema(orders);
 
+export const insertQuoteSchema = createInsertSchema(quotes).omit({ id: true, createdAt: true, updatedAt: true });
+export const selectQuoteSchema = createSelectSchema(quotes);
+
+export const insertMilestoneSchema = createInsertSchema(milestones).omit({ id: true, createdAt: true });
+export const selectMilestoneSchema = createSelectSchema(milestones);
+
+export const insertBuyerNotificationSchema = createInsertSchema(buyerNotifications).omit({ id: true, createdAt: true });
+
 export const insertDesignPlanSchema = createInsertSchema(designPlans).omit({ 
   id: true, createdAt: true, updatedAt: true, totalActualHours: true, actualCompletionDate: true 
 });
@@ -1096,6 +1153,12 @@ export type BuilderVoteResponses = typeof builderVoteResponses.$inferSelect;
 export type PointsConfiguration = typeof pointsConfiguration.$inferSelect;
 export type VestingSchedule = typeof vestingSchedules.$inferSelect;
 export type BuilderVestingAssignment = typeof builderVestingAssignments.$inferSelect;
+export type Quote = typeof quotes.$inferSelect;
+export type InsertQuote = z.infer<typeof insertQuoteSchema>;
+export type Milestone = typeof milestones.$inferSelect;
+export type InsertMilestone = z.infer<typeof insertMilestoneSchema>;
+export type BuyerNotification = typeof buyerNotifications.$inferSelect;
+export type InsertBuyerNotification = z.infer<typeof insertBuyerNotificationSchema>;
 export type MarketplaceListing = typeof marketplaceListings.$inferSelect;
 export type MarketplaceInquiry = typeof marketplaceInquiries.$inferSelect;
 export type MarketplaceTransaction = typeof marketplaceTransactions.$inferSelect;

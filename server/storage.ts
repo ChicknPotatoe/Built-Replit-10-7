@@ -2,6 +2,9 @@ import {
   users,
   builders,
   orders,
+  quotes,
+  milestones,
+  buyerNotifications,
   portfolioItems,
   messages,
   orderUpdates,
@@ -34,6 +37,12 @@ import {
   type InsertBuilder,
   type Order,
   type InsertOrder,
+  type Quote,
+  type InsertQuote,
+  type Milestone,
+  type InsertMilestone,
+  type BuyerNotification,
+  type InsertBuyerNotification,
   type PortfolioItem,
   type Message,
   type InsertMessage,
@@ -315,6 +324,68 @@ export class DatabaseStorage {
 
   async deleteMarketplaceListing(id: number): Promise<void> {
     await db.delete(marketplaceListings).where(eq(marketplaceListings.id, id));
+  }
+
+  // Quote methods
+  async createQuote(data: InsertQuote): Promise<Quote> {
+    const [quote] = await db.insert(quotes).values(data).returning();
+    return quote;
+  }
+
+  async getQuotesByOrder(orderId: string): Promise<Quote[]> {
+    return await db.select().from(quotes).where(eq(quotes.orderId, orderId)).orderBy(desc(quotes.createdAt));
+  }
+
+  async getActiveQuoteForOrder(orderId: string): Promise<Quote | undefined> {
+    const [quote] = await db.select().from(quotes)
+      .where(and(eq(quotes.orderId, orderId), eq(quotes.status, 'pending')))
+      .orderBy(desc(quotes.createdAt));
+    return quote;
+  }
+
+  async updateQuote(id: number, data: Partial<Quote>): Promise<Quote> {
+    const [quote] = await db.update(quotes).set({ ...data, updatedAt: new Date() }).where(eq(quotes.id, id)).returning();
+    return quote;
+  }
+
+  // Milestone methods
+  async createMilestone(data: InsertMilestone): Promise<Milestone> {
+    const [milestone] = await db.insert(milestones).values(data).returning();
+    return milestone;
+  }
+
+  async getMilestonesByOrder(orderId: string): Promise<Milestone[]> {
+    return await db.select().from(milestones).where(eq(milestones.orderId, orderId)).orderBy(asc(milestones.createdAt));
+  }
+
+  // Buyer notification methods
+  async createBuyerNotification(data: InsertBuyerNotification): Promise<BuyerNotification> {
+    const [notif] = await db.insert(buyerNotifications).values(data).returning();
+    return notif;
+  }
+
+  async getBuyerNotifications(userId: string): Promise<BuyerNotification[]> {
+    return await db.select().from(buyerNotifications)
+      .where(eq(buyerNotifications.userId, userId as any))
+      .orderBy(desc(buyerNotifications.createdAt));
+  }
+
+  async markBuyerNotificationRead(id: number): Promise<void> {
+    await db.update(buyerNotifications).set({ isRead: true }).where(eq(buyerNotifications.id, id));
+  }
+
+  async markAllBuyerNotificationsRead(userId: string): Promise<void> {
+    await db.update(buyerNotifications).set({ isRead: true }).where(eq(buyerNotifications.userId, userId as any));
+  }
+
+  // Admin: export all commissions with parameters + price + production_minutes
+  async exportCommissions(): Promise<Order[]> {
+    return await db.select().from(orders).orderBy(desc(orders.createdAt));
+  }
+
+  // Admin: all orders for dashboard list
+  async getAllOrders(): Promise<Order[]> {
+    return await db.select().from(orders).orderBy(desc(orders.createdAt));
   }
 }
 

@@ -11,605 +11,459 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { BuilderAvailabilityModal } from "@/components/builder-availability-modal";
-import { 
-  Wand2, 
-  FileText, 
-  Camera, 
-  Upload, 
-  X, 
-  Plus,
-  Lightbulb,
+import {
+  Wand2,
+  FileText,
+  Camera,
+  Upload,
+  X,
   DollarSign,
-  Calendar,
-  Package,
-  ArrowLeft
+  ArrowLeft,
+  Ruler,
 } from 'lucide-react';
 
-// Form validation schema
+// ── Discrete-parameter form schema ─────────────────────────────────────────
 const orderFormSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().min(10, 'Description must be at least 10 characters'),
-  category: z.string().min(1, 'Category is required'),
-  budget: z.string().optional(),
-  materials: z.array(z.string()).optional(),
-  dimensions: z.string().optional(),
+  title:       z.string().min(1, 'Title is required'),
+  description: z.string().min(10, 'Describe your piece in at least 10 characters'),
+  category:    z.string().min(1, 'Category is required'),
+  budget:      z.string().optional(),
+  // Dimensions (discrete)
+  widthIn:  z.string().optional(),
+  heightIn: z.string().optional(),
+  depthIn:  z.string().optional(),
+  // Materials
+  woodSpecies: z.string().optional(),
+  finish:      z.string().optional(),
+  options:     z.array(z.string()).default([]),
 });
 
 type OrderFormData = z.infer<typeof orderFormSchema>;
+
+const categories = [
+  { value: 'dining_table',    label: 'Dining Table' },
+  { value: 'coffee_table',    label: 'Coffee Table' },
+  { value: 'desk',            label: 'Desk / Workstation' },
+  { value: 'bed_frame',       label: 'Bed Frame' },
+  { value: 'shelving',        label: 'Shelving / Bookcase' },
+  { value: 'cabinet',         label: 'Cabinet / Storage' },
+  { value: 'chair',           label: 'Chair / Seating' },
+  { value: 'bench',           label: 'Bench' },
+  { value: 'outdoor',         label: 'Outdoor Furniture' },
+  { value: 'custom_built_in', label: 'Custom Built-in' },
+  { value: 'other',           label: 'Other' },
+];
+
+const woodSpeciesOptions = [
+  'White Oak', 'Red Oak', 'Walnut', 'Maple', 'Cherry',
+  'Ash', 'Hickory', 'Pine', 'Cedar', 'Teak', 'Mahogany', 'Other',
+];
+
+const finishOptions = [
+  'Natural / Unfinished', 'Oil (Hardwax)', 'Water-based Polyurethane',
+  'Oil-based Polyurethane', 'Lacquer', 'Milk Paint', 'Chalk Paint',
+  'Stain + Topcoat', 'Wax Only', 'Custom / Discuss with builder',
+];
+
+const optionItems = [
+  { id: 'mortise_tenon',    label: 'Mortise & Tenon joinery' },
+  { id: 'dovetail',         label: 'Dovetail drawers' },
+  { id: 'live_edge',        label: 'Live edge slab' },
+  { id: 'adjustable_shelf', label: 'Adjustable shelves' },
+  { id: 'soft_close',       label: 'Soft-close hardware' },
+  { id: 'breadboard_ends',  label: 'Breadboard ends' },
+  { id: 'inlay',            label: 'Inlay / marquetry' },
+  { id: 'metal_accents',    label: 'Metal accents / legs' },
+];
 
 export default function CreateOrder() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
-  
-  const [activeTab, setActiveTab] = useState('ai');
+
+  const [activeTab,      setActiveTab]      = useState('form');
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generatedContent, setGeneratedContent] = useState<{
-    title: string;
-    description: string;
-    category: string;
-    materials: string[];
-    dimensions: string;
-  } | null>(null);
-  
-  // Builder availability modal state
+  const [aiPrompt,       setAiPrompt]       = useState('');
+  const [isGenerating,   setIsGenerating]   = useState(false);
+
   const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
-  const [currentZipCode, setCurrentZipCode] = useState('');
-  const [orderData, setOrderData] = useState<any>(null);
+  const [currentZipCode,        setCurrentZipCode]        = useState('');
+  const [orderData,             setOrderData]             = useState<any>(null);
 
   const form = useForm<OrderFormData>({
     resolver: zodResolver(orderFormSchema),
     defaultValues: {
-      title: '',
-      description: '',
-      category: '',
-      budget: '',
-      materials: [],
-      dimensions: '',
+      title: '', description: '', category: '', budget: '',
+      widthIn: '', heightIn: '', depthIn: '',
+      woodSpecies: '', finish: '', options: [],
     },
   });
 
-  // Extract URL parameters to pre-populate form
+  // Pre-populate from URL params (coming from landing page)
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const method = urlParams.get('method');
-    const zipCode = urlParams.get('zipCode');
-    const furnitureType = urlParams.get('type');
-    const transcription = urlParams.get('transcription');
-    
-    // Pre-populate based on the method used on landing page
-    if (method === 'form' && furnitureType) {
-      form.setValue('category', furnitureType);
-      form.setValue('title', `Custom ${furnitureType}`);
-      setActiveTab('form');
-    } else if (method === 'voice' && transcription) {
-      setAiPrompt(transcription);
+    const p       = new URLSearchParams(window.location.search);
+    const method  = p.get('method');
+    const zip     = p.get('zipCode');
+    const type    = p.get('type');
+    const transcript = p.get('transcription');
+    if (method === 'form' && type) {
+      form.setValue('category', type);
+      form.setValue('title', `Custom ${type.replace(/_/g, ' ')}`);
+    } else if (method === 'voice' && transcript) {
+      setAiPrompt(transcript);
       setActiveTab('ai');
-      // Auto-generate content from voice transcription
-      setTimeout(() => generateOrderFromAI(), 100);
     } else if (method === 'upload') {
-      setActiveTab('photos');
-      toast({
-        title: "Upload Your Images",
-        description: "Please upload the images you selected on the previous page.",
-      });
+      setActiveTab('photo');
     }
-    
-    // Show welcome message with context
-    if (method && zipCode) {
-      toast({
-        title: "Order Creation Started",
-        description: `Continuing your order for ${zipCode}. Fill in the details below.`,
-      });
-    }
-  }, [form, toast]);
+    if (zip) setCurrentZipCode(zip);
+  }, []);
 
-  // Check builder availability before creating order
-  const checkAvailabilityMutation = useMutation({
-    mutationFn: async (data: { zipCode: string; radius?: number }) => {
-      const response = await apiRequest("POST", "/api/check-builder-availability", data);
-      return response.json();
-    }
-  });
-
-  const createOrderMutation = useMutation({
-    mutationFn: async (data: FormData) => {
-      // First check builder availability
-      const zipCode = data.get('zipCode') as string;
-      if (zipCode) {
-        const availability = await checkAvailabilityMutation.mutateAsync({ zipCode });
-        
-        if (!availability.hasBuilders) {
-          // Store order data for potential notification creation
-          setOrderData({
-            title: data.get('title'),
-            description: data.get('description'),
-            category: data.get('category'),
-            budget: data.get('budget') ? parseFloat(data.get('budget') as string) : undefined
-          });
-          setCurrentZipCode(zipCode);
-          setShowAvailabilityModal(true);
-          throw new Error('NO_BUILDERS_AVAILABLE');
-        }
-      }
-      
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        body: data,
-      });
-      if (!response.ok) {
-        throw new Error('Failed to create order');
-      }
-      return response.json();
-    },
-    onSuccess: (order) => {
-      toast({
-        title: 'Order Created Successfully',
-        description: 'Your furniture request has been submitted to builders.',
-      });
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      setLocation(`/orders/${order.id}`);
-    },
-    onError: (error: any) => {
-      // Don't show error toast for no builders available case - modal handles this
-      if (error.message === 'NO_BUILDERS_AVAILABLE') {
-        return;
-      }
-      
-      toast({
-        title: 'Error Creating Order',
-        description: error.message || 'Please try again.',
-        variant: 'destructive',
-      });
-    },
-  });
-
-  // AI-powered order generation
-  const generateOrderFromAI = async () => {
+  // ── AI generation ───────────────────────────────────────────────────────
+  async function generateOrderFromAI() {
     if (!aiPrompt.trim()) return;
-    
     setIsGenerating(true);
     try {
-      // Simulate AI processing - in real implementation, this would call an AI service
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      // Generate content based on prompt
-      const generated = {
-        title: extractTitle(aiPrompt),
-        description: generateDescription(aiPrompt),
-        category: extractCategory(aiPrompt),
-        materials: extractMaterials(aiPrompt),
-        dimensions: extractDimensions(aiPrompt),
-      };
-      
-      setGeneratedContent(generated);
-      
-      // Auto-fill the form
-      form.setValue('title', generated.title);
-      form.setValue('description', generated.description);
-      form.setValue('category', generated.category);
-      form.setValue('materials', generated.materials);
-      form.setValue('dimensions', generated.dimensions);
-      
-    } catch (error) {
-      toast({
-        title: 'Generation Failed',
-        description: 'Unable to generate order details. Please try again.',
-        variant: 'destructive',
+      const r = await fetch('/api/generate-order-from-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: aiPrompt }),
       });
+      if (!r.ok) throw new Error('AI generation failed');
+      const data = await r.json();
+      form.setValue('title',       data.title       ?? '');
+      form.setValue('description', data.description ?? '');
+      form.setValue('category',    data.category    ?? '');
+      if (data.woodSpecies) form.setValue('woodSpecies', data.woodSpecies);
+      setActiveTab('form');
+      toast({ title: 'Order generated!', description: 'Review the details below and submit.' });
+    } catch {
+      toast({ title: 'Generation failed', description: 'Please describe your piece manually.', variant: 'destructive' });
     } finally {
       setIsGenerating(false);
     }
-  };
+  }
 
-  // Helper functions for AI content generation
-  const extractTitle = (prompt: string): string => {
-    const keywords = prompt.toLowerCase();
-    if (keywords.includes('dining table')) return 'Custom Dining Table';
-    if (keywords.includes('coffee table')) return 'Custom Coffee Table';
-    if (keywords.includes('bookshelf')) return 'Custom Bookshelf';
-    if (keywords.includes('desk')) return 'Custom Desk';
-    if (keywords.includes('chair')) return 'Custom Chair';
-    if (keywords.includes('cabinet')) return 'Custom Cabinet';
-    return 'Custom Furniture Piece';
-  };
-
-  const generateDescription = (prompt: string): string => {
-    return `Based on your request: "${prompt}"\n\nI'm looking for a custom furniture piece that meets these specific requirements. This piece should be crafted with attention to detail and quality materials. Please provide your expertise in creating something that matches this vision while considering functionality and aesthetics.`;
-  };
-
-  const extractCategory = (prompt: string): string => {
-    const keywords = prompt.toLowerCase();
-    if (keywords.includes('table')) return 'tables';
-    if (keywords.includes('chair') || keywords.includes('seating')) return 'seating';
-    if (keywords.includes('storage') || keywords.includes('shelf') || keywords.includes('cabinet')) return 'storage';
-    if (keywords.includes('desk') || keywords.includes('office')) return 'office';
-    if (keywords.includes('bed') || keywords.includes('bedroom')) return 'bedroom';
-    return 'other';
-  };
-
-  const extractMaterials = (prompt: string): string[] => {
-    const materials = [];
-    const keywords = prompt.toLowerCase();
-    if (keywords.includes('wood') || keywords.includes('oak') || keywords.includes('maple')) materials.push('Wood');
-    if (keywords.includes('metal') || keywords.includes('steel')) materials.push('Metal');
-    if (keywords.includes('glass')) materials.push('Glass');
-    if (keywords.includes('leather')) materials.push('Leather');
-    return materials.length > 0 ? materials : ['Wood'];
-  };
-
-  const extractDimensions = (prompt: string): string => {
-    const sizeWords = prompt.match(/\d+\s*(ft|feet|in|inch|inches|cm|mm)/gi);
-    if (sizeWords) {
-      return `Approximate dimensions mentioned: ${sizeWords.join(', ')}`;
-    }
-    return '';
-  };
-
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || []);
-    setSelectedImages(prev => [...prev, ...files].slice(0, 5)); // Max 5 images
-  };
-
-  const removeImage = (index: number) => {
+  // ── Image handling ──────────────────────────────────────────────────────
+  function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    setSelectedImages(prev => [...prev, ...files].slice(0, 5));
+  }
+  function removeImage(index: number) {
     setSelectedImages(prev => prev.filter((_, i) => i !== index));
-  };
+  }
 
-  const onSubmit = (data: OrderFormData) => {
-    const formData = new FormData();
-    
-    // Add form data
-    formData.append('title', data.title);
-    formData.append('description', data.description);
-    formData.append('category', data.category);
-    if (data.budget) formData.append('budget', data.budget);
-    if (data.dimensions) formData.append('dimensions', data.dimensions);
-    if (data.materials) formData.append('materials', JSON.stringify(data.materials));
-    
-    // Add images
-    selectedImages.forEach((image, index) => {
-      formData.append('images', image);
-    });
+  // ── Mutation ────────────────────────────────────────────────────────────
+  const createOrderMutation = useMutation({
+    mutationFn: async (data: OrderFormData) => {
+      const formData = new FormData();
+      formData.append('title',       data.title);
+      formData.append('description', data.description);
+      formData.append('category',    data.category);
+      if (data.budget) formData.append('budget', data.budget);
 
-    createOrderMutation.mutate(formData);
-  };
+      // Build dimensions string and structured parameters
+      const dims: string[] = [];
+      if (data.widthIn)  dims.push(`W ${data.widthIn}"`);
+      if (data.heightIn) dims.push(`H ${data.heightIn}"`);
+      if (data.depthIn)  dims.push(`D ${data.depthIn}"`);
+      if (dims.length)   formData.append('dimensions', dims.join(' × '));
 
-  const categories = [
-    { value: 'tables', label: 'Tables' },
-    { value: 'seating', label: 'Seating' },
-    { value: 'storage', label: 'Storage' },
-    { value: 'bedroom', label: 'Bedroom' },
-    { value: 'office', label: 'Office' },
-    { value: 'outdoor', label: 'Outdoor' },
-    { value: 'other', label: 'Other' },
-  ];
+      const params: Record<string, any> = {};
+      if (data.widthIn)     params.width_in      = Number(data.widthIn);
+      if (data.heightIn)    params.height_in     = Number(data.heightIn);
+      if (data.depthIn)     params.depth_in      = Number(data.depthIn);
+      if (data.woodSpecies) params.wood_species   = data.woodSpecies;
+      if (data.finish)      params.finish         = data.finish;
+      if (data.options?.length) params.options    = data.options;
+      if (data.budget)      params.target_budget  = data.budget;
+      if (Object.keys(params).length) formData.append('parameters', JSON.stringify(params));
 
-  const materialOptions = ['Wood', 'Metal', 'Glass', 'Leather', 'Fabric', 'Stone', 'Plastic'];
+      selectedImages.forEach(img => formData.append('images', img));
 
-  const handleBackNavigation = () => {
-    if (isAuthenticated) {
-      setLocation('/'); // Go to buyer portal/home
-    } else {
-      setLocation('/'); // Go to landing page
+      const r = await fetch('/api/orders', { method: 'POST', body: formData });
+      if (!r.ok) throw new Error('Failed to create order');
+      return r.json();
+    },
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      toast({ title: 'Order Created!', description: 'Your request has been submitted to builders.' });
+      setLocation(`/order-tracking/${order.id}`);
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to create order. Please try again.', variant: 'destructive' });
+    },
+  });
+
+  function onSubmit(data: OrderFormData) {
+    if (!isAuthenticated) {
+      toast({ title: 'Sign in required', description: 'Please sign in to create an order.', variant: 'destructive' });
+      return;
     }
-  };
+    createOrderMutation.mutate(data);
+  }
+
+  const watchedOptions = form.watch('options') ?? [];
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
-      <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={handleBackNavigation}
-            className="mr-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            {isAuthenticated ? 'Back to Portal' : 'Back to Home'}
-          </Button>
+    <div className="min-h-screen bg-background">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+
+        {/* Back link */}
+        <button
+          onClick={() => setLocation('/')}
+          className="flex items-center gap-1 text-sm text-neutral-light hover:text-neutral mb-6 transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back
+        </button>
+
+        <div className="mb-8">
+          <h1 className="font-playfair text-3xl font-bold text-neutral mb-1">Create a Custom Order</h1>
+          <p className="text-neutral-light">Describe what you'd like built and local craftspeople will quote it for you.</p>
         </div>
-        <h1 className="text-3xl font-bold mb-2">Complete Your Furniture Order</h1>
-        <p className="text-muted-foreground">
-          Finishing your request from the landing page. Add any additional details below.
-        </p>
-      </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="ai" className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4" />
-            AI Assistant
-          </TabsTrigger>
-          <TabsTrigger value="form" className="flex items-center gap-2">
-            <FileText className="h-4 w-4" />
-            Manual Entry
-          </TabsTrigger>
-          <TabsTrigger value="photo" className="flex items-center gap-2">
-            <Camera className="h-4 w-4" />
-            Photo Upload
-          </TabsTrigger>
-        </TabsList>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="grid grid-cols-3 mb-6">
+            <TabsTrigger value="form"  className="gap-2"><FileText className="h-4 w-4" /> Describe</TabsTrigger>
+            <TabsTrigger value="ai"   className="gap-2"><Wand2    className="h-4 w-4" /> AI Assist</TabsTrigger>
+            <TabsTrigger value="photo" className="gap-2"><Camera  className="h-4 w-4" /> Photo Upload</TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="ai" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Lightbulb className="h-5 w-5" />
-                AI-Powered Order Generation
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="ai-prompt">Describe what you want built</Label>
-                <Textarea
-                  id="ai-prompt"
-                  placeholder="Example: I need a rustic dining table that seats 8 people, made from reclaimed wood with a natural finish. It should be sturdy and have a farmhouse style with thick legs."
-                  value={aiPrompt}
-                  onChange={(e) => setAiPrompt(e.target.value)}
-                  className="min-h-[120px]"
-                />
-              </div>
-              
-              <Button 
-                onClick={generateOrderFromAI}
-                disabled={!aiPrompt.trim() || isGenerating}
-                className="w-full"
-              >
-                {isGenerating ? (
-                  <>
-                    <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Wand2 className="h-4 w-4 mr-2" />
-                    Generate Order Details
-                  </>
-                )}
-              </Button>
+          {/* ── FORM TAB ── */}
+          <TabsContent value="form">
+            <Card>
+              <CardHeader><CardTitle>Order Details</CardTitle></CardHeader>
+              <CardContent>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
 
-              {generatedContent && (
-                <div className="mt-4 p-4 bg-muted rounded-lg">
-                  <h4 className="font-medium mb-2">Generated Order Details:</h4>
-                  <div className="space-y-2 text-sm">
-                    <p><strong>Title:</strong> {generatedContent.title}</p>
-                    <p><strong>Category:</strong> {generatedContent.category}</p>
-                    <p><strong>Materials:</strong> {generatedContent.materials.join(', ')}</p>
-                    {generatedContent.dimensions && (
-                      <p><strong>Dimensions:</strong> {generatedContent.dimensions}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="form">
-          <Card>
-            <CardHeader>
-              <CardTitle>Manual Order Entry</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="title">Project Title</Label>
-                    <Input
-                      id="title"
-                      placeholder="e.g., Custom Dining Table"
-                      {...form.register('title')}
-                    />
+                  {/* Title */}
+                  <div className="space-y-1">
+                    <Label htmlFor="title">Project Title *</Label>
+                    <Input id="title" placeholder="e.g., Walnut dining table for 8" {...form.register('title')} />
                     {form.formState.errors.title && (
-                      <p className="text-sm text-red-600">{form.formState.errors.title.message}</p>
+                      <p className="text-xs text-destructive">{form.formState.errors.title.message}</p>
                     )}
                   </div>
-                  
-                  <div>
-                    <Label htmlFor="category">Category</Label>
-                    <Select onValueChange={(value) => form.setValue('category', value)}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select category" />
-                      </SelectTrigger>
+
+                  {/* Category */}
+                  <div className="space-y-1">
+                    <Label>Category *</Label>
+                    <Select onValueChange={v => form.setValue('category', v)} value={form.watch('category')}>
+                      <SelectTrigger><SelectValue placeholder="Select furniture type" /></SelectTrigger>
                       <SelectContent>
-                        {categories.map((category) => (
-                          <SelectItem key={category.value} value={category.value}>
-                            {category.label}
-                          </SelectItem>
-                        ))}
+                        {categories.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                       </SelectContent>
                     </Select>
                     {form.formState.errors.category && (
-                      <p className="text-sm text-red-600">{form.formState.errors.category.message}</p>
+                      <p className="text-xs text-destructive">{form.formState.errors.category.message}</p>
                     )}
                   </div>
-                </div>
 
-                <div>
-                  <Label htmlFor="description">Detailed Description</Label>
-                  <Textarea
-                    id="description"
-                    placeholder="Describe your vision, style preferences, functionality requirements, and any specific details..."
-                    className="min-h-[120px]"
-                    {...form.register('description')}
-                  />
-                  {form.formState.errors.description && (
-                    <p className="text-sm text-red-600">{form.formState.errors.description.message}</p>
-                  )}
-                </div>
+                  {/* Description */}
+                  <div className="space-y-1">
+                    <Label htmlFor="description">Description *</Label>
+                    <Textarea
+                      id="description"
+                      placeholder="Describe what you want. Include style, intended use, any special features, joinery preferences, etc."
+                      className="min-h-[110px]"
+                      {...form.register('description')}
+                    />
+                    {form.formState.errors.description && (
+                      <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>
+                    )}
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="budget">Budget Range</Label>
+                  <Separator />
+
+                  {/* Dimensions */}
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-1"><Ruler className="h-4 w-4" /> Dimensions (inches)</Label>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <Label htmlFor="widthIn" className="text-xs text-neutral-light">Width</Label>
+                        <Input id="widthIn" type="number" min="0" placeholder='e.g. 72' {...form.register('widthIn')} />
+                      </div>
+                      <div>
+                        <Label htmlFor="heightIn" className="text-xs text-neutral-light">Height</Label>
+                        <Input id="heightIn" type="number" min="0" placeholder='e.g. 30' {...form.register('heightIn')} />
+                      </div>
+                      <div>
+                        <Label htmlFor="depthIn" className="text-xs text-neutral-light">Depth</Label>
+                        <Input id="depthIn" type="number" min="0" placeholder='e.g. 36' {...form.register('depthIn')} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Wood species */}
+                  <div className="space-y-1">
+                    <Label>Preferred Wood Species</Label>
+                    <Select onValueChange={v => form.setValue('woodSpecies', v)} value={form.watch('woodSpecies')}>
+                      <SelectTrigger><SelectValue placeholder="Any species / builder's choice" /></SelectTrigger>
+                      <SelectContent>
+                        {woodSpeciesOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Finish */}
+                  <div className="space-y-1">
+                    <Label>Preferred Finish</Label>
+                    <Select onValueChange={v => form.setValue('finish', v)} value={form.watch('finish')}>
+                      <SelectTrigger><SelectValue placeholder="Builder's recommendation / open" /></SelectTrigger>
+                      <SelectContent>
+                        {finishOptions.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Options checkboxes */}
+                  <div className="space-y-2">
+                    <Label>Special Options</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {optionItems.map(opt => (
+                        <div key={opt.id} className="flex items-center gap-2">
+                          <Checkbox
+                            id={opt.id}
+                            checked={watchedOptions.includes(opt.id)}
+                            onCheckedChange={(checked) => {
+                              const current = form.getValues('options') ?? [];
+                              form.setValue(
+                                'options',
+                                checked ? [...current, opt.id] : current.filter(o => o !== opt.id)
+                              );
+                            }}
+                          />
+                          <Label htmlFor={opt.id} className="text-sm font-normal cursor-pointer">{opt.label}</Label>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  {/* Budget */}
+                  <div className="space-y-1">
+                    <Label htmlFor="budget">Target Budget (optional)</Label>
                     <div className="relative">
-                      <DollarSign className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <DollarSign className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="budget"
-                        placeholder="e.g., 500-1000"
-                        className="pl-10"
+                        placeholder="e.g. 2000"
+                        className="pl-9"
                         {...form.register('budget')}
                       />
                     </div>
+                    <p className="text-xs text-neutral-light">Builders will consider this when quoting, but it's not binding.</p>
                   </div>
-                  
-                  <div>
-                    <Label htmlFor="dimensions">Dimensions</Label>
-                    <Input
-                      id="dimensions"
-                      placeholder="e.g., 6ft x 3ft x 30in"
-                      {...form.register('dimensions')}
-                    />
-                  </div>
-                </div>
 
-                <div>
-                  <Label>Preferred Materials</Label>
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {materialOptions.map((material) => (
-                      <Badge
-                        key={material}
-                        variant="outline"
-                        className="cursor-pointer hover:bg-primary hover:text-primary-foreground"
-                        onClick={() => {
-                          const currentMaterials = form.getValues('materials') || [];
-                          if (currentMaterials.includes(material)) {
-                            form.setValue('materials', currentMaterials.filter(m => m !== material));
-                          } else {
-                            form.setValue('materials', [...currentMaterials, material]);
-                          }
-                        }}
-                      >
-                        {material}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
+                  {/* Submit */}
+                  <Button
+                    type="submit"
+                    className="w-full bg-primary hover:bg-primary/90"
+                    disabled={createOrderMutation.isPending}
+                  >
+                    {createOrderMutation.isPending ? 'Submitting…' : 'Submit Order Request'}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-                <Button type="submit" className="w-full" disabled={createOrderMutation.isPending}>
-                  {createOrderMutation.isPending ? 'Creating Order...' : 'Create Order'}
+          {/* ── AI TAB ── */}
+          <TabsContent value="ai">
+            <Card>
+              <CardHeader>
+                <CardTitle>Describe It — We'll Fill in the Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-neutral-light">
+                  Just tell us what you're imagining in plain language. Our AI will draft the order details — you can then edit them on the Describe tab.
+                </p>
+                <Textarea
+                  value={aiPrompt}
+                  onChange={e => setAiPrompt(e.target.value)}
+                  placeholder="e.g., I need a large dining table in white oak with breadboard ends, seats 8, and I want a matte oil finish. Around 84 inches long."
+                  className="min-h-[140px]"
+                />
+                <Button
+                  onClick={generateOrderFromAI}
+                  disabled={isGenerating || !aiPrompt.trim()}
+                  className="w-full"
+                >
+                  <Wand2 className="h-4 w-4 mr-2" />
+                  {isGenerating ? 'Generating…' : 'Generate Order Details'}
                 </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-        <TabsContent value="photo">
-          <Card>
-            <CardHeader>
-              <CardTitle>Photo-Based Order</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <Label htmlFor="photo-upload">Upload Reference Photos</Label>
-                <div className="mt-2 border-2 border-dashed border-muted-foreground/25 rounded-lg p-6">
-                  <div className="text-center">
-                    <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                    <p className="text-sm text-muted-foreground mb-2">
-                      Upload photos of furniture you'd like recreated or as inspiration
-                    </p>
-                    <Input
-                      id="photo-upload"
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleImageUpload}
-                      className="hidden"
-                    />
-                    <Button 
-                      type="button" 
-                      variant="outline"
-                      onClick={() => document.getElementById('photo-upload')?.click()}
-                    >
-                      Choose Images
-                    </Button>
-                  </div>
+          {/* ── PHOTO TAB ── */}
+          <TabsContent value="photo">
+            <Card>
+              <CardHeader><CardTitle>Upload Reference Photos</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-neutral-light">
+                  Upload photos of furniture you'd like recreated or as inspiration. Then fill in any additional details.
+                </p>
+
+                <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-8 text-center">
+                  <Upload className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-sm text-muted-foreground mb-3">Up to 5 photos</p>
+                  <input
+                    id="photo-upload"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                  <Button variant="outline" onClick={() => document.getElementById('photo-upload')?.click()}>
+                    Choose Photos
+                  </Button>
                 </div>
-              </div>
 
-              {selectedImages.length > 0 && (
-                <div>
-                  <Label>Selected Images ({selectedImages.length}/5)</Label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-2">
-                    {selectedImages.map((image, index) => (
-                      <div key={index} className="relative">
+                {selectedImages.length > 0 && (
+                  <div className="grid grid-cols-3 gap-3">
+                    {selectedImages.map((img, i) => (
+                      <div key={i} className="relative">
                         <img
-                          src={URL.createObjectURL(image)}
-                          alt={`Upload ${index + 1}`}
-                          className="w-full h-32 object-cover rounded-lg"
+                          src={URL.createObjectURL(img)}
+                          alt={`Upload ${i + 1}`}
+                          className="w-full h-28 object-cover rounded-lg"
                         />
-                        <Button
+                        <button
                           type="button"
-                          variant="destructive"
-                          size="sm"
-                          className="absolute top-2 right-2"
-                          onClick={() => removeImage(index)}
+                          onClick={() => removeImage(i)}
+                          className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-0.5"
                         >
                           <X className="h-3 w-3" />
-                        </Button>
+                        </button>
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
 
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <div>
-                  <Label htmlFor="photo-title">Project Title</Label>
-                  <Input
-                    id="photo-title"
-                    placeholder="e.g., Recreate this vintage chair"
-                    {...form.register('title')}
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="photo-description">Description & Requirements</Label>
-                  <Textarea
-                    id="photo-description"
-                    placeholder="Describe what you want to recreate, any modifications, size requirements, material preferences, etc."
-                    className="min-h-[100px]"
-                    {...form.register('description')}
-                  />
-                </div>
+                {selectedImages.length > 0 && (
+                  <Button
+                    onClick={() => setActiveTab('form')}
+                    className="w-full"
+                    variant="outline"
+                  >
+                    Continue to Order Details
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
 
-                <div>
-                  <Label htmlFor="photo-category">Category</Label>
-                  <Select onValueChange={(value) => form.setValue('category', value)}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((category) => (
-                        <SelectItem key={category.value} value={category.value}>
-                          {category.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <Button 
-                  type="submit" 
-                  className="w-full" 
-                  disabled={createOrderMutation.isPending || selectedImages.length === 0}
-                >
-                  {createOrderMutation.isPending ? 'Creating Order...' : 'Create Photo-Based Order'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-      
-      {/* Builder Availability Modal */}
       <BuilderAvailabilityModal
         isOpen={showAvailabilityModal}
         onClose={() => setShowAvailabilityModal(false)}
@@ -620,4 +474,8 @@ export default function CreateOrder() {
       />
     </div>
   );
+}
+
+function Separator() {
+  return <hr className="border-border" />;
 }

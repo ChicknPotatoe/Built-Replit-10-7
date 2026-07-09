@@ -1,0 +1,3 @@
+- [DB id types](db-id-types.md) — users.id is VARCHAR (Auth0 sub), orders.buyer_id is VARCHAR; req.userId is a string despite scratchpad saying "integer".
+- [Order status machine](order-status-machine.md) — 9-state lifecycle enforced server-side; legacy statuses (pending/accepted) handled as aliases; VALID_TRANSITIONS map in routes.ts.
+- [Schema sync issue](db-id-types.md) — Drizzle schema.ts defines users.id as serial but real DB has VARCHAR; run raw SQL for new table creation with VARCHAR FKs to users.
