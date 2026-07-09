@@ -370,7 +370,7 @@ export default function MarketplaceBrowse({ zipCode = "10001", embedded = false 
               <Card className="mb-8">
                 <CardContent className="p-0">
                   <div className="h-[400px] rounded-lg overflow-hidden">
-                    <Wrapper apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} render={renderGoogleMap} />
+                    <Wrapper apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} render={renderGoogleMap} libraries={['places']} />
                   </div>
                 </CardContent>
               </Card>
