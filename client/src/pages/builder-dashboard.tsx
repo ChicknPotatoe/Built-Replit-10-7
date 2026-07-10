@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { BuilderShell } from "@/components/builder-shell";
+import { BuilderTrustScore } from "@/components/builder-trust-score";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -310,6 +311,9 @@ export default function BuilderDashboard() {
             </CardContent>
           </Card>
         )}
+
+        {/* Profile Trust Score */}
+        <BuilderTrustScore />
 
         {/* Welcome Section */}
         <div className="mb-8">

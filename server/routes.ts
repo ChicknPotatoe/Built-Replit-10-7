@@ -3,7 +3,9 @@ import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
-import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema } from "@shared/schema";
+import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema, builders, users, portfolioItems, builderIdVerification, orders } from "@shared/schema";
+import { db } from "./db";
+import { eq, and } from "drizzle-orm";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
 import { AnalyticsService } from "./analyticsService";
@@ -6080,6 +6082,202 @@ Only include items with similarity scores above 50. Sort by similarity descendin
     } catch (error) {
       console.error("Error fetching inventory:", error);
       res.status(500).json({ error: "Failed to fetch inventory" });
+    }
+  });
+
+  // Public trust level for a builder (shown on profile & cards to customers)
+  app.get("/api/builders/:builderId/trust-level", async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder id" });
+
+      const builder = await db.query.builders.findFirst({ where: eq(builders.id, builderId) });
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+
+      const user = await db.query.users.findFirst({ where: eq(users.id, builder.userId) });
+      const portfolioRows = await db.query.portfolioItems.findMany({ where: eq(portfolioItems.builderId, builderId) });
+      const totalPortfolio = portfolioRows.length;
+      const pastWorkImported = portfolioRows.some((p: any) => p.sourceType);
+      const idVerif = await db.query.builderIdVerification.findFirst({ where: eq(builderIdVerification.builderId, builderId) });
+      const completedOrder = await db.query.orders.findFirst({
+        where: and(eq(orders.builderId, builderId), eq(orders.status, "completed")),
+      });
+
+      let score = 0;
+      if (builder.bio && builder.bio.length > 30) score += 10;
+      if (user?.profileImageUrl) score += 10;
+      if (builder.specialties && builder.specialties.length > 0) score += 10;
+      if (builder.hourlyRate && parseFloat(builder.hourlyRate) > 0) score += 5;
+      if (totalPortfolio >= 1) score += 15;
+      if (totalPortfolio >= 3) score += 10;
+      if (pastWorkImported) score += 10;
+      if (builder.instagramUrl || builder.tiktokUrl || builder.websiteUrl) score += 5;
+      if (idVerif) score += 15;
+      if (completedOrder) score += 10;
+
+      const getTrustLevel = (s: number) => {
+        if (s >= 90) return { label: "Top Builder", color: "gold" };
+        if (s >= 75) return { label: "Trusted", color: "green" };
+        if (s >= 50) return { label: "Established", color: "teal" };
+        if (s >= 25) return { label: "Getting Started", color: "blue" };
+        return { label: "New Builder", color: "gray" };
+      };
+
+      res.json({ score, maxScore: 100, trustLevel: getTrustLevel(score) });
+    } catch (error) {
+      console.error("Error fetching trust level:", error);
+      res.status(500).json({ error: "Failed to fetch trust level" });
+    }
+  });
+
+  // Builder Profile Trust Score
+  app.get("/api/builder/profile-score", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.userId;
+      const builder = await db.query.builders.findFirst({
+        where: eq(builders.userId, userId),
+      });
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+
+      const user = await db.query.users.findFirst({
+        where: eq(users.id, userId),
+      });
+
+      // Portfolio items
+      const portfolioRows = await db.query.portfolioItems.findMany({
+        where: eq(portfolioItems.builderId, builder.id),
+      });
+      const totalPortfolio = portfolioRows.length;
+      const pastWorkImported = portfolioRows.some(
+        (p: any) => p.sourceType && p.sourceType !== null
+      );
+
+      // ID verification
+      const idVerif = await db.query.builderIdVerification.findFirst({
+        where: eq(builderIdVerification.builderId, builder.id),
+      });
+
+      // Completed orders
+      const completedOrder = await db.query.orders.findFirst({
+        where: and(
+          eq(orders.builderId, builder.id),
+          eq(orders.status, "completed")
+        ),
+      });
+
+      const items = [
+        {
+          key: "bio",
+          label: "Write your bio",
+          description: "Tell customers about your craft and experience",
+          href: "/builder-dashboard",
+          points: 10,
+          done: !!(builder.bio && builder.bio.length > 30),
+        },
+        {
+          key: "photo",
+          label: "Add a profile photo",
+          description: "Help customers put a face to your work",
+          href: "/builder-dashboard",
+          points: 10,
+          done: !!(user?.profileImageUrl),
+        },
+        {
+          key: "specialties",
+          label: "List your specialties",
+          description: "e.g. dining tables, cabinets, outdoor furniture",
+          href: "/builder-dashboard",
+          points: 10,
+          done: !!(builder.specialties && builder.specialties.length > 0),
+        },
+        {
+          key: "rate",
+          label: "Set your hourly rate",
+          description: "Customers use this to estimate project costs",
+          href: "/builder/profitability",
+          points: 5,
+          done: !!(builder.hourlyRate && parseFloat(builder.hourlyRate) > 0),
+        },
+        {
+          key: "portfolio_1",
+          label: "Upload your first portfolio piece",
+          description: "Show customers what you can build",
+          href: "/portfolio",
+          points: 15,
+          done: totalPortfolio >= 1,
+        },
+        {
+          key: "portfolio_3",
+          label: "Add 3 or more portfolio pieces",
+          description: "More work = more trust from buyers",
+          href: "/portfolio",
+          points: 10,
+          done: totalPortfolio >= 3,
+        },
+        {
+          key: "past_work",
+          label: "Import past work",
+          description: "Bring in photos or links from before joining the platform",
+          href: "/builder/past-work",
+          points: 10,
+          done: pastWorkImported,
+        },
+        {
+          key: "social",
+          label: "Connect a social or website link",
+          description: "Instagram, TikTok, or your website",
+          href: "/builder-dashboard",
+          points: 5,
+          done: !!(builder.instagramUrl || builder.tiktokUrl || builder.websiteUrl),
+        },
+        {
+          key: "verification",
+          label: "Submit ID verification",
+          description: "Earn the Verified badge — builds major trust",
+          href: "/builder-points",
+          points: 15,
+          done: !!(idVerif),
+        },
+        {
+          key: "first_order",
+          label: "Complete your first order",
+          description: "Your first completed build earns you Established status",
+          href: "/orders",
+          points: 10,
+          done: !!(completedOrder),
+        },
+      ];
+
+      const score = items.reduce((sum, item) => sum + (item.done ? item.points : 0), 0);
+      const maxScore = items.reduce((sum, item) => sum + item.points, 0);
+
+      const getTrustLevel = (s: number) => {
+        if (s >= 90) return { label: "Top Builder", color: "gold" };
+        if (s >= 75) return { label: "Trusted", color: "green" };
+        if (s >= 50) return { label: "Established", color: "teal" };
+        if (s >= 25) return { label: "Getting Started", color: "blue" };
+        return { label: "New Builder", color: "gray" };
+      };
+
+      const nextLevel = (s: number) => {
+        if (s >= 90) return null;
+        if (s >= 75) return { label: "Top Builder", threshold: 90 };
+        if (s >= 50) return { label: "Trusted", threshold: 75 };
+        if (s >= 25) return { label: "Established", threshold: 50 };
+        return { label: "Getting Started", threshold: 25 };
+      };
+
+      res.json({
+        score,
+        maxScore,
+        trustLevel: getTrustLevel(score),
+        nextLevel: nextLevel(score),
+        items,
+        builderId: builder.id,
+      });
+    } catch (error) {
+      console.error("Error computing profile score:", error);
+      res.status(500).json({ error: "Failed to compute profile score" });
     }
   });
 

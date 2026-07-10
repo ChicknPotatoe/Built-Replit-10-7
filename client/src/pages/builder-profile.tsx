@@ -13,6 +13,38 @@ import { MapPin, DollarSign, Calendar, MessageCircle, Heart, CheckCircle2, XCirc
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 
+// ─── Trust level badge ────────────────────────────────────────────────────────
+const TRUST_STYLES: Record<string, string> = {
+  gray:  "bg-gray-100 text-gray-600 border-gray-200",
+  blue:  "bg-blue-50 text-blue-700 border-blue-200",
+  teal:  "bg-teal-50 text-teal-700 border-teal-200",
+  green: "bg-green-50 text-green-700 border-green-200",
+  gold:  "bg-amber-50 text-amber-700 border-amber-200",
+};
+
+function BuilderTrustBadge({ builderId }: { builderId: number }) {
+  const { data } = useQuery<{ score: number; trustLevel: { label: string; color: string } }>({
+    queryKey: ["/api/builders", builderId, "trust-level"],
+    queryFn: () => fetch(`/api/builders/${builderId}/trust-level`).then(r => r.json()),
+  });
+  if (!data) return null;
+  const style = TRUST_STYLES[data.trustLevel.color] ?? TRUST_STYLES.gray;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className={`inline-flex items-center gap-1 border text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0 ${style}`}>
+          <ShieldCheck className="h-3.5 w-3.5" />
+          {data.trustLevel.label}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="right" className="max-w-xs">
+        <p className="font-semibold mb-0.5">{data.trustLevel.label}</p>
+        <p className="text-xs">Profile score: {data.score}/100. Based on bio, portfolio, verification, completed orders, and more.</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 // ─── Trust display helpers ────────────────────────────────────────────────────
 function TrustPill({ pct, label }: { pct: number | null; label: string }) {
   if (pct === null) return null;
@@ -154,6 +186,11 @@ export default function BuilderProfile() {
                     <h1 className="text-3xl font-bold text-neutral">
                       {builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`}
                     </h1>
+                    {/* Trust level badge */}
+                    <TooltipProvider>
+                      <BuilderTrustBadge builderId={builder.id} />
+                    </TooltipProvider>
+
                     {/* Verified badge with tooltip */}
                     <TooltipProvider>
                       {(trustStats?.n ?? 0) >= 3 && (

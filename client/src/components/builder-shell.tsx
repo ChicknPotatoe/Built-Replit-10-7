@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { UnifiedHeader } from "./unified-header";
 import {
   LayoutDashboard,
-  FolderImage,
+  Images,
   Briefcase,
   Calculator,
   Building2,
@@ -21,7 +21,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { href: "/builder-dashboard",       label: "Dashboard",          icon: LayoutDashboard },
-  { href: "/portfolio",               label: "Portfolio",          icon: FolderImage },
+  { href: "/portfolio",               label: "Portfolio",          icon: Images },
   { href: "/builder/past-work",       label: "Import Past Work",   icon: BookOpen },
   { href: "/design-plans",            label: "Design Plans",       icon: ClipboardList },
   { href: "/project-estimator",       label: "Project Estimator",  icon: Calculator },
