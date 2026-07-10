@@ -1,0 +1,19 @@
+User-agent: *
+Disallow: /api/
+Disallow: /admin/
+Disallow: /api/builders
+Disallow: /api/portfolio
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+Sitemap: /sitemap.xml

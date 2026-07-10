@@ -6,6 +6,7 @@ import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
 import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema, builders, users, portfolioItems, builderIdVerification, orders } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
+import { publicReadLimiter, searchLimiter, botBlocker, scrubBuilderForPublic, scrubBuildersForPublic } from "./security";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
 import { AnalyticsService } from "./analyticsService";
@@ -2443,26 +2444,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // test-login bypass removed for security
 
   // Builder routes
-  app.get('/api/builders', async (req, res) => {
+  app.get('/api/builders', publicReadLimiter, async (req: any, res) => {
     try {
       const { zipCode, radius, search, location, maturity } = req.query;
-      
-      let builders;
+      const page  = Math.max(1, parseInt((req.query.page  as string) || "1"));
+      const limit = Math.min(20, Math.max(1, parseInt((req.query.limit as string) || "20")));
+      const offset = (page - 1) * limit;
+
+      let allBuilders;
       if (search) {
-        builders = await storage.searchBuilders(
+        allBuilders = await storage.searchBuilders(
           search as string,
           location as string,
           maturity as string
         );
       } else {
-        builders = await storage.getBuilders(
+        allBuilders = await storage.getBuilders(
           zipCode as string,
           radius ? parseInt(radius as string) : undefined,
           maturity as string
         );
       }
-      
-      res.json(builders);
+
+      const page_builders = allBuilders.slice(offset, offset + limit);
+      const isAuth = !!(req.userId || req.user);
+      const result = isAuth ? page_builders : scrubBuildersForPublic(page_builders);
+
+      res.json(result);
     } catch (error) {
       console.error("Error fetching builders:", error);
       res.status(500).json({ message: "Failed to fetch builders" });
@@ -2824,13 +2832,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/builders/:id', async (req, res) => {
+  app.get('/api/builders/:id', publicReadLimiter, async (req: any, res) => {
     try {
       const builder = await storage.getBuilder(parseInt(req.params.id));
       if (!builder) {
         return res.status(404).json({ message: "Builder not found" });
       }
-      res.json(builder);
+      const isAuth = !!(req.userId || req.user);
+      res.json(isAuth ? builder : scrubBuilderForPublic(builder));
     } catch (error) {
       console.error("Error fetching builder:", error);
       res.status(500).json({ message: "Failed to fetch builder" });
@@ -3007,7 +3016,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Portfolio routes
-  app.get('/api/builders/:id/portfolio', async (req, res) => {
+  app.get('/api/builders/:id/portfolio', publicReadLimiter, async (req, res) => {
     try {
       const builderId = parseInt(req.params.id);
       const portfolioItems = await storage.getPortfolioItems(builderId);
