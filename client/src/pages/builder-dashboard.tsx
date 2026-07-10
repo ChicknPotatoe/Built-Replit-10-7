@@ -22,7 +22,6 @@ import {
   Hammer,
   MessageSquare,
   Package,
-  Star,
   TrendingUp,
   Users,
   AlertCircle,
@@ -386,12 +385,14 @@ export default function BuilderDashboard() {
           <Card className="border-0 shadow-sm">
             <CardContent className="p-6">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-yellow-100 rounded-lg">
-                  <Star className="h-5 w-5 text-yellow-600" />
+                <div className="p-2 bg-green-100 rounded-lg">
+                  <Trophy className="h-5 w-5 text-green-600" />
                 </div>
                 <div>
-                  <p className="text-sm text-neutral-light">Rating</p>
-                  <p className="text-2xl font-bold text-neutral">{stats.avgRating}</p>
+                  <p className="text-sm text-neutral-light">Completed</p>
+                  <p className="text-2xl font-bold text-neutral">
+                    {builderOrders?.filter((o: Order) => o.status === 'completed').length || 0}
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -954,20 +955,19 @@ export default function BuilderDashboard() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <Star className="h-5 w-5" />
+                    <TrendingUp className="h-5 w-5" />
                     Performance Metrics
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Average Rating</span>
-                    <div className="flex items-center gap-1">
-                      <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                      <span className="font-medium">{stats.avgRating}</span>
-                    </div>
+                    <span className="text-sm text-gray-600">Completed Orders</span>
+                    <span className="font-medium">
+                      {builderOrders?.filter((o: Order) => o.status === 'completed').length || 0}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Total Reviews</span>
+                    <span className="text-sm text-gray-600">Buyer Reviews</span>
                     <span className="font-medium">{stats.totalReviews}</span>
                   </div>
                   <div className="flex items-center justify-between">

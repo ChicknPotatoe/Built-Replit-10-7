@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { MapPin, Star, DollarSign, X } from 'lucide-react';
+import { MapPin, DollarSign, X, ThumbsUp } from 'lucide-react';
 import { Wrapper, Status } from '@googlemaps/react-wrapper';
 import { useQuery } from '@tanstack/react-query';
 
@@ -259,11 +259,13 @@ function MapComponent({ builders, onBuilderSelect, selectedBuilder, onCloseDetai
               <span className="text-sm">{selectedBuilder.location}</span>
             </div>
             
-            <div className="flex items-center gap-2">
-              <Star className="h-4 w-4 text-yellow-500" />
-              <span className="text-sm">{selectedBuilder.rating} ({selectedBuilder.reviewCount} reviews)</span>
-            </div>
-            
+            {(selectedBuilder.reviewCount ?? 0) > 0 && (
+              <div className="flex items-center gap-2">
+                <ThumbsUp className="h-4 w-4 text-primary" />
+                <span className="text-sm">{selectedBuilder.reviewCount} buyer reviews</span>
+              </div>
+            )}
+
             <div className="flex items-center gap-2">
               <DollarSign className="h-4 w-4 text-green-500" />
               <span className="text-sm">${selectedBuilder.hourlyRate}/hour</span>

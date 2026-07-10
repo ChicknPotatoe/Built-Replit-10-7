@@ -15,8 +15,8 @@ export default function Builders({ embedded = false }: { embedded?: boolean } = 
   const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
-  const [sortBy, setSortBy] = useState("rating");
-  const [showMap, setShowMap] = useState(false);
+  const [sortBy, setSortBy] = useState("name");
+  const [showMap, setShowMap] = useState(true);
   const [radius, setRadius] = useState("25");
   const [maturityFilter, setMaturityFilter] = useState("all");
 
@@ -55,14 +55,13 @@ export default function Builders({ embedded = false }: { embedded?: boolean } = 
 
   const sortedBuilders = builders ? [...builders].sort((a, b) => {
     switch (sortBy) {
-      case 'rating':
-        return (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
       case 'price':
         return (parseFloat(a.hourlyRate) || 0) - (parseFloat(b.hourlyRate) || 0);
+      case 'reviews':
+        return (b.reviewCount || 0) - (a.reviewCount || 0);
       case 'name':
-        return a.businessName?.localeCompare(b.businessName || '') || 0;
       default:
-        return 0;
+        return (a.businessName || '').localeCompare(b.businessName || '');
     }
   }) : [];
 
