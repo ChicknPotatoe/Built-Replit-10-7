@@ -1,7 +1,7 @@
 # Built In By For — Screens, Interactions & Feature Map
 
 > Use this document to understand every screen in the app, what it does, and how screens connect.
-> Last updated: July 2026 — reflects full current build including trust scores, security hardening, and onboarding.
+> **Last updated: July 10, 2026** — reflects full current build including trust scores, security hardening, and onboarding.
 
 ---
 
