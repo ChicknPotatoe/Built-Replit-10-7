@@ -137,7 +137,7 @@ import {
   type InsertBuilderJournal,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, and, desc, sql, asc } from "drizzle-orm";
+import { eq, or, and, desc, sql, asc, ne } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -300,8 +300,8 @@ export class DatabaseStorage {
 
   // Marketplace listing methods
   async getMarketplaceListings(zipCode?: string, radius?: number, category?: string): Promise<MarketplaceListing[]> {
-    const conditions: any[] = [eq(marketplaceListings.status, 'active')];
-    if (category) {
+    const conditions: any[] = [ne(marketplaceListings.status, 'removed')];
+    if (category && category !== 'all') {
       conditions.push(eq(marketplaceListings.category, category));
     }
     return await db.select().from(marketplaceListings)

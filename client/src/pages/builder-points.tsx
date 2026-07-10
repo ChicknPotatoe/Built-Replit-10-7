@@ -164,6 +164,35 @@ export default function BuilderPointsPage() {
     });
   };
 
+  // Show "need a builder profile" state for non-builders
+  if (summaryError && !(summaryError as any).message?.includes("ID verification required")) {
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
+        <div className="text-center space-y-6">
+          <div className="mx-auto w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center">
+            <AlertCircle className="w-10 h-10 text-gray-500" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-gray-900" style={{ fontFamily: "Playfair Display" }}>
+              Builder Profile Required
+            </h1>
+            <p className="text-gray-600 max-w-md mx-auto">
+              The Builder Points system is available to verified builders. Sign up or claim your profile to get started.
+            </p>
+          </div>
+          <div className="flex gap-3 justify-center">
+            <a href="/become-builder">
+              <Button className="bg-primary hover:bg-primary/90">Become a Builder</Button>
+            </a>
+            <a href="/claim-builder">
+              <Button variant="outline">Claim My Profile</Button>
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Show ID verification requirement
   if (summaryError && (summaryError as any).message?.includes("ID verification required")) {
     return (

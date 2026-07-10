@@ -2224,6 +2224,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get builder's makerspace project usages
+  app.get('/api/builder/makerspace-usages', isAuthenticated, async (req: any, res) => {
+    try {
+      res.json([]);
+    } catch (error) {
+      console.error('Makerspace usages fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch makerspace usages' });
+    }
+  });
+
+  // Get builder's makerspace analytics summary
+  app.get('/api/builder/makerspace-analytics', isAuthenticated, async (req: any, res) => {
+    try {
+      res.json({
+        totalHoursThisMonth: 0,
+        totalCostThisMonth: 0,
+        mostUsedFacility: null,
+        savingsVsRental: 0
+      });
+    } catch (error) {
+      console.error('Makerspace analytics fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch makerspace analytics' });
+    }
+  });
+
   // Join a makerspace
   app.post('/api/makerspaces/:makerspaceId/join', isAuthenticated, async (req: any, res) => {
     try {
