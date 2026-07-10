@@ -7,11 +7,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { UnifiedHeader } from "@/components/unified-header";
 import { useQuery } from "@tanstack/react-query";
 import { Wrapper, Status } from '@googlemaps/react-wrapper';
-import { MapPin, Star, Filter, Grid, List, Search, Heart, MessageCircle, X } from "lucide-react";
+import { MapPin, Filter, Grid, List, Search, Heart, MessageCircle, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/queryClient";
+
+// ─── Furniture Taxonomy ────────────────────────────────────────────────────────
+export const FURNITURE_TAXONOMY: Record<string, string[]> = {
+  Tables:  ["Dining Table", "Coffee Table", "Side Table", "Console Table", "Bar Table", "Desk"],
+  Seating: ["Dining Chair", "Lounge Chair", "Sofa", "Sectional", "Bench", "Stool", "Ottoman", "Rocking Chair"],
+  Storage: ["Bookshelf", "Cabinet", "Dresser", "Wardrobe", "Sideboard", "Media Console", "Shelving Unit"],
+  Bedroom: ["Bed Frame", "Headboard", "Nightstand", "Vanity"],
+  Outdoor: ["Patio Table", "Adirondack Chair", "Garden Bench", "Planter Box", "Porch Swing"],
+  Office:  ["Desk", "Standing Desk", "Bookcase", "Filing Cabinet", "Credenza"],
+  Lighting:["Floor Lamp", "Table Lamp", "Pendant", "Sconce"],
+  Decor:   ["Mirror", "Wall Art", "Tray", "Bowl"],
+};
+
+export const TOP_CATEGORIES = Object.keys(FURNITURE_TAXONOMY);
+// ──────────────────────────────────────────────────────────────────────────────
 
 interface MarketplaceListing {
   id: number;
@@ -39,72 +54,6 @@ interface MarketplaceBrowseProps {
   embedded?: boolean;
 }
 
-// Mock listings data - replace with real API data
-const mockListings: MarketplaceListing[] = [
-  {
-    id: "1",
-    title: "Handcrafted Oak Dining Table",
-    price: 1200,
-    location: "Brooklyn, NY",
-    latitude: 40.6782,
-    longitude: -73.9442,
-    images: [
-      "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&h=300&fit=crop",
-      "https://images.unsplash.com/photo-1506439773649-6e0eb8cfb237?w=400&h=300&fit=crop"
-    ],
-    seller: "WoodCraft Brooklyn",
-    rating: 4.8,
-    description: "Beautiful solid oak dining table, seats 6 comfortably",
-    category: "Dining",
-    condition: "New",
-    dimensions: "72\" x 36\" x 30\"",
-    materials: ["Oak", "Steel"],
-    deliveryOptions: ["Local Delivery", "Pickup"],
-    distance: "2.3 miles"
-  },
-  {
-    id: "2",
-    title: "Custom Walnut Bookshelf",
-    price: 800,
-    location: "Manhattan, NY",
-    latitude: 40.7831,
-    longitude: -73.9712,
-    images: [
-      "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=400&h=300&fit=crop",
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=300&fit=crop"
-    ],
-    seller: "Manhattan Makers",
-    rating: 4.9,
-    description: "Custom walnut bookshelf with adjustable shelves",
-    category: "Storage",
-    condition: "New",
-    dimensions: "84\" x 36\" x 12\"",
-    materials: ["Walnut"],
-    deliveryOptions: ["Local Delivery", "Pickup"],
-    distance: "5.1 miles"
-  },
-  {
-    id: "3",
-    title: "Rustic Coffee Table",
-    price: 450,
-    location: "Queens, NY",
-    latitude: 40.7282,
-    longitude: -73.7949,
-    images: [
-      "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&h=300&fit=crop"
-    ],
-    seller: "Queens Woodworks",
-    rating: 4.6,
-    description: "Rustic reclaimed wood coffee table with industrial legs",
-    category: "Living Room",
-    condition: "New",
-    dimensions: "48\" x 24\" x 18\"",
-    materials: ["Reclaimed Wood", "Steel"],
-    deliveryOptions: ["Pickup"],
-    distance: "8.7 miles"
-  }
-];
-
 function MapComponent({ listings, selectedListing, onListingSelect }: {
   listings: MarketplaceListing[];
   selectedListing: MarketplaceListing | null;
@@ -116,86 +65,171 @@ function MapComponent({ listings, selectedListing, onListingSelect }: {
 
   useEffect(() => {
     if (!mapRef.current || !window.google) return;
-
     const mapInstance = new window.google.maps.Map(mapRef.current, {
       center: { lat: 40.7128, lng: -74.0060 },
       zoom: 11,
-      styles: [
-        {
-          featureType: "poi",
-          elementType: "labels",
-          stylers: [{ visibility: "off" }]
-        }
-      ]
+      styles: [{ featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] }]
     });
-
     setMap(mapInstance);
   }, []);
 
   useEffect(() => {
     if (!map || !listings.length) return;
-
-    // Clear existing markers
     markers.forEach(marker => marker.setMap(null));
-
-    // Create new markers
-    const newMarkers = listings.map(listing => {
-      const marker = new window.google.maps.Marker({
-        position: { lat: listing.latitude, lng: listing.longitude },
-        map,
-        title: listing.title,
-        icon: {
-          url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
-            <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="20" cy="20" r="18" fill="${selectedListing?.id === listing.id ? '#3B82F6' : '#10B981'}" stroke="white" stroke-width="2"/>
-              <text x="20" y="26" text-anchor="middle" fill="white" font-size="12" font-weight="bold">$${Math.round(listing.price/100)}</text>
-            </svg>
-          `)}`,
-          scaledSize: new window.google.maps.Size(40, 40)
-        }
+    const newMarkers = listings
+      .filter(l => (l as any).latitude && (l as any).longitude)
+      .map(listing => {
+        const marker = new window.google.maps.Marker({
+          position: { lat: (listing as any).latitude, lng: (listing as any).longitude },
+          map,
+          title: listing.title,
+          icon: {
+            url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+              <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="20" cy="20" r="18" fill="${selectedListing?.id === listing.id ? '#3B82F6' : '#10B981'}" stroke="white" stroke-width="2"/>
+                <text x="20" y="26" text-anchor="middle" fill="white" font-size="12" font-weight="bold">$${Math.round(parseFloat(listing.askingPrice)/100)}</text>
+              </svg>
+            `)}`,
+            scaledSize: new window.google.maps.Size(40, 40)
+          }
+        });
+        marker.addListener('click', () => onListingSelect(listing));
+        return marker;
       });
-
-      marker.addListener('click', () => {
-        onListingSelect(listing);
-      });
-
-      return marker;
-    });
-
     setMarkers(newMarkers);
-
-    // Fit bounds to show all markers
     if (newMarkers.length > 0) {
       const bounds = new window.google.maps.LatLngBounds();
-      newMarkers.forEach(marker => {
-        const position = marker.getPosition();
-        if (position) bounds.extend(position);
-      });
+      newMarkers.forEach(m => { const p = m.getPosition(); if (p) bounds.extend(p); });
       map.fitBounds(bounds);
     }
   }, [map, listings, selectedListing]);
 
-  return <div ref={mapRef} className="w-full h-full min-h-[400px]" />;
+  return <div ref={mapRef} className="w-full h-full min-h-[380px]" />;
 }
 
+// ─── Category Pills ────────────────────────────────────────────────────────────
+function CategoryPills({
+  selected, onSelect,
+}: { selected: string; onSelect: (cat: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button
+        onClick={() => onSelect('all')}
+        className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+          selected === 'all'
+            ? 'bg-primary text-white border-primary'
+            : 'bg-white text-neutral border-gray-200 hover:border-primary hover:text-primary'
+        }`}
+      >
+        All
+      </button>
+      {TOP_CATEGORIES.map(cat => (
+        <button
+          key={cat}
+          onClick={() => onSelect(cat)}
+          className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+            selected === cat
+              ? 'bg-primary text-white border-primary'
+              : 'bg-white text-neutral border-gray-200 hover:border-primary hover:text-primary'
+          }`}
+        >
+          {cat}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SubcategoryPills({
+  category, selected, onSelect,
+}: { category: string; selected: string; onSelect: (sub: string) => void }) {
+  const subs = FURNITURE_TAXONOMY[category];
+  if (!subs) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-2 pl-1">
+      <button
+        onClick={() => onSelect('all')}
+        className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+          selected === 'all'
+            ? 'bg-neutral text-white border-neutral'
+            : 'bg-gray-50 text-neutral-light border-gray-200 hover:border-neutral hover:text-neutral'
+        }`}
+      >
+        All {category}
+      </button>
+      {subs.map(sub => (
+        <button
+          key={sub}
+          onClick={() => onSelect(sub)}
+          className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+            selected === sub
+              ? 'bg-neutral text-white border-neutral'
+              : 'bg-gray-50 text-neutral-light border-gray-200 hover:border-neutral hover:text-neutral'
+          }`}
+        >
+          {sub}
+        </button>
+      ))}
+    </div>
+  );
+}
+// ──────────────────────────────────────────────────────────────────────────────
+
 export default function MarketplaceBrowse({ zipCode = "10001", embedded = false }: MarketplaceBrowseProps) {
-  const [searchZip, setSearchZip] = useState(zipCode);
+  const [searchZip, setSearchZip]             = useState(zipCode);
   const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [showFilters, setShowFilters] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 2000]);
-  const [sortBy, setSortBy] = useState<string>('newest');
+  const [viewMode, setViewMode]               = useState<'grid' | 'list'>('grid');
+  const [topCategory, setTopCategory]         = useState<string>('all');
+  const [subCategory, setSubCategory]         = useState<string>('all');
+  const [priceRange, setPriceRange]           = useState<[number, number]>([0, 10000]);
+  const [sortBy, setSortBy]                   = useState<string>('newest');
   const [showInquiryModal, setShowInquiryModal] = useState(false);
-  const [inquiryListing, setInquiryListing] = useState<MarketplaceListing | null>(null);
-  const [inquiryMessage, setInquiryMessage] = useState('');
+  const [inquiryListing, setInquiryListing]   = useState<MarketplaceListing | null>(null);
+  const [inquiryMessage, setInquiryMessage]   = useState('');
   const { toast } = useToast();
 
-  // Load marketplace listings from API
   const { data: listings = [], isLoading } = useQuery({
     queryKey: ['/api/marketplace/listings', searchZip],
     queryFn: () => fetch(`/api/marketplace/listings?zipCode=${searchZip}`).then(res => res.json()),
     enabled: !!searchZip,
+  });
+
+  // When top category changes, reset sub-category
+  const handleTopCategory = (cat: string) => {
+    setTopCategory(cat);
+    setSubCategory('all');
+  };
+
+  const filteredListings = (listings as MarketplaceListing[]).filter(listing => {
+    const cat = listing.category?.toLowerCase() || '';
+
+    if (topCategory !== 'all') {
+      // Match if the listing category equals the top category OR any sub within it
+      const subs = FURNITURE_TAXONOMY[topCategory]?.map(s => s.toLowerCase()) || [];
+      const topMatch = cat === topCategory.toLowerCase();
+      const subMatch = subs.some(s => cat === s || cat.includes(s) || s.includes(cat));
+      if (!topMatch && !subMatch) return false;
+    }
+
+    if (subCategory !== 'all') {
+      const sub = subCategory.toLowerCase();
+      if (cat !== sub && !cat.includes(sub)) return false;
+    }
+
+    const price = parseFloat(listing.askingPrice);
+    if (price < priceRange[0] || price > priceRange[1]) return false;
+
+    return true;
+  });
+
+  const sortedListings = [...filteredListings].sort((a, b) => {
+    switch (sortBy) {
+      case 'price-low':  return parseFloat(a.askingPrice) - parseFloat(b.askingPrice);
+      case 'price-high': return parseFloat(b.askingPrice) - parseFloat(a.askingPrice);
+      case 'views':      return (b.views || 0) - (a.views || 0);
+      case 'newest':
+      default:           return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
   });
 
   const handleInquire = (listing: MarketplaceListing) => {
@@ -206,269 +240,295 @@ export default function MarketplaceBrowse({ zipCode = "10001", embedded = false 
 
   const handleSubmitInquiry = async () => {
     if (!inquiryListing || !inquiryMessage.trim()) {
-      toast({
-        title: "Missing Information",
-        description: "Please enter a message for your inquiry.",
-        variant: "destructive",
-      });
+      toast({ title: "Missing Information", description: "Please enter a message.", variant: "destructive" });
       return;
     }
-
     try {
-      // Check if user is authenticated by making an API call
       await apiRequest("POST", "/api/marketplace/inquiries", {
         listingId: inquiryListing.id,
         message: inquiryMessage,
       });
-
-      toast({
-        title: "Inquiry Sent",
-        description: "Your inquiry has been sent to the seller. They will contact you soon.",
-      });
-
+      toast({ title: "Inquiry Sent", description: "The seller will be in touch soon." });
       setShowInquiryModal(false);
       setInquiryMessage('');
       setInquiryListing(null);
     } catch (error: any) {
-      if (error.message.includes('401') || error.message.includes('Unauthorized')) {
-        // Redirect to login
-        window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+      if (error.message?.includes('401') || error.message?.includes('Unauthorized')) {
+        window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname);
       } else {
-        toast({
-          title: "Error",
-          description: "Failed to send inquiry. Please try again.",
-          variant: "destructive",
-        });
+        toast({ title: "Error", description: "Failed to send inquiry. Please try again.", variant: "destructive" });
       }
     }
   };
 
-  const filteredListings = listings.filter(listing => {
-    if (categoryFilter !== 'all' && listing.category.toLowerCase() !== categoryFilter.toLowerCase()) {
-      return false;
-    }
-    const price = parseFloat(listing.askingPrice);
-    if (price < priceRange[0] || price > priceRange[1]) {
-      return false;
-    }
-    return true;
-  });
-
-  const sortedListings = [...filteredListings].sort((a, b) => {
-    switch (sortBy) {
-      case 'price-low':
-        return parseFloat(a.askingPrice) - parseFloat(b.askingPrice);
-      case 'price-high':
-        return parseFloat(b.askingPrice) - parseFloat(a.askingPrice);
-      case 'views':
-        return b.views - a.views;
-      case 'newest':
-      default:
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    }
-  });
-
-  const handleSearch = () => {
-    // Trigger new search with updated zip code
-    console.log('Searching for listings in:', searchZip);
-  };
-
   const renderGoogleMap = (status: Status) => {
-    if (status === Status.LOADING) return <div className="flex items-center justify-center h-[400px]">Loading map...</div>;
-    if (status === Status.FAILURE) return <div className="flex items-center justify-center h-[400px]">Error loading map</div>;
+    if (status === Status.LOADING) return <div className="flex items-center justify-center h-[380px] text-sm text-neutral-light">Loading map…</div>;
+    if (status === Status.FAILURE) return <div className="flex items-center justify-center h-[380px] text-sm text-red-500">Error loading map</div>;
     return <MapComponent listings={sortedListings} selectedListing={selectedListing} onListingSelect={setSelectedListing} />;
   };
 
   return (
     <div className={embedded ? "bg-gray-50" : "min-h-screen bg-gray-50"}>
       {!embedded && <UnifiedHeader />}
-      
+
       <div className={embedded ? "" : "pt-16"}>
-        {/* Header */}
+        {/* Page header + search */}
         <div className="bg-white border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h1 className="text-3xl font-display text-neutral mb-2">Buy Already Built</h1>
-                <p className="text-neutral-light">Discover beautiful handcrafted furniture pieces ready for purchase near you</p>
+                <h1 className="text-2xl font-display text-neutral">Buy Already Built</h1>
+                <p className="text-sm text-neutral-light mt-0.5">Handcrafted pieces ready for purchase near you</p>
               </div>
-              
-              <div className="flex gap-3">
+              <div className="flex gap-2">
                 <Input
-                  placeholder="Enter ZIP code"
+                  placeholder="ZIP code"
                   value={searchZip}
                   onChange={(e) => setSearchZip(e.target.value)}
-                  className="w-32"
+                  className="w-28"
                 />
-                <Button onClick={handleSearch} variant="outline" className="text-blue-600 border-blue-600 hover:bg-blue-50">
-                  <Search className="h-4 w-4 mr-2" />
+                <Button variant="outline" size="sm">
+                  <Search className="h-4 w-4 mr-1" />
                   Search
                 </Button>
               </div>
             </div>
+
+            {/* ── Category pill rows ── */}
+            <div className="mt-5">
+              <CategoryPills selected={topCategory} onSelect={handleTopCategory} />
+              {topCategory !== 'all' && (
+                <SubcategoryPills
+                  category={topCategory}
+                  selected={subCategory}
+                  onSelect={setSubCategory}
+                />
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Content */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Main content */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* Filters Sidebar */}
+
+            {/* Sidebar */}
             <div className="lg:col-span-3">
-              <Card className="sticky top-8">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-semibold text-neutral">Filters</h3>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowFilters(!showFilters)}
-                      className="lg:hidden"
-                    >
-                      <Filter className="h-4 w-4" />
-                    </Button>
+              <Card className="sticky top-8 border-0 shadow-sm">
+                <CardContent className="p-5 space-y-5">
+                  <h3 className="text-sm font-semibold text-neutral">Sort & Filter</h3>
+
+                  <div>
+                    <label className="text-xs text-neutral-light mb-2 block">Sort By</label>
+                    <Select value={sortBy} onValueChange={setSortBy}>
+                      <SelectTrigger className="h-8 text-sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="newest">Newest First</SelectItem>
+                        <SelectItem value="price-low">Price: Low → High</SelectItem>
+                        <SelectItem value="price-high">Price: High → Low</SelectItem>
+                        <SelectItem value="views">Most Viewed</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  
-                  <div className={`space-y-6 ${showFilters ? 'block' : 'hidden lg:block'}`}>
-                    <div>
-                      <label className="text-sm font-medium text-neutral mb-3 block">Category</label>
-                      <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="All Categories" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Categories</SelectItem>
-                          <SelectItem value="dining">Dining</SelectItem>
-                          <SelectItem value="living room">Living Room</SelectItem>
-                          <SelectItem value="storage">Storage</SelectItem>
-                          <SelectItem value="bedroom">Bedroom</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    
-                    <div>
-                      <label className="text-sm font-medium text-neutral mb-3 block">Sort By</label>
-                      <Select value={sortBy} onValueChange={setSortBy}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="newest">Newest First</SelectItem>
-                          <SelectItem value="price-low">Price: Low to High</SelectItem>
-                          <SelectItem value="price-high">Price: High to Low</SelectItem>
-                          <SelectItem value="views">Most Viewed</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+
+                  <div>
+                    <label className="text-xs text-neutral-light mb-2 block">
+                      Max Price: ${priceRange[1].toLocaleString()}
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={10000}
+                      step={100}
+                      value={priceRange[1]}
+                      onChange={e => setPriceRange([priceRange[0], Number(e.target.value)])}
+                      className="w-full accent-primary"
+                    />
                   </div>
+
+                  {/* Active filter summary */}
+                  {(topCategory !== 'all' || subCategory !== 'all') && (
+                    <div className="pt-2 border-t border-gray-100">
+                      <p className="text-xs text-neutral-light mb-2">Active filters</p>
+                      <div className="flex flex-wrap gap-1">
+                        {topCategory !== 'all' && (
+                          <Badge
+                            variant="secondary"
+                            className="text-xs cursor-pointer"
+                            onClick={() => { setTopCategory('all'); setSubCategory('all'); }}
+                          >
+                            {topCategory} ×
+                          </Badge>
+                        )}
+                        {subCategory !== 'all' && (
+                          <Badge
+                            variant="secondary"
+                            className="text-xs cursor-pointer"
+                            onClick={() => setSubCategory('all')}
+                          >
+                            {subCategory} ×
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
 
-            {/* Main Content */}
+            {/* Main column */}
             <div className="lg:col-span-9">
-              {/* Map Section */}
-              <Card className="mb-8">
+              {/* Map */}
+              <Card className="mb-6 border-0 shadow-sm">
                 <CardContent className="p-0">
-                  <div className="h-[400px] rounded-lg overflow-hidden">
+                  <div className="h-[380px] rounded-lg overflow-hidden">
                     <Wrapper apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} render={renderGoogleMap} libraries={['places']} />
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Results Header */}
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h2 className="text-xl font-semibold text-neutral">
-                    {sortedListings.length} pieces found near {searchZip}
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant={viewMode === 'grid' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setViewMode('grid')}
-                  >
-                    <Grid className="h-4 w-4" />
+              {/* Results header */}
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm text-neutral-light">
+                  <span className="font-medium text-neutral">{sortedListings.length}</span> pieces
+                  {topCategory !== 'all' && <> in <span className="font-medium text-neutral">{subCategory !== 'all' ? subCategory : topCategory}</span></>}
+                  {' '}near {searchZip}
+                </p>
+                <div className="flex items-center gap-1">
+                  <Button variant={viewMode === 'grid' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('grid')}>
+                    <Grid className="h-3.5 w-3.5" />
                   </Button>
-                  <Button
-                    variant={viewMode === 'list' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setViewMode('list')}
-                  >
-                    <List className="h-4 w-4" />
+                  <Button variant={viewMode === 'list' ? 'default' : 'outline'} size="sm" onClick={() => setViewMode('list')}>
+                    <List className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
 
-              {/* Listings Grid */}
-              <div className={`grid gap-6 ${
-                viewMode === 'grid' 
-                  ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' 
-                  : 'grid-cols-1'
-              }`}>
-                {sortedListings.map((listing) => (
-                  <Card 
-                    key={listing.id} 
-                    className={`overflow-hidden cursor-pointer transition-all hover:shadow-lg ${
-                      selectedListing?.id === listing.id ? 'ring-2 ring-blue-500' : ''
-                    }`}
-                    onClick={() => setSelectedListing(listing)}
-                  >
-                    <div className="relative">
-                      <img
-                        src={listing.images[0]}
-                        alt={listing.title}
-                        className="w-full h-48 object-cover"
-                      />
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="absolute top-2 right-2 bg-white/80 hover:bg-white"
-                      >
-                        <Heart className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between mb-2">
-                        <h3 className="font-semibold text-neutral line-clamp-2">{listing.title}</h3>
-                        <span className="text-lg font-bold text-primary">${parseFloat(listing.askingPrice).toLocaleString()}</span>
-                      </div>
-                      
-                      <div className="flex items-center text-sm text-neutral-light mb-2">
-                        <MapPin className="h-3 w-3 mr-1" />
-                        <span>{listing.zipCode} • {listing.condition}</span>
-                      </div>
-                      
-                      <div className="flex items-center mb-3">
-                        <Badge variant="outline" className="text-xs">
-                          {listing.category}
-                        </Badge>
-                        <span className="text-sm text-neutral-light mx-2">•</span>
-                        <span className="text-sm text-neutral-light">{listing.views} views</span>
-                      </div>
-                      
-                      <p className="text-sm text-neutral-light mb-4 line-clamp-2">{listing.description}</p>
-                      
-                      <div className="flex gap-2">
-                        <Button 
-                          size="sm" 
-                          className="flex-1"
-                          onClick={() => handleInquire(listing)}
-                        >
-                          <MessageCircle className="h-3 w-3 mr-1" />
-                          Inquire
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+              {/* Listings */}
+              {isLoading ? (
+                <div className={`grid gap-4 ${viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'}`}>
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Card key={i} className="animate-pulse border-0 shadow-sm">
+                      <div className="h-44 bg-gray-200 rounded-t-lg" />
+                      <CardContent className="p-4 space-y-2">
+                        <div className="h-3 bg-gray-200 rounded w-3/4" />
+                        <div className="h-3 bg-gray-200 rounded w-1/2" />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : sortedListings.length === 0 ? (
+                <Card className="border-0 shadow-sm">
+                  <CardContent className="p-12 text-center">
+                    <p className="text-neutral-light text-sm">
+                      No pieces found
+                      {topCategory !== 'all' ? ` in ${subCategory !== 'all' ? subCategory : topCategory}` : ''}.
+                    </p>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="mt-3 text-primary"
+                      onClick={() => { setTopCategory('all'); setSubCategory('all'); }}
+                    >
+                      Clear filters
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className={`grid gap-4 ${viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'}`}>
+                  {sortedListings.map((listing) => (
+                    <Card
+                      key={listing.id}
+                      className={`overflow-hidden cursor-pointer border-0 shadow-sm transition-all hover:shadow-md ${
+                        selectedListing?.id === listing.id ? 'ring-2 ring-primary' : ''
+                      }`}
+                      onClick={() => setSelectedListing(listing)}
+                    >
+                      {viewMode === 'grid' ? (
+                        <>
+                          <div className="relative">
+                            <img
+                              src={listing.images?.[0]}
+                              alt={listing.title}
+                              className="w-full h-44 object-cover"
+                            />
+                            <button className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 hover:bg-white">
+                              <Heart className="h-3.5 w-3.5 text-neutral-light" />
+                            </button>
+                            {listing.category && (
+                              <Badge className="absolute bottom-2 left-2 text-xs bg-white/90 text-neutral border-0">
+                                {listing.category}
+                              </Badge>
+                            )}
+                          </div>
+                          <CardContent className="p-4">
+                            <div className="flex items-start justify-between gap-2 mb-1">
+                              <h3 className="font-medium text-neutral text-sm line-clamp-2">{listing.title}</h3>
+                              <span className="text-base font-bold text-primary shrink-0">
+                                ${parseFloat(listing.askingPrice).toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex items-center text-xs text-neutral-light mb-3">
+                              <MapPin className="h-3 w-3 mr-1" />
+                              <span>{listing.zipCode}</span>
+                              {listing.condition && <span className="ml-2">· {listing.condition}</span>}
+                            </div>
+                            <Button
+                              size="sm"
+                              className="w-full text-xs h-7"
+                              onClick={(e) => { e.stopPropagation(); handleInquire(listing); }}
+                            >
+                              <MessageCircle className="h-3 w-3 mr-1" />
+                              Inquire
+                            </Button>
+                          </CardContent>
+                        </>
+                      ) : (
+                        <CardContent className="p-4">
+                          <div className="flex gap-4">
+                            <img
+                              src={listing.images?.[0]}
+                              alt={listing.title}
+                              className="w-24 h-24 object-cover rounded-lg shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <h3 className="font-medium text-neutral text-sm">{listing.title}</h3>
+                                <span className="text-base font-bold text-primary shrink-0">
+                                  ${parseFloat(listing.askingPrice).toLocaleString()}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 mt-1 mb-2">
+                                {listing.category && <Badge variant="outline" className="text-xs">{listing.category}</Badge>}
+                                <span className="text-xs text-neutral-light flex items-center gap-1">
+                                  <MapPin className="h-3 w-3" />{listing.zipCode}
+                                </span>
+                              </div>
+                              <p className="text-xs text-neutral-light line-clamp-2">{listing.description}</p>
+                              <Button
+                                size="sm"
+                                className="mt-3 text-xs h-7"
+                                onClick={(e) => { e.stopPropagation(); handleInquire(listing); }}
+                              >
+                                <MessageCircle className="h-3 w-3 mr-1" />
+                                Inquire
+                              </Button>
+                            </div>
+                          </div>
+                        </CardContent>
+                      )}
+                    </Card>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Inquiry Modal */}
+      {/* Inquiry modal */}
       <Dialog open={showInquiryModal} onOpenChange={setShowInquiryModal}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -476,46 +536,22 @@ export default function MarketplaceBrowse({ zipCode = "10001", embedded = false 
           </DialogHeader>
           {inquiryListing && (
             <div className="space-y-4">
-              <div className="flex items-start space-x-3">
-                <img
-                  src={inquiryListing.images[0]}
-                  alt={inquiryListing.title}
-                  className="w-16 h-16 object-cover rounded"
-                />
-                <div className="flex-1">
-                  <h4 className="font-semibold">{inquiryListing.title}</h4>
-                  <p className="text-sm text-neutral-light">
-                    ${parseFloat(inquiryListing.askingPrice).toLocaleString()}
-                  </p>
+              <div className="flex items-start gap-3">
+                <img src={inquiryListing.images?.[0]} alt={inquiryListing.title} className="w-14 h-14 object-cover rounded" />
+                <div>
+                  <p className="font-medium text-sm">{inquiryListing.title}</p>
+                  <p className="text-sm text-neutral-light">${parseFloat(inquiryListing.askingPrice).toLocaleString()}</p>
                 </div>
               </div>
-              
-              <div>
-                <label className="text-sm font-medium block mb-2">
-                  Your Message
-                </label>
-                <Textarea
-                  value={inquiryMessage}
-                  onChange={(e) => setInquiryMessage(e.target.value)}
-                  placeholder="Tell the seller what you're interested in..."
-                  rows={4}
-                />
-              </div>
-              
-              <div className="flex gap-2 pt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowInquiryModal(false)}
-                  className="flex-1"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleSubmitInquiry}
-                  className="flex-1"
-                >
-                  Send Inquiry
-                </Button>
+              <Textarea
+                value={inquiryMessage}
+                onChange={(e) => setInquiryMessage(e.target.value)}
+                placeholder="Tell the seller what you're interested in…"
+                rows={4}
+              />
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setShowInquiryModal(false)} className="flex-1">Cancel</Button>
+                <Button onClick={handleSubmitInquiry} className="flex-1">Send Inquiry</Button>
               </div>
             </div>
           )}
