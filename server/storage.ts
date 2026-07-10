@@ -129,6 +129,12 @@ import {
   usageAnalytics,
   type UsageAnalytics,
   type InsertUsageAnalytics,
+  reviews,
+  builderJournal,
+  type Review,
+  type InsertReview,
+  type BuilderJournal,
+  type InsertBuilderJournal,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, and, desc, sql, asc } from "drizzle-orm";
@@ -336,6 +342,10 @@ export class DatabaseStorage {
     return await db.select().from(quotes).where(eq(quotes.orderId, orderId)).orderBy(desc(quotes.createdAt));
   }
 
+  async getQuotesForOrder(orderId: string): Promise<Quote[]> {
+    return await db.select().from(quotes).where(eq(quotes.orderId, orderId));
+  }
+
   async getActiveQuoteForOrder(orderId: string): Promise<Quote | undefined> {
     const [quote] = await db.select().from(quotes)
       .where(and(eq(quotes.orderId, orderId), eq(quotes.status, 'pending')))
@@ -386,6 +396,39 @@ export class DatabaseStorage {
   // Admin: all orders for dashboard list
   async getAllOrders(): Promise<Order[]> {
     return await db.select().from(orders).orderBy(desc(orders.createdAt));
+  }
+
+  // Review methods (3-question trust model)
+  async createReview(data: InsertReview): Promise<Review> {
+    const [review] = await db.insert(reviews).values(data).returning();
+    return review;
+  }
+
+  async getReviews(builderId: number): Promise<any[]> {
+    const rows = await db
+      .select({ review: reviews, buyer: users })
+      .from(reviews)
+      .leftJoin(users, eq(reviews.buyerId, users.id))
+      .where(eq(reviews.builderId, builderId))
+      .orderBy(desc(reviews.createdAt));
+    return rows.map(r => ({ ...r.review, buyer: r.buyer }));
+  }
+
+  async getOrderReview(orderId: string): Promise<Review | null> {
+    const [review] = await db.select().from(reviews).where(eq(reviews.orderId, orderId));
+    return review ?? null;
+  }
+
+  // Builder journal methods
+  async createJournalEntry(data: InsertBuilderJournal): Promise<BuilderJournal> {
+    const [entry] = await db.insert(builderJournal).values(data).returning();
+    return entry;
+  }
+
+  async getBuilderJournals(builderId: number): Promise<BuilderJournal[]> {
+    return await db.select().from(builderJournal)
+      .where(eq(builderJournal.builderId, builderId))
+      .orderBy(desc(builderJournal.createdAt));
   }
 }
 

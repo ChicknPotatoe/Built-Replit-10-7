@@ -123,6 +123,8 @@ export const orders = pgTable("orders", {
   finalPrice: decimal("final_price", { precision: 12, scale: 2 }),
   estimatedCompletion: timestamp("estimated_completion"),
   actualCompletion: timestamp("actual_completion"),
+  handshakeAt: timestamp("handshake_at"),            // Set when buyer accepts a quote
+  invitedBuilderId: integer("invited_builder_id").references(() => builders.id), // buyer-requested builder
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -149,6 +151,7 @@ export const milestones = pgTable("milestones", {
   title: varchar("title", { length: 255 }).notNull(),
   note: text("note"),
   photoUrl: varchar("photo_url", { length: 1000 }),
+  stage: varchar("stage", { length: 50 }),  // rough_lumber | milling | joinery | shaping | finish | assembly
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -457,30 +460,16 @@ export const tradeoffAnalyses = pgTable("tradeoff_analyses", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Reviews with metrics-based system
+// Reviews — three-question trust model (no numeric scores or stars)
 export const reviews = pgTable("reviews", {
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
   builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
   buyerId: varchar("buyer_id", { length: 255 }).references(() => users.id, { onDelete: "cascade" }).notNull(),
-  
-  // System-calculated metrics (1-5 scale)
-  onTimeDeliveryScore: decimal("on_time_delivery_score", { precision: 3, scale: 2 }),
-  priceAccuracyScore: decimal("price_accuracy_score", { precision: 3, scale: 2 }),
-  designAccuracyScore: decimal("design_accuracy_score", { precision: 3, scale: 2 }),
-  communicationScore: decimal("communication_score", { precision: 3, scale: 2 }),
-  
-  // Customer review - Yes/No question
-  wouldRecommend: boolean("would_recommend"),
-  customerComment: text("customer_comment"),
-  
-  // AI analysis scores
-  aiQualityScore: decimal("ai_quality_score", { precision: 3, scale: 2 }),
-  aiAnalysisData: jsonb("ai_analysis_data"),
-  
-  // Overall calculated rating
-  overallRating: decimal("overall_rating", { precision: 3, scale: 2 }),
-  
+  quality: boolean("quality").notNull(),       // Was the quality what you expected?
+  timing: boolean("timing").notNull(),         // Did it arrive on the expected timeline?
+  recommend: varchar("recommend", { length: 10 }).notNull(), // 'yes' | 'depends' | 'no'
+  body: text("body"),                          // Optional free-text comment
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -1330,8 +1319,22 @@ export const insertMaterialOrderSchema = createInsertSchema(materialOrders);
 export type MaterialOrder = typeof materialOrders.$inferSelect;
 export type InsertMaterialOrder = z.infer<typeof insertMaterialOrderSchema>;
 
-export const insertReviewSchema = createInsertSchema(reviews);
+export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, createdAt: true });
 export type InsertReview = z.infer<typeof insertReviewSchema>;
+
+// Builder journal — personal build notes not tied to any order
+export const builderJournal = pgTable("builder_journal", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  category: varchar("category", { length: 100 }),   // technique | material | lesson | inspiration
+  stage: varchar("stage", { length: 50 }),           // rough_lumber | milling | joinery | shaping | finish | assembly
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export const insertBuilderJournalSchema = createInsertSchema(builderJournal).omit({ id: true, createdAt: true });
+export type BuilderJournal = typeof builderJournal.$inferSelect;
+export type InsertBuilderJournal = z.infer<typeof insertBuilderJournalSchema>;
 
 export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications);
 export type BuilderNotification = typeof builderNotifications.$inferSelect;

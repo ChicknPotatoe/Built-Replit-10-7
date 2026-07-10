@@ -2418,29 +2418,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Submit a review
+  // Legacy review endpoint — kept for backwards compat, redirects to order-scoped endpoint
   app.post('/api/reviews', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.userId;
-      const { orderId, rating, comment } = req.body;
-      
-      // Validate the data
-      if (!orderId || !rating || rating < 1 || rating > 5) {
-        return res.status(400).json({ message: "Invalid review data" });
-      }
-
-      const review = await storage.createReview({
-        orderId,
-        buyerId: userId,
-        rating,
-        comment
-      });
-      
-      res.json(review);
-    } catch (error) {
-      console.error("Error creating review:", error);
-      res.status(500).json({ message: "Failed to create review" });
-    }
+    const orderId = req.body?.orderId;
+    if (orderId) return res.redirect(307, `/api/orders/${orderId}/review`);
+    res.status(400).json({ message: "orderId required" });
   });
 
   // Get reviews for a builder
@@ -3253,7 +3235,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!quote) return res.status(400).json({ message: "No pending quote found" });
 
       await storage.updateQuote(quote.id, { status: 'accepted' });
-      const updated = await storage.updateOrder(orderId, { status: 'deposit_pending' });
+
+      // Auto-decline any other pending quotes for this order
+      const allQuotes = await storage.getQuotesForOrder(orderId);
+      for (const q of allQuotes) {
+        if (q.id !== quote.id && q.status === 'pending') {
+          await storage.updateQuote(q.id, { status: 'declined' });
+        }
+      }
+
+      // Stamp handshake moment
+      const updated = await storage.updateOrder(orderId, {
+        status: 'deposit_pending',
+        handshakeAt: new Date(),
+      } as any);
       await notifyBuyer(orderId, order.buyerId, 'Quote Accepted', 'You accepted the quote. The builder will begin once deposit is confirmed.');
 
       res.json(updated);
@@ -3318,6 +3313,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         title: req.body.title,
         note: req.body.note || null,
         photoUrl,
+        stage: req.body.stage || null,
       });
 
       await notifyBuyer(orderId, order.buyerId, 'Build Update', `New milestone: ${req.body.title}`);
@@ -3587,31 +3583,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Review routes
+  // Review routes (3-question trust model)
   app.get('/api/builders/:id/reviews', async (req, res) => {
     try {
       const builderId = parseInt(req.params.id);
-      const reviews = await storage.getReviews(builderId);
-      res.json(reviews);
+      const revs = await storage.getReviews(builderId);
+      res.json(revs);
     } catch (error) {
       console.error("Error fetching reviews:", error);
       res.status(500).json({ message: "Failed to fetch reviews" });
     }
   });
 
-  app.post('/api/reviews', isAuthenticated, async (req: any, res) => {
+  // GET existing review for an order
+  app.get('/api/orders/:id/review', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const reviewData = insertReviewSchema.parse({
-        ...req.body,
-        buyerId: userId
+      const review = await storage.getOrderReview(req.params.id);
+      if (!review) return res.status(404).json(null);
+      res.json(review);
+    } catch (error) {
+      console.error("Error fetching order review:", error);
+      res.status(500).json({ message: "Failed to fetch review" });
+    }
+  });
+
+  // POST 3-question review for a completed order
+  app.post('/api/orders/:id/review', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const userId = req.userId as string;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (order.buyerId !== userId) return res.status(403).json({ message: "Only the buyer can review" });
+      if (order.status !== 'completed') return res.status(400).json({ message: "Order must be completed before reviewing" });
+
+      const existing = await storage.getOrderReview(orderId);
+      if (existing) return res.status(400).json({ message: "Review already submitted" });
+
+      const { quality, timing, recommend, body } = req.body;
+      if (typeof quality !== 'boolean' || typeof timing !== 'boolean') {
+        return res.status(400).json({ message: "quality and timing must be boolean" });
+      }
+      if (!['yes', 'depends', 'no'].includes(recommend)) {
+        return res.status(400).json({ message: "recommend must be yes/depends/no" });
+      }
+
+      const review = await storage.createReview({
+        orderId,
+        builderId: order.builderId!,
+        buyerId: userId,
+        quality,
+        timing,
+        recommend,
+        body: body ?? null,
       });
-      
-      const review = await storage.createReview(reviewData);
       res.json(review);
     } catch (error) {
       console.error("Error creating review:", error);
       res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Builder journal routes
+  app.get('/api/journal', isAuthenticated, async (req: any, res) => {
+    try {
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder) return res.status(403).json({ message: "Builder profile required" });
+      const entries = await storage.getBuilderJournals(builder.id);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching journal:", error);
+      res.status(500).json({ message: "Failed to fetch journal" });
+    }
+  });
+
+  app.post('/api/journal', isAuthenticated, async (req: any, res) => {
+    try {
+      const builder = await storage.getBuilderByUserId(req.userId);
+      if (!builder) return res.status(403).json({ message: "Builder profile required" });
+      const { title, category, stage, note } = req.body;
+      if (!title?.trim()) return res.status(400).json({ message: "title is required" });
+      const entry = await storage.createJournalEntry({ builderId: builder.id, title, category, stage, note });
+      res.json(entry);
+    } catch (error) {
+      console.error("Error creating journal entry:", error);
+      res.status(500).json({ message: "Failed to create journal entry" });
     }
   });
 

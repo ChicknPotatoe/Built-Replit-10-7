@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Header } from "@/components/header";
@@ -32,7 +33,24 @@ import {
   Truck,
   Camera,
   Plus,
+  BookOpen,
 } from "lucide-react";
+
+const STAGES = [
+  { value: "rough_lumber", label: "Rough Lumber" },
+  { value: "milling",      label: "Milling" },
+  { value: "joinery",      label: "Joinery" },
+  { value: "shaping",      label: "Shaping" },
+  { value: "finish",       label: "Finishing" },
+  { value: "assembly",     label: "Assembly" },
+];
+
+const JOURNAL_CATEGORIES = [
+  { value: "technique",    label: "Technique" },
+  { value: "material",     label: "Material" },
+  { value: "lesson",       label: "Lesson Learned" },
+  { value: "inspiration",  label: "Inspiration" },
+];
 
 interface QueueItem {
   id: string;
@@ -79,8 +97,16 @@ export default function BuilderDashboard() {
   const [milestoneOrderId,   setMilestoneOrderId]   = useState<string | null>(null);
   const [milestoneTitle,     setMilestoneTitle]     = useState("");
   const [milestoneNote,      setMilestoneNote]      = useState("");
+  const [milestoneStage,     setMilestoneStage]     = useState("");
   const [milestonePhoto,     setMilestonePhoto]     = useState<File | null>(null);
   const milestoneFileRef = useRef<HTMLInputElement>(null);
+
+  // Journal form state
+  const [journalTitle,    setJournalTitle]    = useState("");
+  const [journalCategory, setJournalCategory] = useState("");
+  const [journalStage,    setJournalStage]    = useState("");
+  const [journalNote,     setJournalNote]     = useState("");
+  const [showJournalForm, setShowJournalForm] = useState(false);
 
   // Production minutes state (per-order)
   const [prodMinOrderId,    setProdMinOrderId]    = useState<string | null>(null);
@@ -131,10 +157,11 @@ export default function BuilderDashboard() {
 
   // Post a milestone
   const milestoneMutation = useMutation({
-    mutationFn: async ({ orderId, title, note, photo }: any) => {
+    mutationFn: async ({ orderId, title, note, stage, photo }: any) => {
       const fd = new FormData();
       fd.append("title", title);
       if (note) fd.append("note", note);
+      if (stage) fd.append("stage", stage);
       if (photo) fd.append("photo", photo);
       const r = await fetch(`/api/orders/${orderId}/milestones`, { method: "POST", body: fd });
       if (!r.ok) throw new Error("Failed");
@@ -144,9 +171,24 @@ export default function BuilderDashboard() {
       toast({ title: "Milestone posted!" });
       queryClient.invalidateQueries({ queryKey: ["/api/builder-orders"] });
       setMilestoneOrderId(null);
-      setMilestoneTitle(""); setMilestoneNote(""); setMilestonePhoto(null);
+      setMilestoneTitle(""); setMilestoneNote(""); setMilestoneStage(""); setMilestonePhoto(null);
     },
     onError: () => toast({ title: "Error", description: "Failed to post milestone.", variant: "destructive" }),
+  });
+
+  // Journal
+  const { data: journalEntries = [], isLoading: journalLoading } = useQuery({
+    queryKey: ["/api/journal"],
+  });
+
+  const journalMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/journal", { title: journalTitle, category: journalCategory || undefined, stage: journalStage || undefined, note: journalNote || undefined }),
+    onSuccess: () => {
+      toast({ title: "Journal entry saved!" });
+      queryClient.invalidateQueries({ queryKey: ["/api/journal"] });
+      setJournalTitle(""); setJournalCategory(""); setJournalStage(""); setJournalNote(""); setShowJournalForm(false);
+    },
+    onError: () => toast({ title: "Error", description: "Failed to save journal entry.", variant: "destructive" }),
   });
 
   // Log production minutes
@@ -371,10 +413,11 @@ export default function BuilderDashboard() {
         </div>
 
         <Tabs defaultValue="queue" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="queue">My Queue</TabsTrigger>
             <TabsTrigger value="requests">New Requests</TabsTrigger>
             <TabsTrigger value="orders">My Orders</TabsTrigger>
+            <TabsTrigger value="journal">Journal</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
           </TabsList>
 
@@ -736,7 +779,15 @@ export default function BuilderDashboard() {
                                 onChange={e => setMilestoneNote(e.target.value)}
                                 className="min-h-[60px]"
                               />
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Select value={milestoneStage} onValueChange={setMilestoneStage}>
+                                  <SelectTrigger className="h-8 w-36 text-xs">
+                                    <SelectValue placeholder="Stage (optional)" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {STAGES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                                  </SelectContent>
+                                </Select>
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -748,7 +799,7 @@ export default function BuilderDashboard() {
                                 </Button>
                                 <Button
                                   size="sm"
-                                  onClick={() => milestoneMutation.mutate({ orderId: order.id, title: milestoneTitle, note: milestoneNote, photo: milestonePhoto })}
+                                  onClick={() => milestoneMutation.mutate({ orderId: order.id, title: milestoneTitle, note: milestoneNote, stage: milestoneStage, photo: milestonePhoto })}
                                   disabled={!milestoneTitle || milestoneMutation.isPending}
                                 >
                                   <Plus className="h-3 w-3 mr-1" /> Post
@@ -792,6 +843,105 @@ export default function BuilderDashboard() {
                     <Package className="h-12 w-12 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-lg font-medium text-gray-900 mb-2">No orders yet</h3>
                     <p className="text-gray-600">Accepted orders will appear here</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Journal */}
+          <TabsContent value="journal" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <BookOpen className="h-5 w-5" />
+                    Build Journal
+                  </CardTitle>
+                  <Button size="sm" onClick={() => setShowJournalForm(!showJournalForm)}>
+                    <Plus className="h-3 w-3 mr-1" /> New Entry
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {showJournalForm && (
+                  <div className="border rounded-lg p-4 space-y-3 bg-gray-50 mb-5">
+                    <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">New Journal Entry</p>
+                    <Input
+                      placeholder="Title *"
+                      value={journalTitle}
+                      onChange={e => setJournalTitle(e.target.value)}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <Select value={journalCategory} onValueChange={setJournalCategory}>
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="Category (optional)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {JOURNAL_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      <Select value={journalStage} onValueChange={setJournalStage}>
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="Stage (optional)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STAGES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Textarea
+                      placeholder="Write your notes, observations, or ideas…"
+                      value={journalNote}
+                      onChange={e => setJournalNote(e.target.value)}
+                      className="min-h-[100px]"
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => journalMutation.mutate()}
+                        disabled={!journalTitle.trim() || journalMutation.isPending}
+                      >
+                        {journalMutation.isPending ? "Saving…" : "Save Entry"}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setShowJournalForm(false)}>Cancel</Button>
+                    </div>
+                  </div>
+                )}
+
+                {journalLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map(i => <div key={i} className="animate-pulse h-16 bg-gray-100 rounded-lg" />)}
+                  </div>
+                ) : (journalEntries as any[]).length > 0 ? (
+                  <div className="space-y-3">
+                    {(journalEntries as any[]).map((entry: any) => (
+                      <div key={entry.id} className="border rounded-lg p-3 bg-white">
+                        <div className="flex items-start justify-between flex-wrap gap-2 mb-1">
+                          <p className="font-medium text-sm text-neutral">{entry.title}</p>
+                          <div className="flex gap-1.5">
+                            {entry.category && (
+                              <span className="text-[10px] uppercase tracking-wide bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">
+                                {JOURNAL_CATEGORIES.find(c => c.value === entry.category)?.label ?? entry.category}
+                              </span>
+                            )}
+                            {entry.stage && (
+                              <span className="text-[10px] uppercase tracking-wide bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">
+                                {STAGES.find(s => s.value === entry.stage)?.label ?? entry.stage}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {entry.note && <p className="text-xs text-neutral-light leading-relaxed">{entry.note}</p>}
+                        <p className="text-[10px] text-gray-400 mt-1.5">{new Date(entry.createdAt).toLocaleDateString()}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-10">
+                    <BookOpen className="h-10 w-10 text-gray-300 mx-auto mb-3" />
+                    <p className="text-sm text-gray-500">Your journal is empty</p>
+                    <p className="text-xs text-gray-400 mt-1">Capture techniques, materials, and lessons from your builds</p>
                   </div>
                 )}
               </CardContent>
