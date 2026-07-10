@@ -18,3 +18,9 @@ id = "kgSQksJAVEK34XyAvfIR_"
 uri = "file://docs/03-database-schema.md"
 type = "text"
 title = "3. Database Schema"
+
+[[outputs]]
+id = "9FGA_yG21EATzuljU84wY"
+uri = "file://docs/mvp-improvements-review.md"
+type = "text"
+title = "MVP Improvements — Review Document"
