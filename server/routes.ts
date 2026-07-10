@@ -3056,6 +3056,150 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ── Past-work import routes ───────────────────────────────────────────────
+
+  // AI-parse a single image → extract furniture metadata
+  app.post('/api/portfolio/ai-parse', isAuthenticated, upload.single('image'), async (req: any, res) => {
+    try {
+      if (!req.file && !req.body.imageUrl) {
+        return res.status(400).json({ message: "image file or imageUrl required" });
+      }
+
+      let imageUrl: string;
+      if (req.file) {
+        // Convert to base64 for OpenAI Vision
+        const buf = fs.readFileSync(req.file.path);
+        imageUrl = `data:${req.file.mimetype};base64,${buf.toString('base64')}`;
+      } else {
+        imageUrl = req.body.imageUrl;
+      }
+
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        max_tokens: 400,
+        messages: [{
+          role: "user",
+          content: [
+            {
+              type: "image_url",
+              image_url: { url: imageUrl, detail: "low" }
+            },
+            {
+              type: "text",
+              text: `You are a furniture expert. Analyze this image and return a JSON object (no markdown) with:
+{
+  "title": "brief descriptive name (e.g. 'Walnut Dining Table')",
+  "category": "one of: dining_table, coffee_table, desk, bed_frame, shelving, cabinet, chair, bench, outdoor, custom_built_in, other",
+  "description": "2-3 sentence description of the piece, style, and likely construction",
+  "materials": ["list", "of", "apparent", "materials"],
+  "woodSpecies": "apparent wood species or null",
+  "finish": "apparent finish or null",
+  "yearBuilt": null
+}`
+            }
+          ]
+        }]
+      });
+
+      let metadata: any = {};
+      try {
+        const raw = completion.choices[0].message.content ?? "{}";
+        metadata = JSON.parse(raw.replace(/```json|```/g, "").trim());
+      } catch {
+        metadata = { title: "Handcrafted Piece", category: "other", description: "", materials: [] };
+      }
+
+      res.json(metadata);
+    } catch (error) {
+      console.error("AI parse error:", error);
+      res.status(500).json({ message: "AI parsing failed", title: "", category: "other", description: "", materials: [] });
+    }
+  });
+
+  // Bulk import past work — up to 10 images, each optionally AI-parsed
+  app.post('/api/portfolio/import', isAuthenticated, upload.array('images', 10), async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      if (!builder) return res.status(403).json({ message: "Builder profile required" });
+
+      const items: any[] = JSON.parse(req.body.items || "[]");
+      const files: Express.Multer.File[] = (req.files as Express.Multer.File[]) || [];
+
+      const created = [];
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const file = files[i];
+        let savedImageUrl = item.imageUrl || "";
+
+        if (file) {
+          try {
+            const objStorage = new ObjectStorageService();
+            const key = `portfolio/${builder.id}/${Date.now()}-${file.originalname}`;
+            await objStorage.uploadFile(key, file.path, file.mimetype);
+            savedImageUrl = `/api/storage/${key}`;
+          } catch {
+            savedImageUrl = `/uploads/${file.filename}`;
+          }
+        }
+
+        if (!savedImageUrl) continue;
+
+        const portfolioItem = await storage.createPortfolioItem({
+          builderId: builder.id,
+          title: item.title || "Untitled Piece",
+          description: item.description || "",
+          imageUrl: savedImageUrl,
+          category: item.category || "other",
+          materials: item.materials || [],
+          sourceType: item.sourceType || "upload",
+          sourceUrl: item.sourceUrl || null,
+          builtViaPlatform: false,
+          yearBuilt: item.yearBuilt ? parseInt(item.yearBuilt) : null,
+          aiMetadata: item.aiMetadata || null,
+        } as any);
+
+        created.push(portfolioItem);
+      }
+
+      res.json({ imported: created.length, items: created });
+    } catch (error) {
+      console.error("Portfolio import error:", error);
+      res.status(500).json({ message: "Import failed" });
+    }
+  });
+
+  // Save a single URL-sourced import (instagram / website)
+  app.post('/api/portfolio/import-url', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const builder = await storage.getBuilderByUserId(userId);
+      if (!builder) return res.status(403).json({ message: "Builder profile required" });
+
+      const { title, description, category, materials, imageUrl, sourceUrl, sourceType, yearBuilt } = req.body;
+      if (!imageUrl) return res.status(400).json({ message: "imageUrl required" });
+
+      const item = await storage.createPortfolioItem({
+        builderId: builder.id,
+        title: title || "Imported Piece",
+        description: description || "",
+        imageUrl,
+        category: category || "other",
+        materials: materials || [],
+        sourceType: sourceType || "website",
+        sourceUrl: sourceUrl || null,
+        builtViaPlatform: false,
+        yearBuilt: yearBuilt || null,
+      } as any);
+
+      res.json(item);
+    } catch (error) {
+      console.error("URL import error:", error);
+      res.status(500).json({ message: "URL import failed" });
+    }
+  });
+
   // Order routes
   // ── Status-machine transition guard ──────────────────────────────────────
   const VALID_TRANSITIONS: Record<string, string[]> = {

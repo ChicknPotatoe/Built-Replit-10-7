@@ -24,3 +24,9 @@ id = "9FGA_yG21EATzuljU84wY"
 uri = "file://docs/mvp-improvements-review.md"
 type = "text"
 title = "MVP Improvements — Review Document"
+
+[[outputs]]
+id = "is3exxjlAE6pEXghEWjYs"
+uri = "file://docs/screen-survey.md"
+type = "text"
+title = "Screen & Interaction Survey — All ~30 Routes"

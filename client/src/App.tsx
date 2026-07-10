@@ -47,6 +47,7 @@ import EnhancedCommunication from "@/pages/enhanced-communication";
 import RegressionTesting from "@/pages/admin/regression-testing";
 import CanYouBuildThis from "@/pages/can-you-build-this";
 import Explore from "@/pages/explore";
+import BuilderPastWork from "@/pages/builder-past-work";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
@@ -76,6 +77,7 @@ function Router() {
       <Route path="/builder/business-tools" component={BuilderBusinessTools} />
       <Route path="/builder/profitability" component={BuilderProfitability} />
       <Route path="/builder/makerspaces" component={BuilderMakerspaces} />
+      <Route path="/builder/past-work" component={BuilderPastWork} />
       <Route path="/builder/:id" component={BuilderProfile} />
 
       {/* Orders */}

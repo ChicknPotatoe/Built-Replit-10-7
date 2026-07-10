@@ -22,6 +22,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/builder-dashboard",       label: "Dashboard",          icon: LayoutDashboard },
   { href: "/portfolio",               label: "Portfolio",          icon: FolderImage },
+  { href: "/builder/past-work",       label: "Import Past Work",   icon: BookOpen },
   { href: "/design-plans",            label: "Design Plans",       icon: ClipboardList },
   { href: "/project-estimator",       label: "Project Estimator",  icon: Calculator },
   { href: "/builder/business-tools",  label: "Business Tools",     icon: Briefcase },

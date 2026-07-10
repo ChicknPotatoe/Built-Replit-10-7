@@ -90,6 +90,13 @@ export const portfolioItems = pgTable("portfolio_items", {
   category: varchar("category", { length: 100 }),
   materials: text("materials").array(),
   price: decimal("price", { precision: 12, scale: 2 }),
+  // Past-work import provenance
+  sourceType: varchar("source_type", { length: 50 }).default("upload"),      // upload | instagram | website | manual
+  sourceUrl: varchar("source_url", { length: 1000 }),                         // original URL if imported
+  builtViaPlatform: boolean("built_via_platform").default(false),             // true = came through platform; false = pre-platform
+  yearBuilt: integer("year_built"),
+  additionalImages: text("additional_images").array(),                         // extra image URLs for this piece
+  aiMetadata: jsonb("ai_metadata").$type<Record<string, any>>(),              // raw AI extraction result
   createdAt: timestamp("created_at").defaultNow(),
 });
 
