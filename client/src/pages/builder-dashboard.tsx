@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
-import { Header } from "@/components/header";
+import { BuilderShell } from "@/components/builder-shell";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -250,6 +250,9 @@ export default function BuilderDashboard() {
     return <Clock className="h-4 w-4" />;
   };
 
+  const completedOrders = builderOrders?.filter((o: Order) => o.status === 'completed').length || 0;
+  const hasEarnedAdvanced = completedOrders >= 2;
+
   const stats = {
     totalOrders: builderOrders?.length || 0,
     activeOrders: builderOrders?.filter((o: Order) => ['accepted', 'in_progress'].includes(o.status)).length || 0,
@@ -265,10 +268,8 @@ export default function BuilderDashboard() {
   const isNewBuilder = !builder || !builderOrders?.length;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <BuilderShell>
+      <div className="w-full">
         {/* Builder Onboarding Checklist */}
         {isNewBuilder && !builderOnboardingDismissed && (
           <Card className="border border-primary/20 bg-gradient-to-r from-primary/5 to-transparent relative mb-6">
@@ -322,18 +323,27 @@ export default function BuilderDashboard() {
               </p>
             </div>
             <div className="flex gap-3">
-              <a href="/builder-points">
-                <Button variant="outline" className="flex items-center gap-2">
-                  <Trophy className="w-4 h-4" />
-                  Points & Rewards
-                </Button>
-              </a>
-              <a href="/builder-equity">
-                <Button variant="outline" className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4" />
-                  Equity Dashboard
-                </Button>
-              </a>
+              {hasEarnedAdvanced ? (
+                <>
+                  <a href="/builder-points">
+                    <Button variant="outline" className="flex items-center gap-2">
+                      <Trophy className="w-4 h-4" />
+                      Points & Rewards
+                    </Button>
+                  </a>
+                  <a href="/builder-equity">
+                    <Button variant="outline" className="flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4" />
+                      Equity Dashboard
+                    </Button>
+                  </a>
+                </>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-neutral-light bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                  <Trophy className="w-3.5 h-3.5" />
+                  Points &amp; Equity unlock after {2 - completedOrders} more completed order{2 - completedOrders !== 1 ? "s" : ""}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -414,12 +424,12 @@ export default function BuilderDashboard() {
         </div>
 
         <Tabs defaultValue="queue" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className={`grid w-full ${hasEarnedAdvanced ? 'grid-cols-5' : 'grid-cols-4'}`}>
             <TabsTrigger value="queue">My Queue</TabsTrigger>
             <TabsTrigger value="requests">New Requests</TabsTrigger>
             <TabsTrigger value="orders">My Orders</TabsTrigger>
             <TabsTrigger value="journal">Journal</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
+            {hasEarnedAdvanced && <TabsTrigger value="analytics">Analytics</TabsTrigger>}
           </TabsList>
 
           {/* Queue Management */}
@@ -1011,6 +1021,6 @@ export default function BuilderDashboard() {
           </TabsContent>
         </Tabs>
       </div>
-    </div>
+    </BuilderShell>
   );
 }

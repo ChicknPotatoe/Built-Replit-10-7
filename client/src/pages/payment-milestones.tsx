@@ -350,6 +350,42 @@ export default function PaymentMilestones() {
         ))}
       </div>
 
+      {/* Price Breakdown */}
+      {totalAmount > 0 && (
+        <Card className="mt-8 border-blue-100">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Star className="h-4 w-4 text-blue-500" />
+              Where does your money go?
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {[
+                { label: "Materials (wood, hardware, supplies)", pct: 40, color: "bg-amber-400" },
+                { label: "Builder labor & craftsmanship", pct: 55, color: "bg-primary" },
+                { label: "Platform & payment processing", pct: 5, color: "bg-gray-300" },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-muted-foreground">{item.label}</span>
+                    <span className="font-medium">
+                      {item.pct}% · ${Math.round(totalAmount * item.pct / 100).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div className={`h-full ${item.color} rounded-full`} style={{ width: `${item.pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground mt-3">
+              Approximate breakdown. Actual split varies by project and builder quote.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Payment History */}
       <Card className="mt-8">
         <CardHeader>
@@ -379,6 +415,30 @@ export default function PaymentMilestones() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Dispute / Something wrong */}
+      <div className="mt-8 rounded-xl border border-orange-200 bg-orange-50 p-5">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-orange-500 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-orange-900 mb-1">Something wrong?</p>
+            <p className="text-sm text-orange-800 mb-3 leading-relaxed">
+              If the piece doesn't match what was agreed, arrived damaged, or wasn't delivered — your
+              payment is protected. You can dispute any milestone before releasing funds to the builder.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <a href={`/orders/${orderId}`}>
+                <button className="text-sm font-medium text-orange-700 underline underline-offset-2 hover:text-orange-900 transition-colors">
+                  Open a dispute on this order →
+                </button>
+              </a>
+            </div>
+            <p className="text-xs text-orange-700 mt-2">
+              Our team typically responds within 24 hours. All payments remain in escrow during review.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

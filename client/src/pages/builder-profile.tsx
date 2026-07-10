@@ -9,7 +9,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FurnitureRequestForm } from "@/components/furniture-request-form";
-import { MapPin, DollarSign, Calendar, MessageCircle, Heart, CheckCircle2, XCircle, ThumbsUp, Minus } from "lucide-react";
+import { MapPin, DollarSign, Calendar, MessageCircle, Heart, CheckCircle2, XCircle, ThumbsUp, Minus, BadgeCheck, ShieldCheck, Clock } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 
 // ─── Trust display helpers ────────────────────────────────────────────────────
@@ -149,11 +150,58 @@ export default function BuilderProfile() {
                 </Avatar>
 
                 <div className="flex-1">
-                  <h1 className="text-3xl font-bold text-neutral mb-2">
-                    {builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`}
-                  </h1>
+                  <div className="flex items-start gap-2 mb-2 flex-wrap">
+                    <h1 className="text-3xl font-bold text-neutral">
+                      {builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`}
+                    </h1>
+                    {/* Verified badge with tooltip */}
+                    <TooltipProvider>
+                      {(trustStats?.n ?? 0) >= 3 && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="flex items-center gap-1 bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0">
+                              <BadgeCheck className="h-3.5 w-3.5" />
+                              Verified Builder
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-xs">
+                            <p className="font-semibold mb-0.5">Verified Builder</p>
+                            <p className="text-xs">Has completed 3+ reviewed orders on Built In By For. Identity and work quality confirmed.</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                      {builder.isInsured && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0">
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                              Insured
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-xs">
+                            <p className="font-semibold mb-0.5">Insured & Liability Covered</p>
+                            <p className="text-xs">This builder carries general liability insurance. Your project is protected against accidental damage.</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                      {builder.yearsExperience && Number(builder.yearsExperience) >= 5 && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0">
+                              <Clock className="h-3.5 w-3.5" />
+                              {builder.yearsExperience}yr exp
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-xs">
+                            <p className="font-semibold mb-0.5">Experienced Craftsperson</p>
+                            <p className="text-xs">{builder.yearsExperience} years of professional woodworking experience.</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </TooltipProvider>
+                  </div>
 
-                  {/* Trust badges instead of stars */}
+                  {/* Trust pills from reviews */}
                   <div className="flex flex-wrap items-center gap-2 mb-3">
                     {trustStats ? (
                       <>

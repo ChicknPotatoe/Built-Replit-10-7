@@ -1,0 +1,136 @@
+# Built — MVP Prompts for Replit
+
+The 25 MVP backlog items, grouped into five build phases and written as ready-to-paste prompts for Replit's Agent
+(the same one behind `ask_question` / `update_app_using_prompt` on your "Built" app, replId
+`5378e02c-9de0-46a0-9c07-71ff8cf91679`).
+
+**How to use this:** paste one phase at a time, in order, into Replit Agent. Review and test what it produces before
+moving to the next phase — later phases assume the design system, onboarding split, and command-center shell from
+Phase 1–2 already exist. Don't paste all five at once; that's exactly the kind of "all-in" clunkiness this whole
+exercise was trying to avoid.
+
+Each prompt references the actual current routes/components so the agent has something concrete to change, not just
+a wish list.
+
+---
+
+## Phase 1 — Foundation & Identity
+*Do this first. Everything else in Phase 2–4 depends on a consistent shell and a lower-friction way in.*
+
+```
+Unify the app's design foundation before any new features are added:
+
+1. Merge the "Unified Header" and "Standard Header" components into one single header component used on every
+   route, with one consistent spacing and typography scale (currently they're split, which reads as inconsistent).
+2. Audit all routes for true mobile/tablet responsiveness, not just the existing bottom nav bar. Prioritize
+   /builder-dashboard (5-tab bar + stats grid), /orders/:id (timeline), and /marketplace/browse (3-column
+   sidebar+map+grid layout) — these are the most likely to break on small screens.
+3. Replace the generic onboarding banners currently on /dashboard and /builder-dashboard with three distinct
+   first-run flows: Buyer, Builder (taking orders), and Builder (sharing only). Don't show the same generic
+   "how it works" banner to all three.
+4. Run an accessibility pass for WCAG AA compliance and establish a page-speed budget across the app.
+5. On /auth, add phone-number + OTP as the default, primary sign-in method, ahead of email/password and social
+   login (keep those as secondary options, not removed).
+
+Goal: nothing after this phase should feel like it's fighting an inconsistent UI or a slow signup.
+```
+
+---
+
+## Phase 2 — Builder Activation Ladder
+*The single biggest lever for builder adoption. Ship this whole, not piecemeal — the four rungs (Spark → Share →
+Sell → Scale) only work together.*
+
+```
+Build a low-friction, no-account-required entry point for builders, plus a progressive back-office that doesn't
+dump ten empty tabs on someone on day one:
+
+1. New "Spark" flow: a lightweight, public entry point where a builder can text a photo of finished work (or use a
+   simple web form) and get back a live, shareable profile page in under a minute — no password, no business
+   details required. This should be simpler and faster than the existing /become-builder → /claim-builder path,
+   which stays as the option for builders who want full verification immediately.
+2. Add an "Import from Instagram" option (or forward-a-text capture) to /become-builder / /portfolio so builders
+   can populate a portfolio from content they already have instead of re-uploading everything.
+3. Replace the separate entry forms in /builder-dashboard's Journal tab and "Add milestone" flow, and the "Add
+   Portfolio Item" form on /portfolio, with a single unified capture button (camera or voice) that uses AI to
+   route the input into the right place (portfolio post, journal entry, or order milestone) and asks one
+   confirming question before publishing anything.
+4. On /builder-dashboard, hide the Analytics, Points & Rewards, and Equity Dashboard tabs/links until a builder
+   has completed 2–3 real orders or received a first payout. Show a clean, minimal dashboard until then.
+5. Add an onboarding fork (in /become-builder or a new /builder-onboarding) letting a builder choose "I just want
+   to share my work" vs. "I want to take orders." The sharing-only path must never require Tax ID, business name,
+   or order-taking setup.
+6. Consolidate /builder-dashboard, /builder/business-tools, /builder/profitability, /builder/makerspaces,
+   /builder-points, /builder-equity, /design-plans, /project-estimator, and /portfolio into one command-center
+   shell with a single left-hand navigation, rather than nine separate top-level routes.
+7. After a builder's first post (via Spark or the capture button), show a small real-time stats strip — views,
+   likes, inquiries — directly on their dashboard, so they get proof it's working immediately.
+
+Goal: a builder should get real value in under 60 seconds, and never be shown a tool before they've earned a
+reason to see it.
+```
+
+---
+
+## Phase 3 — Buyer Discovery & Design Entry
+*Reduce the two biggest points of buyer drop-off: not knowing what something costs, and the long wait for a quote.*
+
+```
+Reduce friction in how buyers start a request:
+
+1. Add a "Fair Price Estimate" feature to the landing page's "Get It Built" accordion and to /create-order: given
+   a furniture type, rough dimensions, and ZIP code, show an instant ballpark price range before the buyer
+   commits to writing a full request.
+2. Merge the landing page ZIP search, the /builders Advanced Search panel, the /marketplace/browse search, and
+   /ai-search into a single natural-language search entry point, ideally surfaced at the top of /explore, so
+   buyers don't have to guess which of four search boxes to use.
+3. Redesign the "Form" tab on /create-order from its current single long form into a step-by-step guided
+   configurator with a live preview as choices are made (category → dimensions → wood → finish → options).
+   Leave the existing Voice and Photo tabs as they are.
+4. On /builders or /create-order, add an "Instant Match" option alongside the existing custom-quote flow: builders
+   who've set flat pricing for common items (e.g. a standard dining table) can be booked immediately, instead of
+   every request requiring a multi-day wait for a custom quote.
+
+Goal: a buyer should never abandon a request because they don't know roughly what it'll cost, or because the only
+option is an open-ended wait for a stranger to respond.
+```
+
+---
+
+## Phase 4 — Trust, Building & Payment Core
+*This is the transactional spine of the product — where real money and real trust are on the line. Ship last,
+after the shell and entry points are solid, but ship all of it together since these pieces reinforce each other.*
+
+```
+Strengthen the core trust and transaction flow:
+
+1. Add explanatory tooltips to the existing "Verified" badges on /builder/:id and builder cards, showing exactly
+   what was checked (identity, insurance, etc.) and when.
+2. Add a clearly explained Build Guarantee (refund/redo protection) at the moment a buyer accepts a quote in the
+   /orders/:id Build Story timeline — this should be impossible to miss right before payment.
+3. Simplify and visually clean up the existing chronological Build Story timeline on /orders/:id so every event
+   (quote, handshake, milestone, status change) reads clearly with a photo where available, not just plain text.
+4. Consolidate the separate Video Calls, Voice Messages, File Sharing, and Smart Scheduling tabs currently on
+   /enhanced-communication into a single message thread attached to each order, directly on /orders/:id, still
+   supporting photo/voice/video attachments.
+5. Add real-time milestone notifications (e.g. "Joinery complete") with a weekly-digest toggle available in
+   /settings, so buyers aren't left wondering what's happening mid-build.
+6. On /orders/:id/payments, add a transparent line-item price breakdown (materials, labor, platform fee) shown at
+   quote time and at every payment milestone.
+7. Add a guided "Something wrong?" dispute path to /orders/:id/payments alongside the existing escrow milestone
+   payments, so there's a clear resolution route if a build goes sideways.
+8. Move any legal/business/Tax ID collection out of builder onboarding entirely, and trigger it only at the moment
+   of the first "Pay Now" milestone being released to that builder.
+
+Goal: nobody should ever wonder "is this safe" or "what's actually happening with my money and my order" at any
+point in this flow.
+```
+
+---
+
+## Sequencing note
+
+Phase 1 and 2 together are the highest-leverage: they fix the two places most likely to lose someone before the
+product ever gets a chance to prove itself (a clunky shared shell, and a builder onboarding flow that looks like
+homework). Phases 3 and 4 matter just as much for revenue and trust, but they only pay off once people are actually
+getting in the door.

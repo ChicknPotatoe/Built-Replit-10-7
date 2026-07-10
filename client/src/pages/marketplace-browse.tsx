@@ -50,6 +50,7 @@ interface MarketplaceListing {
 }
 
 interface MarketplaceBrowseProps {
+  externalSearch?: string;
   zipCode?: string;
   embedded?: boolean;
 }
@@ -175,7 +176,7 @@ function SubcategoryPills({
 }
 // ──────────────────────────────────────────────────────────────────────────────
 
-export default function MarketplaceBrowse({ zipCode = "10001", embedded = false }: MarketplaceBrowseProps) {
+export default function MarketplaceBrowse({ zipCode = "10001", embedded = false, externalSearch = "" }: MarketplaceBrowseProps) {
   const [searchZip, setSearchZip]             = useState(zipCode);
   const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
   const [viewMode, setViewMode]               = useState<'grid' | 'list'>('grid');
@@ -201,6 +202,12 @@ export default function MarketplaceBrowse({ zipCode = "10001", embedded = false 
   };
 
   const filteredListings = (listings as MarketplaceListing[]).filter(listing => {
+    if (externalSearch) {
+      const q = externalSearch.toLowerCase();
+      const hay = `${listing.title} ${listing.description} ${listing.category}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+
     const cat = listing.category?.toLowerCase() || '';
 
     if (topCategory !== 'all') {

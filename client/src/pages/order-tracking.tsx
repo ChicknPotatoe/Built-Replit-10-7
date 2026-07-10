@@ -344,11 +344,24 @@ export default function OrderTracking() {
 
                     {/* Buyer action inline */}
                     {isPending && isBuyer && (
-                      <div className="flex gap-2 mt-3">
-                        <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => acceptQuote.mutate()} disabled={acceptQuote.isPending}>
-                          <ThumbsUp className="h-3.5 w-3.5 mr-1.5" /> Accept
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => declineQuote.mutate()} disabled={declineQuote.isPending}>Decline</Button>
+                      <div className="mt-3 space-y-3">
+                        {/* Build Guarantee banner */}
+                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 flex items-start gap-2.5">
+                          <span className="text-emerald-600 mt-0.5 flex-shrink-0">🛡️</span>
+                          <div>
+                            <p className="text-xs font-semibold text-emerald-800">Built In By For Guarantee</p>
+                            <p className="text-xs text-emerald-700 mt-0.5 leading-snug">
+                              Your payment is held in escrow until you confirm the piece meets expectations.
+                              If it doesn't arrive or doesn't match what was agreed, you're entitled to a full refund or free redo.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => acceptQuote.mutate()} disabled={acceptQuote.isPending}>
+                            <ThumbsUp className="h-3.5 w-3.5 mr-1.5" /> Accept &amp; Lock In
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => declineQuote.mutate()} disabled={declineQuote.isPending}>Decline</Button>
+                        </div>
                       </div>
                     )}
                   </StoryRow>

@@ -11,7 +11,10 @@ import BuilderMap from "@/components/builder-map-new";
 import { Search, Map, List, Filter, SlidersHorizontal } from "lucide-react";
 import { useLocation } from "wouter";
 
-export default function Builders({ embedded = false }: { embedded?: boolean } = {}) {
+export default function Builders({
+  embedded = false,
+  externalSearch = "",
+}: { embedded?: boolean; externalSearch?: string } = {}) {
   const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
@@ -26,6 +29,11 @@ export default function Builders({ embedded = false }: { embedded?: boolean } = 
     setSearchQuery(urlParams.get('search') || '');
     setLocationFilter(urlParams.get('location') || '');
   }, []);
+
+  // Sync external search query from parent (Explore page unified search)
+  useEffect(() => {
+    if (externalSearch) setSearchQuery(externalSearch);
+  }, [externalSearch]);
 
   const { data: builders, isLoading, refetch } = useQuery({
     queryKey: ["/api/builders", searchQuery, locationFilter, radius, maturityFilter],
