@@ -253,34 +253,28 @@ export default function Landing() {
       {/* Start Building */}
       <section id="what-do-you-need" className="py-20 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl md:text-5xl font-display text-neutral mb-6">Start Building</h2>
-            <p className="text-xl text-neutral-light leading-relaxed max-w-2xl mx-auto">
-              Choose how you'd like to describe your perfect piece
-            </p>
+          <div className="text-center mb-8">
+            <h2 className="text-2xl md:text-3xl font-display text-neutral mb-2">Start Building</h2>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-2xl mx-auto">
             {/* Spell it out section */}
-            <Card className="bg-white shadow-lg border border-gray-100">
+            <Card className="bg-white shadow-sm border border-gray-100">
               <CardContent className="p-0">
                 <button
                   onClick={() => setExpandedOption(expandedOption === 'spell' ? null : 'spell')}
-                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                  className="w-full p-4 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
                 >
-                  <div className="flex items-center">
-                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mr-4">
-                      <PenTool className="h-6 w-6 text-primary" />
+                  <div className="flex flex-col items-center text-center flex-1">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                      <PenTool className="h-5 w-5 text-primary" />
                     </div>
-                    <div>
-                      <h3 className="text-xl font-display text-neutral">Spell it out</h3>
-                      <p className="text-neutral-light mt-1">Select furniture type and add details</p>
-                    </div>
+                    <h3 className="text-base font-display text-neutral">Spell it out</h3>
                   </div>
                   {expandedOption === 'spell' ? (
-                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                    <ChevronUp className="h-4 w-4 text-gray-400 flex-shrink-0" />
                   ) : (
-                    <ChevronDown className="h-5 w-5 text-gray-400" />
+                    <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
                   )}
                 </button>
                 
@@ -328,25 +322,22 @@ export default function Landing() {
             </Card>
             
             {/* Voice Request Section */}
-            <Card className="bg-white shadow-lg border border-gray-100">
+            <Card className="bg-white shadow-sm border border-gray-100">
               <CardContent className="p-0">
                 <button
                   onClick={() => setExpandedOption(expandedOption === 'voice' ? null : 'voice')}
-                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                  className="w-full p-4 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
                 >
-                  <div className="flex items-center">
-                    <div className="w-12 h-12 rounded-full bg-secondary/10 flex items-center justify-center mr-4">
-                      <Mic className="h-6 w-6 text-secondary" />
+                  <div className="flex flex-col items-center text-center flex-1">
+                    <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center mb-2">
+                      <Mic className="h-5 w-5 text-secondary" />
                     </div>
-                    <div>
-                      <h3 className="text-xl font-display text-neutral">Voice request</h3>
-                      <p className="text-neutral-light mt-1">Tell us what you're looking for</p>
-                    </div>
+                    <h3 className="text-base font-display text-neutral">Voice request</h3>
                   </div>
                   {expandedOption === 'voice' ? (
-                    <ChevronUp className="h-5 w-5 text-gray-400" />
+                    <ChevronUp className="h-4 w-4 text-gray-400 flex-shrink-0" />
                   ) : (
-                    <ChevronDown className="h-5 w-5 text-gray-400" />
+                    <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
                   )}
                 </button>
                 
