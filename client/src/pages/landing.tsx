@@ -269,89 +269,85 @@ export default function Landing() {
             )}
           </div>
 
-          {/* Text / Talk / Show — appear after ZIP entered */}
-          {zipCode.length === 5 && (
-            <>
-              <div className="grid grid-cols-3 gap-3 mb-2">
-                {([
-                  { id: 'text', label: 'Text', icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
-                  { id: 'talk', label: 'Talk', icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
-                  { id: 'show', label: 'Show', icon: Image, active: 'border-wood/40 bg-wood/5',           ic: 'text-wood',      ring: 'bg-wood/10'      },
-                ] as const).map((opt) => {
-                  const Icon = opt.icon;
-                  const on = expandedOption === opt.id;
+          {/* Text / Talk / Show — always visible */}
+          <div className="grid grid-cols-3 gap-3 mb-2">
+            {([
+              { id: 'text', label: 'Text it', icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
+              { id: 'talk', label: 'Talk it', icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
+              { id: 'show', label: 'Show it', icon: Image, active: 'border-wood/40 bg-wood/5',           ic: 'text-wood',      ring: 'bg-wood/10'      },
+            ] as const).map((opt) => {
+              const Icon = opt.icon;
+              const on = expandedOption === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => setExpandedOption(on ? null : opt.id)}
+                  className={`flex flex-col items-center gap-2 py-5 px-3 rounded-2xl border transition-all duration-200 ${
+                    on ? opt.active + ' shadow-sm' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
+                  }`}
+                >
+                  <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
+                    <Icon className={`h-5 w-5 ${on ? opt.ic : 'text-gray-400'}`} />
+                  </div>
+                  <span className={`text-sm font-medium tracking-wide ${on ? opt.ic : 'text-gray-500'}`}>
+                    {opt.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Expanded: Text */}
+          {expandedOption === 'text' && (
+            <div className="mt-3 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
+              <div className="grid grid-cols-3 gap-2">
+                {furnitureOptions.map((option) => {
+                  const IconComponent = option.icon;
                   return (
                     <button
-                      key={opt.id}
-                      onClick={() => setExpandedOption(on ? null : opt.id)}
-                      className={`flex flex-col items-center gap-2 py-5 px-3 rounded-2xl border transition-all duration-200 ${
-                        on ? opt.active + ' shadow-sm' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
+                      key={option.id}
+                      onClick={() => handleFurnitureSelect(option.id)}
+                      className={`p-3 rounded-xl border text-center transition-all ${
+                        selectedFurniture === option.id
+                          ? 'border-primary/50 bg-primary/5 text-primary'
+                          : 'border-gray-200 bg-white hover:border-primary/30 text-gray-500'
                       }`}
                     >
-                      <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
-                        <Icon className={`h-5 w-5 ${on ? opt.ic : 'text-gray-400'}`} />
-                      </div>
-                      <span className={`text-sm font-medium tracking-wide ${on ? opt.ic : 'text-gray-500'}`}>
-                        {opt.label}
-                      </span>
+                      <IconComponent className="h-5 w-5 mx-auto mb-1" />
+                      <span className="text-xs font-medium">{option.label}</span>
                     </button>
                   );
                 })}
               </div>
+              <Button onClick={handleSpellItOutContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-primary/30 text-primary hover:bg-primary/5">
+                Continue
+              </Button>
+            </div>
+          )}
 
-              {/* Expanded: Text */}
-              {expandedOption === 'text' && (
-                <div className="mt-3 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
-                  <div className="grid grid-cols-3 gap-2">
-                    {furnitureOptions.map((option) => {
-                      const IconComponent = option.icon;
-                      return (
-                        <button
-                          key={option.id}
-                          onClick={() => handleFurnitureSelect(option.id)}
-                          className={`p-3 rounded-xl border text-center transition-all ${
-                            selectedFurniture === option.id
-                              ? 'border-primary/50 bg-primary/5 text-primary'
-                              : 'border-gray-200 bg-white hover:border-primary/30 text-gray-500'
-                          }`}
-                        >
-                          <IconComponent className="h-5 w-5 mx-auto mb-1" />
-                          <span className="text-xs font-medium">{option.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <Button onClick={handleSpellItOutContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-primary/30 text-primary hover:bg-primary/5">
-                    Continue
-                  </Button>
+          {/* Expanded: Talk */}
+          {expandedOption === 'talk' && (
+            <div className="mt-3 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
+              <VoiceRecorder onRecordingComplete={(blob) => setAudioBlob(blob)} isAnalyzing={speechAnalysisMutation.isPending} />
+              {transcription && (
+                <div className="p-3 bg-white rounded-xl border border-gray-100">
+                  <p className="text-sm text-gray-600 italic">"{transcription}"</p>
                 </div>
               )}
+              <Button onClick={handleJustTellUsContinue} disabled={speechAnalysisMutation.isPending} variant="outline" className="w-full h-10 text-sm rounded-xl border-secondary/30 text-secondary hover:bg-secondary/5">
+                {speechAnalysisMutation.isPending ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Analyzing…</> : 'Continue'}
+              </Button>
+            </div>
+          )}
 
-              {/* Expanded: Talk */}
-              {expandedOption === 'talk' && (
-                <div className="mt-3 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
-                  <VoiceRecorder onRecordingComplete={(blob) => setAudioBlob(blob)} isAnalyzing={speechAnalysisMutation.isPending} />
-                  {transcription && (
-                    <div className="p-3 bg-white rounded-xl border border-gray-100">
-                      <p className="text-sm text-gray-600 italic">"{transcription}"</p>
-                    </div>
-                  )}
-                  <Button onClick={handleJustTellUsContinue} disabled={speechAnalysisMutation.isPending} variant="outline" className="w-full h-10 text-sm rounded-xl border-secondary/30 text-secondary hover:bg-secondary/5">
-                    {speechAnalysisMutation.isPending ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Analyzing…</> : 'Continue'}
-                  </Button>
-                </div>
-              )}
-
-              {/* Expanded: Show */}
-              {expandedOption === 'show' && (
-                <div className="mt-3 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
-                  <PhotoUpload onPhotosSelected={(files) => setUploadedImages(files)} maxFiles={3} />
-                  <Button onClick={handleUploadImagesContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-wood/30 text-wood hover:bg-wood/5">
-                    Continue
-                  </Button>
-                </div>
-              )}
-            </>
+          {/* Expanded: Show */}
+          {expandedOption === 'show' && (
+            <div className="mt-3 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
+              <PhotoUpload onPhotosSelected={(files) => setUploadedImages(files)} maxFiles={3} />
+              <Button onClick={handleUploadImagesContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-wood/30 text-wood hover:bg-wood/5">
+                Continue
+              </Button>
+            </div>
           )}
 
           {/* How it works — Design / Connect / Build / Deliver */}
