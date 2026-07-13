@@ -10,7 +10,7 @@ import BuilderMap from "@/components/builder-map-new";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
 import { VideoBackground } from "@/components/video-background";
-import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart, Palette, Vote, DollarSign } from "lucide-react";
+import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart, Palette, Vote, DollarSign, Type, Image } from "lucide-react";
 import { VoiceRecorder } from "@/components/voice-recorder";
 import { PhotoUpload } from "@/components/photo-upload";
 
@@ -251,328 +251,154 @@ export default function Landing() {
 
 
       {/* Start Building */}
-      <section id="what-do-you-need" className="py-20 bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl md:text-3xl font-display text-neutral mb-2">Start Building</h2>
+      <section id="what-do-you-need" className="py-16 bg-white">
+        <div className="max-w-2xl mx-auto px-6">
+
+          {/* Heading */}
+          <div className="text-center mb-10">
+            <p className="text-xs tracking-widest uppercase text-gray-400 mb-3">Get started</p>
+            <h2 className="text-2xl md:text-3xl font-display text-neutral">Start Building</h2>
           </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-2xl mx-auto">
-            {/* Spell it out section */}
-            <Card className="bg-white shadow-sm border border-gray-100">
-              <CardContent className="p-0">
+
+          {/* Three option buttons */}
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-2">
+            {([
+              { id: 'text', label: 'Text', icon: Type,   ring: 'bg-primary/8',   active: 'border-primary/40 bg-primary/5',   iconActive: 'text-primary',   labelActive: 'text-primary'   },
+              { id: 'talk', label: 'Talk', icon: Mic,    ring: 'bg-secondary/8', active: 'border-secondary/40 bg-secondary/5', iconActive: 'text-secondary', labelActive: 'text-secondary' },
+              { id: 'show', label: 'Show', icon: Image,  ring: 'bg-wood/8',      active: 'border-wood/40 bg-wood/5',          iconActive: 'text-wood',      labelActive: 'text-wood'      },
+            ] as const).map((opt) => {
+              const Icon = opt.icon;
+              const on = expandedOption === opt.id;
+              return (
                 <button
-                  onClick={() => setExpandedOption(expandedOption === 'spell' ? null : 'spell')}
-                  className="w-full p-4 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
+                  key={opt.id}
+                  onClick={() => setExpandedOption(on ? null : opt.id)}
+                  className={`flex flex-col items-center gap-2 py-5 px-3 rounded-2xl border transition-all duration-200 ${
+                    on ? opt.active + ' shadow-sm' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
+                  } ${opt.id === 'show' ? 'col-span-2 md:col-span-1' : ''}`}
                 >
-                  <div className="flex flex-col items-center text-center flex-1">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-                      <PenTool className="h-5 w-5 text-primary" />
-                    </div>
-                    <h3 className="text-base font-display text-neutral">Spell it out</h3>
+                  <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
+                    <Icon className={`h-5 w-5 transition-colors ${on ? opt.iconActive : 'text-gray-400'}`} />
                   </div>
-                  {expandedOption === 'spell' ? (
-                    <ChevronUp className="h-4 w-4 text-gray-400 flex-shrink-0" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
-                  )}
+                  <span className={`text-sm font-medium tracking-wide transition-colors ${on ? opt.labelActive : 'text-gray-500'}`}>
+                    {opt.label}
+                  </span>
                 </button>
-                
-                {expandedOption === 'spell' && (
-                  <div className="px-6 pb-6 border-t border-gray-100">
-                    <div className="pt-6 space-y-4">
-                      <div className="grid grid-cols-3 gap-3">
-                        {furnitureOptions.map((option) => {
-                          const IconComponent = option.icon;
-                          return (
-                            <button
-                              key={option.id}
-                              onClick={() => handleFurnitureSelect(option.id)}
-                              className={`p-4 rounded-lg border transition-all hover:shadow-sm ${
-                                selectedFurniture === option.id
-                                  ? 'border-primary/50 bg-primary/5 text-primary'
-                                  : 'border-gray-200 hover:border-primary/30 text-gray-600 hover:text-primary'
-                              }`}
-                            >
-                              <IconComponent className="h-6 w-6 mx-auto mb-2" />
-                              <span className="text-sm font-medium">{option.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      
-                      <Input
-                        placeholder="Enter ZIP code"
-                        value={zipCode}
-                        onChange={(e) => setZipCode(e.target.value)}
-                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
-                      />
-                      
-                      <Button 
-                        onClick={handleSpellItOutContinue}
-                        variant="outline"
-                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
-                      >
-                        Continue
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            
-            {/* Voice Request Section */}
-            <Card className="bg-white shadow-sm border border-gray-100">
-              <CardContent className="p-0">
-                <button
-                  onClick={() => setExpandedOption(expandedOption === 'voice' ? null : 'voice')}
-                  className="w-full p-4 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
-                >
-                  <div className="flex flex-col items-center text-center flex-1">
-                    <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center mb-2">
-                      <Mic className="h-5 w-5 text-secondary" />
-                    </div>
-                    <h3 className="text-base font-display text-neutral">Voice request</h3>
-                  </div>
-                  {expandedOption === 'voice' ? (
-                    <ChevronUp className="h-4 w-4 text-gray-400 flex-shrink-0" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
-                  )}
-                </button>
-                
-                {expandedOption === 'voice' && (
-                  <div className="px-6 pb-6 border-t border-gray-100">
-                    <div className="pt-6 space-y-4">
-                      <VoiceRecorder 
-                        onRecordingComplete={(blob) => setAudioBlob(blob)}
-                        isAnalyzing={speechAnalysisMutation.isPending}
-                      />
-                      
-                      {transcription && (
-                        <div className="p-4 bg-gray-50 rounded-lg">
-                          <p className="text-sm text-gray-700">"{transcription}"</p>
-                        </div>
-                      )}
-                      
-                      <Input
-                        placeholder="Enter ZIP code"
-                        value={zipCode}
-                        onChange={(e) => setZipCode(e.target.value)}
-                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
-                      />
-                      
-                      <Button 
-                        onClick={handleJustTellUsContinue}
-                        disabled={speechAnalysisMutation.isPending}
-                        variant="outline"
-                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
-                      >
-                        {speechAnalysisMutation.isPending ? (
-                          <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            Analyzing...
-                          </>
-                        ) : (
-                          "Continue with Voice Request"
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            
-            {/* Upload Images section */}
-            <Card className="bg-white shadow-lg border border-gray-100">
-              <CardContent className="p-0">
-                <button
-                  onClick={() => setExpandedOption(expandedOption === 'photos' ? null : 'photos')}
-                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
-                >
-                  <div className="flex items-center">
-                    <div className="w-12 h-12 rounded-full bg-wood/10 flex items-center justify-center mr-4">
-                      <Camera className="h-6 w-6 text-wood" />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-display text-neutral">Upload Images</h3>
-                      <p className="text-neutral-light mt-1">Upload photos of furniture you like or your room</p>
-                    </div>
-                  </div>
-                  {expandedOption === 'photos' ? (
-                    <ChevronUp className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <ChevronDown className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-                
-                {expandedOption === 'photos' && (
-                  <div className="px-6 pb-6 border-t border-gray-100">
-                    <div className="pt-6 space-y-4">
-                      <PhotoUpload 
-                        onPhotosSelected={(files) => setUploadedImages(files)}
-                        maxFiles={3}
-                      />
-                      
-                      <Input
-                        placeholder="Enter ZIP code"
-                        value={zipCode}
-                        onChange={(e) => setZipCode(e.target.value)}
-                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
-                      />
-                      
-                      <Button 
-                        onClick={handleUploadImagesContinue}
-                        variant="outline"
-                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
-                      >
-                        Continue
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            
-            {/* Browse and Like section */}
-            <Card className="bg-white shadow-lg border border-gray-100">
-              <CardContent className="p-0">
-                <button
-                  onClick={() => setExpandedOption(expandedOption === 'browse' ? null : 'browse')}
-                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
-                >
-                  <div className="flex items-center">
-                    <div className="w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center mr-4">
-                      <Heart className="h-6 w-6 text-rose-500" />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-display text-neutral">Browse and Like</h3>
-                      <p className="text-neutral-light mt-1">Discover furniture styles and save your favorites</p>
-                    </div>
-                  </div>
-                  {expandedOption === 'browse' ? (
-                    <ChevronUp className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <ChevronDown className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-                
-                {expandedOption === 'browse' && (
-                  <div className="px-6 pb-6 border-t border-gray-100">
-                    <div className="pt-6 space-y-4">
-                      <p className="text-sm text-gray-600 text-center">
-                        Browse our furniture catalog and like pieces you love to build your style profile
-                      </p>
-                      
-                      <Input
-                        placeholder="Enter ZIP code"
-                        value={browseZipCode}
-                        onChange={(e) => setBrowseZipCode(e.target.value)}
-                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
-                      />
-                      
-                      <Button 
-                        onClick={handleBrowseAndLikeContinue}
-                        variant="outline"
-                        className="w-full h-11 rounded-lg border-primary/30 text-primary hover:bg-primary/5 hover:border-primary/50"
-                      >
-                        Start Browsing
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            
-            {/* Collaborate Section */}  
-            <Card className="bg-white shadow-lg border border-gray-100">
-              <CardContent className="p-0">
-                <button
-                  onClick={() => setExpandedOption(expandedOption === 'collaborate' ? null : 'collaborate')}
-                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
-                >
-                  <div className="flex items-center">
-                    <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mr-4">
-                      <Users className="h-6 w-6 text-blue-600" />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-display text-neutral">Collaborate</h3>
-                      <p className="text-neutral-light mt-1">Plan your project together with real-time collaboration</p>
-                    </div>
-                  </div>
-                  {expandedOption === 'collaborate' ? (
-                    <ChevronUp className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <ChevronDown className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-                
-                {expandedOption === 'collaborate' && (
-                  <div className="px-6 pb-6 border-t border-gray-100">
-                    <div className="pt-6 space-y-4">
-                      <div className="grid grid-cols-2 gap-4 text-sm text-gray-600">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-blue-500" />
-                          <span>Project timeline</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Palette className="h-4 w-4 text-blue-500" />
-                          <span>Design board</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Vote className="h-4 w-4 text-blue-500" />
-                          <span>Group decisions</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <DollarSign className="h-4 w-4 text-blue-500" />
-                          <span>Budget tracking</span>
-                        </div>
-                      </div>
-                      <p className="text-sm text-gray-600 text-center bg-blue-50 p-3 rounded-lg">
-                        Work together in real-time to plan every detail of your furniture project
-                      </p>
-                      
-                      <Input
-                        placeholder="Enter ZIP code"
-                        value={zipCode}
-                        onChange={(e) => setZipCode(e.target.value)}
-                        className="h-11 rounded-lg border-gray-200 focus:border-primary focus:ring-primary"
-                      />
-                      
-                      <Button 
-                        onClick={() => window.location.href = "/project-planner-mockup"}
-                        variant="outline"
-                        className="w-full h-11 rounded-lg border-blue-600/30 text-blue-600 hover:bg-blue-50 hover:border-blue-600/50"
-                      >
-                        Start Collaborative Project
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            
-            {/* Can You Build This? Section */}
-            <Card className="bg-white shadow-lg border border-gray-100">
-              <CardContent className="p-0">
-                <button
-                  onClick={() => window.location.href = '/can-you-build-this'}
-                  className="w-full p-6 text-left hover:bg-gray-50 transition-colors flex items-center justify-between"
-                >
-                  <div className="flex items-center">
-                    <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center mr-4">
-                      <Search className="h-6 w-6 text-purple-600" />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-display text-neutral">Can You Build This?</h3>
-                      <p className="text-neutral-light mt-1">Upload a photo and find builders who can make it</p>
-                    </div>
-                  </div>
-                  <ArrowRight className="h-5 w-5 text-gray-400" />
-                </button>
-              </CardContent>
-            </Card>
+              );
+            })}
           </div>
+
+          {/* Expanded: Text */}
+          {expandedOption === 'text' && (
+            <div className="mt-4 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3 animate-in fade-in duration-200">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                {furnitureOptions.map((option) => {
+                  const IconComponent = option.icon;
+                  return (
+                    <button
+                      key={option.id}
+                      onClick={() => handleFurnitureSelect(option.id)}
+                      className={`p-3 rounded-xl border text-center transition-all ${
+                        selectedFurniture === option.id
+                          ? 'border-primary/50 bg-primary/5 text-primary'
+                          : 'border-gray-200 bg-white hover:border-primary/30 text-gray-500 hover:text-primary'
+                      }`}
+                    >
+                      <IconComponent className="h-5 w-5 mx-auto mb-1" />
+                      <span className="text-xs font-medium">{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <Input
+                placeholder="Enter ZIP code"
+                value={zipCode}
+                onChange={(e) => setZipCode(e.target.value)}
+                className="h-10 text-sm bg-white border-gray-200 rounded-xl"
+              />
+              <Button
+                onClick={handleSpellItOutContinue}
+                variant="outline"
+                className="w-full h-10 text-sm rounded-xl border-primary/30 text-primary hover:bg-primary/5"
+              >
+                Continue
+              </Button>
+            </div>
+          )}
+
+          {/* Expanded: Talk */}
+          {expandedOption === 'talk' && (
+            <div className="mt-4 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3 animate-in fade-in duration-200">
+              <VoiceRecorder
+                onRecordingComplete={(blob) => setAudioBlob(blob)}
+                isAnalyzing={speechAnalysisMutation.isPending}
+              />
+              {transcription && (
+                <div className="p-3 bg-white rounded-xl border border-gray-100">
+                  <p className="text-sm text-gray-600 italic">"{transcription}"</p>
+                </div>
+              )}
+              <Input
+                placeholder="Enter ZIP code"
+                value={zipCode}
+                onChange={(e) => setZipCode(e.target.value)}
+                className="h-10 text-sm bg-white border-gray-200 rounded-xl"
+              />
+              <Button
+                onClick={handleJustTellUsContinue}
+                disabled={speechAnalysisMutation.isPending}
+                variant="outline"
+                className="w-full h-10 text-sm rounded-xl border-secondary/30 text-secondary hover:bg-secondary/5"
+              >
+                {speechAnalysisMutation.isPending ? (
+                  <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Analyzing…</>
+                ) : 'Continue'}
+              </Button>
+            </div>
+          )}
+
+          {/* Expanded: Show */}
+          {expandedOption === 'show' && (
+            <div className="mt-4 p-5 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3 animate-in fade-in duration-200">
+              <PhotoUpload
+                onPhotosSelected={(files) => setUploadedImages(files)}
+                maxFiles={3}
+              />
+              <Input
+                placeholder="Enter ZIP code"
+                value={zipCode}
+                onChange={(e) => setZipCode(e.target.value)}
+                className="h-10 text-sm bg-white border-gray-200 rounded-xl"
+              />
+              <Button
+                onClick={handleUploadImagesContinue}
+                variant="outline"
+                className="w-full h-10 text-sm rounded-xl border-wood/30 text-wood hover:bg-wood/5"
+              >
+                Continue
+              </Button>
+            </div>
+          )}
+
+          {/* Workflow */}
+          <div className="mt-14 pt-10 border-t border-gray-100">
+            <p className="text-[10px] tracking-widest uppercase text-gray-400 text-center mb-8">How it works</p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-8">
+              {[
+                { n: '01', title: 'Describe', body: 'Text, talk, or show us what you have in mind.' },
+                { n: '02', title: 'Match',    body: 'We connect you with local craftspeople who can build it.' },
+                { n: '03', title: 'Agree',    body: 'Review quotes and plans before anything starts.' },
+                { n: '04', title: 'Receive',  body: 'Your piece is built, finished, and delivered.' },
+              ].map((step) => (
+                <div key={step.n}>
+                  <div className="text-4xl font-display text-gray-100 leading-none mb-2 select-none">{step.n}</div>
+                  <div className="text-sm font-semibold text-neutral mb-1">{step.title}</div>
+                  <div className="text-xs text-neutral-light leading-relaxed">{step.body}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
         </div>
       </section>
 
