@@ -14,7 +14,7 @@ export function UnifiedHeader() {
   const [builderToolsOpen, setBuilderToolsOpen] = useState(false);
 
   const handleLogin = () => {
-    window.location.href = "/auth";
+    window.location.href = "/api/login";
   };
 
   const handleLogout = () => {
