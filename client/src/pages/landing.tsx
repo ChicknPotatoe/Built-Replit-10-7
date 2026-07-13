@@ -245,7 +245,7 @@ export default function Landing() {
 
 
 
-      {/* How it works — combined section, ZIP first, then capture options */}
+      {/* How it works — vertical step layout with interaction in Design row */}
       <section id="what-do-you-need" className="py-8 bg-white">
         <div className="max-w-xl mx-auto px-6">
 
@@ -254,147 +254,188 @@ export default function Landing() {
             <h2 className="text-xl md:text-2xl font-display text-neutral">How it works</h2>
           </div>
 
-          {/* Design / Connect / Build / Deliver — always visible, icons horizontal */}
-          <div className="grid grid-cols-4 gap-3 mb-7">
-            {[
-              { icon: PenTool, label: 'Design',  desc: 'Tell us what you have in mind.' },
-              { icon: Users,   label: 'Connect', desc: 'Match with local craftspeople.' },
-              { icon: Hammer,  label: 'Build',   desc: 'Your builder creates it.' },
-              { icon: Truck,   label: 'Deliver', desc: 'Finished & delivered to you.' },
-            ].map((step) => (
-              <div key={step.label} className="flex flex-col items-center text-center">
-                <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mb-2">
-                  <step.icon className="h-4 w-4 text-gray-500" />
+          {/* Vertical steps — each row: left=step info, right=action area */}
+          <div className="space-y-0">
+
+            {/* Step 1: Design — ZIP + Type/Talk/Show on right */}
+            <div className="flex gap-4 pb-4">
+              {/* Left: step icon + label + connector line */}
+              <div className="flex flex-col items-center">
+                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <PenTool className="h-4 w-4 text-primary" />
                 </div>
-                <div className="text-xs font-semibold text-neutral mb-1">{step.label}</div>
-                <div className="text-[11px] text-neutral-light leading-relaxed">{step.desc}</div>
+                <div className="w-px flex-1 bg-gray-200 mt-2" />
               </div>
-            ))}
-          </div>
+              {/* Right: step info + ZIP interaction */}
+              <div className="flex-1 pb-2">
+                <div className="mb-3 pt-1.5">
+                  <div className="text-sm font-semibold text-neutral">Design</div>
+                  <div className="text-xs text-neutral-light">Tell us what you have in mind.</div>
+                </div>
+                {/* ZIP */}
+                <div className="relative mb-2">
+                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                  <Input
+                    placeholder="Enter your ZIP code to get started"
+                    value={zipCode}
+                    onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                    className="pl-9 h-10 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
+                    maxLength={5}
+                  />
+                </div>
+                {zipCode.length === 5 && localBuilderCount > 0 && (
+                  <p className="text-xs text-primary mb-2 font-medium">
+                    {localBuilderCount} builder{localBuilderCount !== 1 ? 's' : ''} near you — ready to build
+                  </p>
+                )}
+                {zipCode.length === 5 && localBuilderCount === 0 && (
+                  <p className="text-xs text-gray-400 mb-2">Checking your area…</p>
+                )}
 
-          {/* ZIP code — always first capture */}
-          <div className="mb-4">
-            <div className="relative">
-              <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-              <Input
-                placeholder="Enter your ZIP code to get started"
-                value={zipCode}
-                onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                className="pl-9 h-11 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
-                maxLength={5}
-              />
-            </div>
-            {zipCode.length === 5 && localBuilderCount > 0 && (
-              <p className="text-center text-sm text-primary mt-2 font-medium">
-                {localBuilderCount} builder{localBuilderCount !== 1 ? 's' : ''} near you — ready to build
-              </p>
-            )}
-            {zipCode.length === 5 && localBuilderCount === 0 && (
-              <p className="text-center text-xs text-gray-400 mt-2">Checking your area…</p>
-            )}
-          </div>
+                {/* Type / Talk / Show — only after ZIP */}
+                {zipCode.length === 5 && (
+                  <>
+                    <div className="grid grid-cols-3 gap-2 mb-2">
+                      {([
+                        { id: 'type', label: 'Type',    icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
+                        { id: 'talk', label: 'Talk it', icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
+                        { id: 'show', label: 'Show it', icon: Image, active: 'border-wood/40 bg-wood/5',           ic: 'text-wood',      ring: 'bg-wood/10'      },
+                      ] as const).map((opt) => {
+                        const Icon = opt.icon;
+                        const on = expandedOption === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            onClick={() => setExpandedOption(on ? null : opt.id)}
+                            className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border transition-all duration-200 ${
+                              on ? opt.active + ' shadow-sm' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
+                            }`}
+                          >
+                            <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
+                              <Icon className={`h-4 w-4 ${on ? opt.ic : 'text-gray-400'}`} />
+                            </div>
+                            <span className={`text-xs font-medium tracking-wide ${on ? opt.ic : 'text-gray-500'}`}>
+                              {opt.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
 
-          {/* Text / Talk / Show — only appears after ZIP captured */}
-          {zipCode.length === 5 && (
-            <>
-              <div className="grid grid-cols-3 gap-2 mb-2">
-                {([
-                  { id: 'type', label: 'Type',    icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
-                  { id: 'talk', label: 'Talk it', icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
-                  { id: 'show', label: 'Show it', icon: Image, active: 'border-wood/40 bg-wood/5',           ic: 'text-wood',      ring: 'bg-wood/10'      },
-                ] as const).map((opt) => {
-                  const Icon = opt.icon;
-                  const on = expandedOption === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      onClick={() => setExpandedOption(on ? null : opt.id)}
-                      className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border transition-all duration-200 ${
-                        on ? opt.active + ' shadow-sm' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
-                      }`}
-                    >
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
-                        <Icon className={`h-4 w-4 ${on ? opt.ic : 'text-gray-400'}`} />
+                    {/* Expanded: Type */}
+                    {expandedOption === 'type' && (
+                      <div className="mt-2 p-4 bg-white rounded-2xl border border-gray-200 space-y-3 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <div className="flex gap-1">
+                            {[1,2,3,4].map((s) => (
+                              <div key={s} className={`h-1.5 rounded-full transition-all ${s === 1 ? 'w-8 bg-primary' : 'w-5 bg-gray-200'}`} />
+                            ))}
+                          </div>
+                          <span className="text-[10px] text-gray-400">Step 1 of 4</span>
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-neutral">What are you building?</h3>
+                          <p className="text-xs text-gray-400 mt-0.5">Choose the type of furniture you want made.</p>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          {furnitureOptions.map((option) => (
+                            <button
+                              key={option.id}
+                              onClick={() => handleFurnitureSelect(option.id)}
+                              className={`p-3 rounded-xl border text-center transition-all ${
+                                selectedFurniture === option.id
+                                  ? 'border-primary/60 bg-primary/5 ring-1 ring-primary/20'
+                                  : 'border-gray-200 bg-white hover:border-gray-300'
+                              }`}
+                            >
+                              <span className="text-xl block mb-1">{option.emoji}</span>
+                              <span className={`text-[11px] font-medium leading-tight block ${selectedFurniture === option.id ? 'text-primary' : 'text-gray-600'}`}>
+                                {option.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <Button
+                          onClick={handleSpellItOutContinue}
+                          disabled={!selectedFurniture}
+                          className="w-full h-10 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40"
+                        >
+                          Continue →
+                        </Button>
                       </div>
-                      <span className={`text-xs font-medium tracking-wide ${on ? opt.ic : 'text-gray-500'}`}>
-                        {opt.label}
-                      </span>
-                    </button>
-                  );
-                })}
+                    )}
+
+                    {/* Expanded: Talk */}
+                    {expandedOption === 'talk' && (
+                      <div className="mt-2 p-4 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
+                        <VoiceRecorder onRecordingComplete={(blob) => setAudioBlob(blob)} isAnalyzing={speechAnalysisMutation.isPending} />
+                        {transcription && (
+                          <div className="p-3 bg-white rounded-xl border border-gray-100">
+                            <p className="text-sm text-gray-600 italic">"{transcription}"</p>
+                          </div>
+                        )}
+                        <Button onClick={handleJustTellUsContinue} disabled={speechAnalysisMutation.isPending} variant="outline" className="w-full h-10 text-sm rounded-xl border-secondary/30 text-secondary hover:bg-secondary/5">
+                          {speechAnalysisMutation.isPending ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Analyzing…</> : 'Continue'}
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Expanded: Show */}
+                    {expandedOption === 'show' && (
+                      <div className="mt-2 p-4 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
+                        <PhotoUpload onPhotosSelected={(files) => setUploadedImages(files)} maxFiles={3} />
+                        <Button onClick={handleUploadImagesContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-wood/30 text-wood hover:bg-wood/5">
+                          Continue
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
+            </div>
 
-              {/* Expanded: Type */}
-              {expandedOption === 'type' && (
-                <div className="mt-2 p-4 bg-white rounded-2xl border border-gray-200 space-y-3 shadow-sm">
-                  {/* Step indicator */}
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex gap-1">
-                      {[1,2,3,4].map((s) => (
-                        <div key={s} className={`h-1.5 rounded-full transition-all ${s === 1 ? 'w-8 bg-primary' : 'w-5 bg-gray-200'}`} />
-                      ))}
-                    </div>
-                    <span className="text-[10px] text-gray-400">Step 1 of 4</span>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-neutral">What are you building?</h3>
-                    <p className="text-xs text-gray-400 mt-0.5">Choose the type of furniture you want made.</p>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {furnitureOptions.map((option) => (
-                      <button
-                        key={option.id}
-                        onClick={() => handleFurnitureSelect(option.id)}
-                        className={`p-3 rounded-xl border text-center transition-all ${
-                          selectedFurniture === option.id
-                            ? 'border-primary/60 bg-primary/5 ring-1 ring-primary/20'
-                            : 'border-gray-200 bg-white hover:border-gray-300'
-                        }`}
-                      >
-                        <span className="text-xl block mb-1">{option.emoji}</span>
-                        <span className={`text-[11px] font-medium leading-tight block ${selectedFurniture === option.id ? 'text-primary' : 'text-gray-600'}`}>
-                          {option.label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  <Button
-                    onClick={handleSpellItOutContinue}
-                    disabled={!selectedFurniture}
-                    className="w-full h-10 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40"
-                  >
-                    Continue →
-                  </Button>
+            {/* Step 2: Connect */}
+            <div className="flex gap-4 pb-4">
+              <div className="flex flex-col items-center">
+                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  <Users className="h-4 w-4 text-gray-400" />
                 </div>
-              )}
+                <div className="w-px flex-1 bg-gray-200 mt-2" />
+              </div>
+              <div className="flex-1 pt-1.5 pb-2">
+                <div className="text-sm font-semibold text-neutral">Connect</div>
+                <div className="text-xs text-neutral-light">Match with local craftspeople.</div>
+              </div>
+            </div>
 
-              {/* Expanded: Talk */}
-              {expandedOption === 'talk' && (
-                <div className="mt-2 p-4 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
-                  <VoiceRecorder onRecordingComplete={(blob) => setAudioBlob(blob)} isAnalyzing={speechAnalysisMutation.isPending} />
-                  {transcription && (
-                    <div className="p-3 bg-white rounded-xl border border-gray-100">
-                      <p className="text-sm text-gray-600 italic">"{transcription}"</p>
-                    </div>
-                  )}
-                  <Button onClick={handleJustTellUsContinue} disabled={speechAnalysisMutation.isPending} variant="outline" className="w-full h-10 text-sm rounded-xl border-secondary/30 text-secondary hover:bg-secondary/5">
-                    {speechAnalysisMutation.isPending ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Analyzing…</> : 'Continue'}
-                  </Button>
+            {/* Step 3: Build */}
+            <div className="flex gap-4 pb-4">
+              <div className="flex flex-col items-center">
+                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  <Hammer className="h-4 w-4 text-gray-400" />
                 </div>
-              )}
+                <div className="w-px flex-1 bg-gray-200 mt-2" />
+              </div>
+              <div className="flex-1 pt-1.5 pb-2">
+                <div className="text-sm font-semibold text-neutral">Build</div>
+                <div className="text-xs text-neutral-light">Your builder creates it.</div>
+              </div>
+            </div>
 
-              {/* Expanded: Show */}
-              {expandedOption === 'show' && (
-                <div className="mt-2 p-4 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
-                  <PhotoUpload onPhotosSelected={(files) => setUploadedImages(files)} maxFiles={3} />
-                  <Button onClick={handleUploadImagesContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-wood/30 text-wood hover:bg-wood/5">
-                    Continue
-                  </Button>
+            {/* Step 4: Receive */}
+            <div className="flex gap-4">
+              <div className="flex flex-col items-center">
+                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  <Truck className="h-4 w-4 text-gray-400" />
                 </div>
-              )}
-            </>
-          )}
+              </div>
+              <div className="flex-1 pt-1.5">
+                <div className="text-sm font-semibold text-neutral">Receive</div>
+                <div className="text-xs text-neutral-light">Finished & delivered to you.</div>
+              </div>
+            </div>
 
+          </div>{/* end space-y-0 */}
         </div>
       </section>
 
