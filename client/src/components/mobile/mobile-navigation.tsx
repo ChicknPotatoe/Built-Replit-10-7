@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Home, Compass, MessageCircle, User, Plus } from "lucide-react";
+import { Home, Hammer, Package, User, BookOpen } from "lucide-react";
 import { useWebSocket } from "@/lib/websocket";
 import { useAuth } from "@/hooks/useAuth";
 import { usePWAStatus } from "./pwa-installer";
@@ -23,16 +23,13 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      
       if (currentScrollY < lastScrollY || currentScrollY < 100) {
         setIsVisible(true);
       } else if (currentScrollY > lastScrollY && currentScrollY > 100) {
         setIsVisible(false);
       }
-      
       setLastScrollY(currentScrollY);
     };
-
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [lastScrollY]);
@@ -40,10 +37,7 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
   // Don't show on desktop
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
@@ -51,52 +45,51 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
 
   if (!isMobile) return null;
 
+  // Mirror desktop nav: Home | Build It | Browse Built | Orders | Login/Profile
   const navItems = [
     {
       path: "/",
       icon: Home,
       label: "Home",
-      exact: true
+      exact: true,
     },
     {
-      path: "/explore",
-      icon: Compass,
-      label: "Explore"
+      path: "/#what-do-you-need",
+      href: "/#what-do-you-need",
+      icon: Hammer,
+      label: "Build It",
     },
     {
-      path: "/create-order",
-      icon: Plus,
-      label: "Order",
-      primary: true
+      path: "/browse-built",
+      icon: BookOpen,
+      label: "Browse Built",
+      primary: true,
     },
     {
       path: "/orders",
-      icon: MessageCircle,
-      label: "My Orders",
-      badge: notifications.length > 0 ? notifications.length : undefined
+      icon: Package,
+      label: "Orders",
+      badge: notifications.length > 0 ? notifications.length : undefined,
     },
     {
       path: user ? "/profile" : "/auth",
       icon: User,
-      label: user ? "Profile" : "Login"
-    }
+      label: user ? "Profile" : "Log In",
+    },
   ];
 
   const isActive = (path: string, exact?: boolean) => {
-    if (exact) {
-      return location === path;
-    }
-    // Explore is active for /explore, /builders and /marketplace
-    if (path === "/explore") {
-      return location.startsWith("/explore") || location.startsWith("/builders") || location.startsWith("/marketplace");
-    }
+    if (exact) return location === path;
+    if (path === "/browse-built") return location.startsWith("/browse-built");
+    if (path === "/orders") return location.startsWith("/orders");
+    if (path.startsWith("/#")) return false;
     return location.startsWith(path);
   };
 
   return (
     <>
       {/* Bottom Navigation Bar */}
-      <div 
+      <div
         className={`fixed bottom-0 left-0 right-0 z-40 transition-transform duration-300 ${
           isVisible ? 'translate-y-0' : 'translate-y-full'
         } ${className}`}
@@ -106,45 +99,38 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
             {navItems.map((item, index) => {
               const Icon = item.icon;
               const active = isActive(item.path, item.exact);
-              
+
+              const href = item.href ?? item.path;
+
               return (
                 <Link
                   key={index}
-                  href={item.path}
+                  href={href}
                   className={`relative flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all duration-200 ${
                     item.primary
-                      ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-md scale-110'
+                      ? 'bg-primary text-white shadow-md scale-110'
                       : active
-                      ? 'bg-blue-50 text-blue-600'
-                      : 'text-gray-600 hover:bg-gray-50'
-                  } ${
-                    item.primary ? 'min-w-[60px]' : 'min-w-[50px]'
-                  }`}
+                      ? 'bg-primary/10 text-primary'
+                      : 'text-gray-500 hover:bg-gray-50'
+                  } ${item.primary ? 'min-w-[60px]' : 'min-w-[50px]'}`}
                   data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                 >
                   <div className="relative">
-                    <Icon 
-                      className={`h-5 w-5 ${
-                        item.primary ? 'h-6 w-6' : ''
-                      }`} 
-                    />
+                    <Icon className={`${item.primary ? 'h-6 w-6' : 'h-5 w-5'}`} />
                     {item.badge && (
-                      <Badge 
-                        variant="destructive" 
+                      <Badge
+                        variant="destructive"
                         className="absolute -top-2 -right-2 h-4 w-4 flex items-center justify-center text-xs p-0"
                       >
                         {item.badge > 99 ? '99+' : item.badge}
                       </Badge>
                     )}
                   </div>
-                  <span className={`text-xs font-medium ${
-                    item.primary ? 'text-xs' : 'text-[10px]'
-                  }`}>
+                  <span className={`font-medium ${item.primary ? 'text-xs' : 'text-[10px]'}`}>
                     {item.label}
                   </span>
-                  
                   {active && !item.primary && (
-                    <div className="absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-blue-600 rounded-full" />
+                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 bg-primary rounded-full" />
                   )}
                 </Link>
               );
@@ -169,11 +155,11 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
 }
 
 // Mobile-optimized header for pages
-export function MobileHeader({ 
-  title, 
-  showBack = true, 
-  actions, 
-  className 
+export function MobileHeader({
+  title,
+  showBack = true,
+  actions,
+  className,
 }: {
   title: string;
   showBack?: boolean;
@@ -181,7 +167,7 @@ export function MobileHeader({
   className?: string;
 }) {
   const [, setLocation] = useLocation();
-  
+
   return (
     <div className={`sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200 ${className}`}>
       <div className="flex items-center justify-between px-4 py-3">
@@ -199,11 +185,8 @@ export function MobileHeader({
           )}
           <h1 className="text-lg font-semibold text-gray-900 truncate">{title}</h1>
         </div>
-        
         {actions && (
-          <div className="flex items-center gap-2">
-            {actions}
-          </div>
+          <div className="flex items-center gap-2">{actions}</div>
         )}
       </div>
     </div>
@@ -211,11 +194,11 @@ export function MobileHeader({
 }
 
 // Mobile-optimized floating action button
-export function MobileFAB({ 
-  onClick, 
-  icon: Icon, 
+export function MobileFAB({
+  onClick,
+  icon: Icon,
   label,
-  className 
+  className,
 }: {
   onClick: () => void;
   icon: React.ComponentType<{ className?: string }>;
@@ -225,7 +208,7 @@ export function MobileFAB({
   return (
     <button
       onClick={onClick}
-      className={`fixed bottom-24 right-4 z-30 bg-gradient-to-r from-blue-500 to-purple-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 active:scale-95 ${className}`}
+      className={`fixed bottom-24 right-4 z-30 bg-primary text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 active:scale-95 ${className}`}
       data-testid="fab-button"
     >
       <Icon className="h-6 w-6" />

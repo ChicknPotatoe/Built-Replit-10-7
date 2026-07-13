@@ -34,9 +34,17 @@ export default function Landing() {
   };
 
   const furnitureOptions = [
-    { id: "table", label: "Table", icon: Table },
-    { id: "chair", label: "Chair", icon: Home },
-    { id: "multiple", label: "Multiple Pieces", icon: Package },
+    { id: "dining-table",  label: "Dining Table",       emoji: "🍽️" },
+    { id: "coffee-table",  label: "Coffee Table",        emoji: "☕" },
+    { id: "desk",          label: "Desk / Workstation",  emoji: "💻" },
+    { id: "bed-frame",     label: "Bed Frame",           emoji: "🛏️" },
+    { id: "shelving",      label: "Shelving / Bookcase", emoji: "📚" },
+    { id: "cabinet",       label: "Cabinet / Storage",   emoji: "🗄️" },
+    { id: "chair",         label: "Chair / Seating",     emoji: "🪑" },
+    { id: "bench",         label: "Bench",               emoji: "🪵" },
+    { id: "outdoor",       label: "Outdoor Furniture",   emoji: "🌿" },
+    { id: "builtin",       label: "Custom Built-in",     emoji: "🏠" },
+    { id: "other",         label: "Other",               emoji: "✨" },
   ];
 
   const handleFurnitureSelect = (furnitureType: string) => {
@@ -291,7 +299,7 @@ export default function Landing() {
             <>
               <div className="grid grid-cols-3 gap-2 mb-2">
                 {([
-                  { id: 'text', label: 'Text it', icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
+                  { id: 'type', label: 'Type',    icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
                   { id: 'talk', label: 'Talk it', icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
                   { id: 'show', label: 'Show it', icon: Image, active: 'border-wood/40 bg-wood/5',           ic: 'text-wood',      ring: 'bg-wood/10'      },
                 ] as const).map((opt) => {
@@ -316,30 +324,46 @@ export default function Landing() {
                 })}
               </div>
 
-              {/* Expanded: Text */}
-              {expandedOption === 'text' && (
-                <div className="mt-2 p-4 bg-gray-50/80 rounded-2xl border border-gray-100 space-y-3">
-                  <div className="grid grid-cols-3 gap-2">
-                    {furnitureOptions.map((option) => {
-                      const IconComponent = option.icon;
-                      return (
-                        <button
-                          key={option.id}
-                          onClick={() => handleFurnitureSelect(option.id)}
-                          className={`p-3 rounded-xl border text-center transition-all ${
-                            selectedFurniture === option.id
-                              ? 'border-primary/50 bg-primary/5 text-primary'
-                              : 'border-gray-200 bg-white hover:border-primary/30 text-gray-500'
-                          }`}
-                        >
-                          <IconComponent className="h-5 w-5 mx-auto mb-1" />
-                          <span className="text-xs font-medium">{option.label}</span>
-                        </button>
-                      );
-                    })}
+              {/* Expanded: Type */}
+              {expandedOption === 'type' && (
+                <div className="mt-2 p-4 bg-white rounded-2xl border border-gray-200 space-y-3 shadow-sm">
+                  {/* Step indicator */}
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex gap-1">
+                      {[1,2,3,4].map((s) => (
+                        <div key={s} className={`h-1.5 rounded-full transition-all ${s === 1 ? 'w-8 bg-primary' : 'w-5 bg-gray-200'}`} />
+                      ))}
+                    </div>
+                    <span className="text-[10px] text-gray-400">Step 1 of 4</span>
                   </div>
-                  <Button onClick={handleSpellItOutContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-primary/30 text-primary hover:bg-primary/5">
-                    Continue
+                  <div>
+                    <h3 className="text-sm font-semibold text-neutral">What are you building?</h3>
+                    <p className="text-xs text-gray-400 mt-0.5">Choose the type of furniture you want made.</p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {furnitureOptions.map((option) => (
+                      <button
+                        key={option.id}
+                        onClick={() => handleFurnitureSelect(option.id)}
+                        className={`p-3 rounded-xl border text-center transition-all ${
+                          selectedFurniture === option.id
+                            ? 'border-primary/60 bg-primary/5 ring-1 ring-primary/20'
+                            : 'border-gray-200 bg-white hover:border-gray-300'
+                        }`}
+                      >
+                        <span className="text-xl block mb-1">{option.emoji}</span>
+                        <span className={`text-[11px] font-medium leading-tight block ${selectedFurniture === option.id ? 'text-primary' : 'text-gray-600'}`}>
+                          {option.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <Button
+                    onClick={handleSpellItOutContinue}
+                    disabled={!selectedFurniture}
+                    className="w-full h-10 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40"
+                  >
+                    Continue →
                   </Button>
                 </div>
               )}
