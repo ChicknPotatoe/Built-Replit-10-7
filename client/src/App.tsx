@@ -46,6 +46,7 @@ import BuilderMakerspaces from "@/pages/builder-makerspaces";
 import EnhancedCommunication from "@/pages/enhanced-communication";
 import RegressionTesting from "@/pages/admin/regression-testing";
 import CanYouBuildThis from "@/pages/can-you-build-this";
+import BrowseBuilt from "@/pages/browse-built";
 import Explore from "@/pages/explore";
 import BuilderPastWork from "@/pages/builder-past-work";
 
@@ -114,6 +115,9 @@ function Router() {
       <Route path="/admin/points" component={AdminPoints} />
       <Route path="/admin/builders" component={AdminBuilders} />
       <Route path="/admin/regression-testing" component={RegressionTesting} />
+
+      {/* Browse Built — consolidated builders + already built */}
+      <Route path="/browse-built" component={BrowseBuilt} />
 
       {/* Marketplace */}
       <Route path="/marketplace/browse" component={() => <MarketplaceBrowse />} />
