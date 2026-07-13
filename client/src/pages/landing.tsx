@@ -237,40 +237,39 @@ export default function Landing() {
 
 
 
-      {/* Start Building — ZIP first, then options */}
-      <section id="what-do-you-need" className="py-14 bg-white border-t border-gray-200">
+      {/* Start Building + How it works — one combined section */}
+      <section id="what-do-you-need" className="py-8 bg-white border-t border-gray-100">
         <div className="max-w-xl mx-auto px-6">
 
-          {/* Heading */}
-          <div className="text-center mb-8">
-            <p className="text-xs tracking-widest uppercase text-gray-400 mb-2">Get started</p>
-            <h2 className="text-2xl md:text-3xl font-display text-neutral">Start Building</h2>
+          {/* Single heading */}
+          <div className="text-center mb-5">
+            <h2 className="text-xl md:text-2xl font-display text-neutral">How it works</h2>
           </div>
 
           {/* ZIP code — always first */}
-          <div className="mb-6">
+          <div className="mb-4">
             <div className="relative">
               <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
               <Input
                 placeholder="Enter your ZIP code"
                 value={zipCode}
                 onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                className="pl-9 h-12 text-base rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
+                className="pl-9 h-11 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
                 maxLength={5}
               />
             </div>
             {zipCode.length === 5 && localBuilderCount > 0 && (
-              <p className="text-center text-sm text-primary mt-2 font-medium">
+              <p className="text-center text-sm text-primary mt-1.5 font-medium">
                 {localBuilderCount} builder{localBuilderCount !== 1 ? 's' : ''} near you — ready to build
               </p>
             )}
             {zipCode.length === 5 && localBuilderCount === 0 && (
-              <p className="text-center text-sm text-gray-400 mt-2">Checking your area…</p>
+              <p className="text-center text-xs text-gray-400 mt-1.5">Checking your area…</p>
             )}
           </div>
 
-          {/* Text / Talk / Show — always visible */}
-          <div className="grid grid-cols-3 gap-3 mb-2">
+          {/* Text / Talk / Show — compact, always visible */}
+          <div className="grid grid-cols-3 gap-2 mb-6">
             {([
               { id: 'text', label: 'Text it', icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
               { id: 'talk', label: 'Talk it', icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
@@ -282,14 +281,14 @@ export default function Landing() {
                 <button
                   key={opt.id}
                   onClick={() => setExpandedOption(on ? null : opt.id)}
-                  className={`flex flex-col items-center gap-2 py-5 px-3 rounded-2xl border transition-all duration-200 ${
+                  className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border transition-all duration-200 ${
                     on ? opt.active + ' shadow-sm' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
                   }`}
                 >
-                  <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
-                    <Icon className={`h-5 w-5 ${on ? opt.ic : 'text-gray-400'}`} />
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
+                    <Icon className={`h-4 w-4 ${on ? opt.ic : 'text-gray-400'}`} />
                   </div>
-                  <span className={`text-sm font-medium tracking-wide ${on ? opt.ic : 'text-gray-500'}`}>
+                  <span className={`text-xs font-medium tracking-wide ${on ? opt.ic : 'text-gray-500'}`}>
                     {opt.label}
                   </span>
                 </button>
@@ -350,25 +349,22 @@ export default function Landing() {
             </div>
           )}
 
-          {/* How it works — Design / Connect / Build / Deliver */}
-          <div className="mt-12 pt-10 border-t border-gray-100">
-            <p className="text-[10px] tracking-widest uppercase text-gray-400 text-center mb-8">How it works</p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-              {[
-                { icon: PenTool, label: 'Design',  desc: 'Text, talk, or show us what you have in mind.' },
-                { icon: Users,   label: 'Connect', desc: 'Match with local craftspeople ready to build it.' },
-                { icon: Hammer,  label: 'Build',   desc: 'Your builder creates it to your exact specs.' },
-                { icon: Truck,   label: 'Deliver', desc: 'Receive your piece, finished and delivered.' },
-              ].map((step) => (
-                <div key={step.label} className="flex flex-col items-center text-center">
-                  <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
-                    <step.icon className="h-5 w-5 text-gray-500" />
-                  </div>
-                  <div className="text-sm font-semibold text-neutral mb-1">{step.label}</div>
-                  <div className="text-xs text-neutral-light leading-relaxed">{step.desc}</div>
+          {/* Design / Connect / Build / Deliver — flows directly below, no separator */}
+          <div className="mt-8 grid grid-cols-4 gap-3">
+            {[
+              { icon: PenTool, label: 'Design',  desc: 'Text, talk, or show us what you have in mind.' },
+              { icon: Users,   label: 'Connect', desc: 'Match with local craftspeople ready to build it.' },
+              { icon: Hammer,  label: 'Build',   desc: 'Your builder creates it to your exact specs.' },
+              { icon: Truck,   label: 'Deliver', desc: 'Receive your piece, finished and delivered.' },
+            ].map((step) => (
+              <div key={step.label} className="flex flex-col items-center text-center">
+                <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mb-2">
+                  <step.icon className="h-4 w-4 text-gray-500" />
                 </div>
-              ))}
-            </div>
+                <div className="text-xs font-semibold text-neutral mb-1">{step.label}</div>
+                <div className="text-[11px] text-neutral-light leading-relaxed">{step.desc}</div>
+              </div>
+            ))}
           </div>
 
         </div>
