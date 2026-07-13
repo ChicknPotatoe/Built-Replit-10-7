@@ -297,7 +297,7 @@ export default function Landing() {
                   <>
                     <div className="grid grid-cols-3 gap-2 mb-2">
                       {([
-                        { id: 'type', label: 'Type',    icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
+                        { id: 'type', label: 'Select',  icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
                         { id: 'talk', label: 'Talk it', icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
                         { id: 'show', label: 'Show it', icon: Image, active: 'border-wood/40 bg-wood/5',           ic: 'text-wood',      ring: 'bg-wood/10'      },
                       ] as const).map((opt) => {
