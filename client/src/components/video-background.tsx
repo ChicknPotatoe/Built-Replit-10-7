@@ -81,8 +81,9 @@ export function VideoBackground() {
         }}
       />
       
-      {/* Gradient overlay */}
+      {/* Gradient overlay — left-to-right + hard bottom edge for contrast */}
       <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-black/30"></div>
+      <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent"></div>
     </div>
   );
 }
