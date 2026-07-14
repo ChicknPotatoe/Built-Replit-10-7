@@ -257,26 +257,27 @@ export default function Landing() {
           {/* Vertical steps — each row: left=step info, right=action area */}
           <div className="space-y-0">
 
-            {/* Step 1: Design — ZIP + Type/Talk/Show on right */}
-            <div className="flex gap-4 pb-4">
-              {/* Left: step icon + label + connector line */}
-              <div className="flex flex-col items-center">
-                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+            {/* Step 1: Design */}
+            <div className="flex gap-3 pb-5">
+              {/* Col 1: icon + connector */}
+              <div className="flex flex-col items-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
                   <PenTool className="h-4 w-4 text-primary" />
                 </div>
                 <div className="w-px flex-1 bg-gray-200 mt-2" />
               </div>
-              {/* Right: step info + ZIP interaction */}
+              {/* Col 2: label + desc (narrow) */}
+              <div className="w-24 flex-shrink-0 pt-1.5">
+                <div className="text-sm font-semibold text-neutral">Design</div>
+                <div className="text-[11px] text-neutral-light leading-snug mt-0.5">Tell us what you have in mind.</div>
+              </div>
+              {/* Col 3: action area */}
               <div className="flex-1 pb-2">
-                <div className="mb-3 pt-1.5">
-                  <div className="text-sm font-semibold text-neutral">Design</div>
-                  <div className="text-xs text-neutral-light">Tell us what you have in mind.</div>
-                </div>
                 {/* ZIP */}
                 <div className="relative mb-2">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                   <Input
-                    placeholder="Enter your ZIP code to get started"
+                    placeholder="Enter your ZIP code"
                     value={zipCode}
                     onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
                     className="pl-9 h-10 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
@@ -292,7 +293,7 @@ export default function Landing() {
                   <p className="text-xs text-gray-400 mb-2">Checking your area…</p>
                 )}
 
-                {/* Type / Talk / Show — only after ZIP */}
+                {/* Select / Talk / Show — only after ZIP */}
                 {zipCode.length === 5 && (
                   <>
                     <div className="grid grid-cols-3 gap-2 mb-2">
@@ -395,43 +396,58 @@ export default function Landing() {
             </div>
 
             {/* Step 2: Connect */}
-            <div className="flex gap-4 pb-4">
-              <div className="flex flex-col items-center">
-                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+            <div className="flex gap-3 pb-5">
+              <div className="flex flex-col items-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center">
                   <Users className="h-4 w-4 text-gray-400" />
                 </div>
                 <div className="w-px flex-1 bg-gray-200 mt-2" />
               </div>
-              <div className="flex-1 pt-1.5 pb-2">
+              <div className="w-24 flex-shrink-0 pt-1.5">
                 <div className="text-sm font-semibold text-neutral">Connect</div>
-                <div className="text-xs text-neutral-light">Match with local craftspeople.</div>
+                <div className="text-[11px] text-neutral-light leading-snug mt-0.5">Match with local craftspeople.</div>
+              </div>
+              <div className="flex-1 pt-1">
+                <button className="w-full h-9 rounded-xl border border-dashed border-gray-300 text-xs text-gray-400 hover:border-gray-400 hover:text-gray-500 transition-colors">
+                  Add Substeps
+                </button>
               </div>
             </div>
 
             {/* Step 3: Build */}
-            <div className="flex gap-4 pb-4">
-              <div className="flex flex-col items-center">
-                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+            <div className="flex gap-3 pb-5">
+              <div className="flex flex-col items-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center">
                   <Hammer className="h-4 w-4 text-gray-400" />
                 </div>
                 <div className="w-px flex-1 bg-gray-200 mt-2" />
               </div>
-              <div className="flex-1 pt-1.5 pb-2">
+              <div className="w-24 flex-shrink-0 pt-1.5">
                 <div className="text-sm font-semibold text-neutral">Build</div>
-                <div className="text-xs text-neutral-light">Your builder creates it.</div>
+                <div className="text-[11px] text-neutral-light leading-snug mt-0.5">Your builder creates it.</div>
+              </div>
+              <div className="flex-1 pt-1">
+                <button className="w-full h-9 rounded-xl border border-dashed border-gray-300 text-xs text-gray-400 hover:border-gray-400 hover:text-gray-500 transition-colors">
+                  Add Substeps
+                </button>
               </div>
             </div>
 
             {/* Step 4: Receive */}
-            <div className="flex gap-4">
-              <div className="flex flex-col items-center">
-                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+            <div className="flex gap-3">
+              <div className="flex flex-col items-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center">
                   <Truck className="h-4 w-4 text-gray-400" />
                 </div>
               </div>
-              <div className="flex-1 pt-1.5">
+              <div className="w-24 flex-shrink-0 pt-1.5">
                 <div className="text-sm font-semibold text-neutral">Receive</div>
-                <div className="text-xs text-neutral-light">Finished & delivered to you.</div>
+                <div className="text-[11px] text-neutral-light leading-snug mt-0.5">Finished & delivered to you.</div>
+              </div>
+              <div className="flex-1 pt-1">
+                <button className="w-full h-9 rounded-xl border border-dashed border-gray-300 text-xs text-gray-400 hover:border-gray-400 hover:text-gray-500 transition-colors">
+                  Add Substeps
+                </button>
               </div>
             </div>
 
