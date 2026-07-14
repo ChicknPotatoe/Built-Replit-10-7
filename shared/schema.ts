@@ -1348,3 +1348,24 @@ export type InsertBuilderJournal = z.infer<typeof insertBuilderJournalSchema>;
 export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications);
 export type BuilderNotification = typeof builderNotifications.$inferSelect;
 export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
+
+// Instagram Feed Posts — admin-approved posts pulled from builder IG accounts
+export const instagramFeedPosts = pgTable("instagram_feed_posts", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  instagramPostId: varchar("instagram_post_id", { length: 100 }).unique().notNull(),
+  imageUrl: text("image_url").notNull(),
+  thumbnailUrl: text("thumbnail_url"),
+  caption: text("caption"),
+  permalink: varchar("permalink", { length: 500 }),
+  postType: varchar("post_type", { length: 30 }).notNull().default("IMAGE"),
+  postDate: timestamp("post_date"),
+  fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending | approved | rejected
+  reviewedBy: varchar("reviewed_by", { length: 200 }),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+});
+export const insertInstagramFeedPostSchema = createInsertSchema(instagramFeedPosts).omit({ id: true, fetchedAt: true });
+export type InstagramFeedPost = typeof instagramFeedPosts.$inferSelect;
+export type InsertInstagramFeedPost = z.infer<typeof insertInstagramFeedPostSchema>;

@@ -696,4 +696,88 @@ export function setupAdminRoutes(app: Express) {
       res.status(500).json({ error: 'Failed to delete builder' });
     }
   });
+
+  // ── Instagram approval queue ─────────────────────────────────────────────
+
+  // GET all posts by status (default: pending)
+  app.get("/api/admin/instagram-queue", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const { pool } = await import("./db");
+      const status = (req.query.status as string) ?? "pending";
+      const { rows } = await pool.query(
+        `SELECT p.*, b.business_name, b.location, b.instagram_url, b.id AS builder_id
+         FROM instagram_feed_posts p
+         JOIN builders b ON b.id = p.builder_id
+         WHERE p.status = $1
+         ORDER BY p.fetched_at DESC
+         LIMIT 200`,
+        [status]
+      );
+      res.json(rows);
+    } catch (e) {
+      res.status(500).json({ error: "Failed to fetch queue" });
+    }
+  });
+
+  // GET stats (counts per status)
+  app.get("/api/admin/instagram-queue/stats", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const { pool } = await import("./db");
+      const { rows } = await pool.query(
+        `SELECT status, COUNT(*) AS count FROM instagram_feed_posts GROUP BY status`
+      );
+      const stats: Record<string, number> = { pending: 0, approved: 0, rejected: 0 };
+      rows.forEach((r: any) => { stats[r.status] = parseInt(r.count); });
+      res.json(stats);
+    } catch (e) {
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  // POST approve
+  app.post("/api/admin/instagram-queue/:id/approve", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const { pool } = await import("./db");
+      const adminUser = (req as any).adminUser;
+      const { rows } = await pool.query(
+        `UPDATE instagram_feed_posts
+         SET status = 'approved', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2
+         WHERE id = $3 RETURNING *`,
+        [adminUser?.email ?? "admin", req.body.notes ?? null, parseInt(req.params.id)]
+      );
+      if (!rows.length) return res.status(404).json({ error: "Post not found" });
+      res.json({ success: true, post: rows[0] });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to approve post" });
+    }
+  });
+
+  // POST reject
+  app.post("/api/admin/instagram-queue/:id/reject", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const { pool } = await import("./db");
+      const adminUser = (req as any).adminUser;
+      const { rows } = await pool.query(
+        `UPDATE instagram_feed_posts
+         SET status = 'rejected', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2
+         WHERE id = $3 RETURNING *`,
+        [adminUser?.email ?? "admin", req.body.notes ?? null, parseInt(req.params.id)]
+      );
+      if (!rows.length) return res.status(404).json({ error: "Post not found" });
+      res.json({ success: true, post: rows[0] });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to reject post" });
+    }
+  });
+
+  // DELETE a post entirely
+  app.delete("/api/admin/instagram-queue/:id", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const { pool } = await import("./db");
+      await pool.query(`DELETE FROM instagram_feed_posts WHERE id = $1`, [parseInt(req.params.id)]);
+      res.json({ success: true });
+    } catch (e) {
+      res.status(500).json({ error: "Failed to delete post" });
+    }
+  });
 }

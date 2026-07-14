@@ -17,6 +17,7 @@ import fs from "fs";
 import OpenAI from "openai";
 import cookieParser from "cookie-parser";
 import { WebSocketManager } from "./websocket";
+import { setupInstagramRoutes } from "./instagramRoutes";
 
 // Initialize Stripe
 const stripe = process.env.STRIPE_SECRET_KEY 
@@ -6429,6 +6430,9 @@ Only include items with similarity scores above 50. Sort by similarity descendin
       });
     }
   });
+
+  // Instagram feed routes (builder opt-in, OAuth, sync, public feed)
+  setupInstagramRoutes(app);
 
   const httpServer = createServer(app);
   

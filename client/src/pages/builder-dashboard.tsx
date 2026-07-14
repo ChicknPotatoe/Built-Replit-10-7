@@ -34,6 +34,11 @@ import {
   Camera,
   Plus,
   BookOpen,
+  Instagram,
+  RefreshCw,
+  ExternalLink,
+  ToggleLeft,
+  ToggleRight,
 } from "lucide-react";
 
 const STAGES = [
@@ -108,6 +113,9 @@ export default function BuilderDashboard() {
   const [journalNote,     setJournalNote]     = useState("");
   const [showJournalForm, setShowJournalForm] = useState(false);
 
+  // Instagram feed state
+  const [igOptInPending, setIgOptInPending] = useState(false);
+
   // Production minutes state (per-order)
   const [prodMinOrderId,    setProdMinOrderId]    = useState<string | null>(null);
   const [prodMinutes,       setProdMinutes]       = useState("");
@@ -115,6 +123,35 @@ export default function BuilderDashboard() {
   // Get builder profile
   const { data: builder } = useQuery({
     queryKey: ["/api/builder-profile"],
+  });
+
+  // Instagram posts for this builder
+  const { data: igData, isLoading: igLoading, refetch: igRefetch } = useQuery<{
+    posts: any[]; connected: boolean; enabled: boolean;
+  }>({
+    queryKey: ["/api/builder/instagram/posts"],
+  });
+
+  const igOptInMutation = useMutation({
+    mutationFn: (enabled: boolean) => apiRequest("POST", "/api/builder/instagram/optin", { enabled }),
+    onSuccess: () => {
+      toast({ title: "Instagram feed preference saved" });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/instagram/posts"] });
+    },
+    onError: () => toast({ title: "Error", variant: "destructive" }),
+  });
+
+  const igSyncMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/builder/instagram/sync", {}),
+    onSuccess: (data: any) => {
+      toast({ title: "Sync complete", description: data?.message ?? "Posts added to the approval queue." });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/instagram/posts"] });
+    },
+    onError: (err: any) => toast({
+      title: "Sync failed",
+      description: err?.message ?? "Could not sync Instagram posts.",
+      variant: "destructive",
+    }),
   });
 
   // Get builder queue
@@ -428,11 +465,14 @@ export default function BuilderDashboard() {
         </div>
 
         <Tabs defaultValue="queue" className="space-y-6">
-          <TabsList className={`grid w-full ${hasEarnedAdvanced ? 'grid-cols-5' : 'grid-cols-4'}`}>
+          <TabsList className={`grid w-full ${hasEarnedAdvanced ? 'grid-cols-6' : 'grid-cols-5'}`}>
             <TabsTrigger value="queue">My Queue</TabsTrigger>
             <TabsTrigger value="requests">New Requests</TabsTrigger>
             <TabsTrigger value="orders">My Orders</TabsTrigger>
             <TabsTrigger value="journal">Journal</TabsTrigger>
+            <TabsTrigger value="instagram" className="flex items-center gap-1">
+              <Instagram className="h-3.5 w-3.5" /> Feed
+            </TabsTrigger>
             {hasEarnedAdvanced && <TabsTrigger value="analytics">Analytics</TabsTrigger>}
           </TabsList>
 
@@ -958,6 +998,150 @@ export default function BuilderDashboard() {
                     <p className="text-sm text-gray-500">Your journal is empty</p>
                     <p className="text-xs text-gray-400 mt-1">Capture techniques, materials, and lessons from your builds</p>
                   </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Instagram Feed */}
+          <TabsContent value="instagram" className="space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Instagram className="h-5 w-5 text-[#E1306C]" />
+                  Instagram Feed
+                </CardTitle>
+                <p className="text-sm text-gray-500">
+                  Opt in to display your public Instagram posts on the{" "}
+                  <a href="/builder-feed" target="_blank" className="text-teal-600 underline underline-offset-2">
+                    Builder Feed
+                  </a>{" "}
+                  page. All posts require admin approval before going public.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                {/* Opt-in toggle */}
+                <div className="flex items-center justify-between p-4 rounded-lg bg-gray-50 border border-gray-100">
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">Show my work on the Builder Feed</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {igData?.enabled
+                        ? "You're opted in — synced posts go to the approval queue."
+                        : "Opt in to let your Instagram posts appear on the site after admin review."}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => igOptInMutation.mutate(!igData?.enabled)}
+                    disabled={igOptInMutation.isPending || igLoading}
+                    className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
+                  >
+                    {igData?.enabled
+                      ? <ToggleRight className="h-9 w-9 text-teal-600" />
+                      : <ToggleLeft className="h-9 w-9" />}
+                  </button>
+                </div>
+
+                {/* Connection status */}
+                {igData?.enabled && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    {igData.connected ? (
+                      <>
+                        <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2 flex-1">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          Instagram account connected
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => igSyncMutation.mutate()}
+                          disabled={igSyncMutation.isPending}
+                          className="gap-1.5"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${igSyncMutation.isPending ? "animate-spin" : ""}`} />
+                          {igSyncMutation.isPending ? "Syncing…" : "Sync Posts Now"}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 flex-1">
+                          <AlertCircle className="h-4 w-4 shrink-0" />
+                          Instagram account not connected
+                        </div>
+                        <a href="/api/auth/instagram">
+                          <Button size="sm" className="gap-1.5 bg-[#E1306C] hover:bg-[#c2185b] text-white">
+                            <Instagram className="h-3.5 w-3.5" />
+                            Connect Instagram
+                          </Button>
+                        </a>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Posts grid */}
+                {igData?.enabled && (
+                  <>
+                    {igLoading ? (
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        {Array.from({ length: 8 }).map((_, i) => (
+                          <div key={i} className="aspect-square rounded bg-gray-100 animate-pulse" />
+                        ))}
+                      </div>
+                    ) : (igData?.posts ?? []).length > 0 ? (
+                      <>
+                        <p className="text-xs text-gray-500 font-medium uppercase tracking-wide">
+                          Your Posts ({(igData.posts).length})
+                        </p>
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                          {(igData.posts).map((post: any) => (
+                            <div key={post.id} className="relative aspect-square rounded overflow-hidden bg-gray-100 group">
+                              <img
+                                src={post.image_url}
+                                alt={post.caption?.slice(0, 40) ?? "Post"}
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors" />
+                              <div className="absolute top-1 right-1">
+                                <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${
+                                  post.status === "approved"  ? "bg-green-500 text-white" :
+                                  post.status === "rejected"  ? "bg-red-500 text-white" :
+                                  "bg-amber-400 text-white"
+                                }`}>
+                                  {post.status === "approved" ? "✓" : post.status === "rejected" ? "✕" : "…"}
+                                </span>
+                              </div>
+                              {post.permalink && (
+                                <a
+                                  href={post.permalink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="absolute bottom-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 rounded-full p-0.5"
+                                >
+                                  <ExternalLink className="h-3 w-3 text-gray-600" />
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-xs text-gray-400">
+                          Legend: <span className="text-amber-500">●</span> Pending &nbsp;
+                          <span className="text-green-500">●</span> Approved &nbsp;
+                          <span className="text-red-500">●</span> Rejected
+                        </p>
+                      </>
+                    ) : igData?.connected ? (
+                      <div className="text-center py-10 border-2 border-dashed border-gray-100 rounded-lg">
+                        <Instagram className="h-10 w-10 text-gray-200 mx-auto mb-3" />
+                        <p className="text-sm text-gray-500">No posts synced yet</p>
+                        <p className="text-xs text-gray-400 mt-1">Click "Sync Posts Now" to pull your latest Instagram photos.</p>
+                      </div>
+                    ) : (
+                      <div className="text-center py-10 border-2 border-dashed border-gray-100 rounded-lg">
+                        <Instagram className="h-10 w-10 text-gray-200 mx-auto mb-3" />
+                        <p className="text-sm text-gray-500">Connect your Instagram to get started</p>
+                      </div>
+                    )}
+                  </>
                 )}
               </CardContent>
             </Card>

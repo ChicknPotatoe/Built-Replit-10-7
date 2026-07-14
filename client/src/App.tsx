@@ -49,6 +49,8 @@ import BrowseBuilt from "@/pages/browse-built";
 import Explore from "@/pages/explore";
 import BuilderPastWork from "@/pages/builder-past-work";
 import About from "@/pages/about";
+import BuilderFeed from "@/pages/builder-feed";
+import AdminInstagramQueue from "@/pages/admin-instagram-queue";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
@@ -133,6 +135,8 @@ function Router() {
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
       <Route path="/can-you-build-this" component={CanYouBuildThis} />
       <Route path="/about" component={About} />
+      <Route path="/builder-feed" component={BuilderFeed} />
+      <Route path="/admin/instagram-queue" component={AdminInstagramQueue} />
 
       {/* Auth — single canonical /auth; all legacy paths redirect */}
       <Route path="/auth" component={AuthPage} />
