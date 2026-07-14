@@ -228,7 +228,7 @@ export default function Landing() {
 
       {/* Hero Section — shorter banner, no steps */}
       <section className="relative">
-        <div className="h-[280px] relative">
+        <div className="h-[280px] relative bg-stone-800">
           <VideoBackground />
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center">
             <div className="text-white max-w-2xl">
