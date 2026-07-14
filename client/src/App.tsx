@@ -34,6 +34,7 @@ import CreateMarketplaceListing from "@/pages/create-marketplace-listing";
 import MarketplaceListItem from "@/pages/marketplace-list-item";
 import ClaimBuilderProfile from "@/pages/claim-builder-profile";
 import ClaimPending from "@/pages/claim-pending";
+import AuthPage from "@/pages/auth";
 import ProjectPlannerMockup from "@/pages/project-planner-mockup";
 import SupplierDashboard from "@/pages/supplier-dashboard";
 import AISearchPage from "@/pages/ai-search";
@@ -132,18 +133,16 @@ function Router() {
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
       <Route path="/can-you-build-this" component={CanYouBuildThis} />
 
-      {/* Auth — all login paths go directly to server-side Auth0 route */}
-      <Route path="/auth">
-        {() => { window.location.href = "/api/login"; return null; }}
-      </Route>
+      {/* Auth — branded sign-in page */}
+      <Route path="/auth" component={AuthPage} />
       <Route path="/login">
-        {() => { window.location.href = "/api/login"; return null; }}
+        {() => <Redirect to="/auth" />}
       </Route>
       <Route path="/test-login">
-        {() => { window.location.href = "/api/login"; return null; }}
+        {() => <Redirect to="/auth" />}
       </Route>
       <Route path="/auth-setup">
-        {() => { window.location.href = "/api/login"; return null; }}
+        {() => <Redirect to="/auth" />}
       </Route>
 
       <Route component={NotFound} />
