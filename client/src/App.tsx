@@ -48,6 +48,7 @@ import CanYouBuildThis from "@/pages/can-you-build-this";
 import BrowseBuilt from "@/pages/browse-built";
 import Explore from "@/pages/explore";
 import BuilderPastWork from "@/pages/builder-past-work";
+import About from "@/pages/about";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
@@ -131,6 +132,7 @@ function Router() {
       <Route path="/project-estimator" component={ProjectEstimator} />
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
       <Route path="/can-you-build-this" component={CanYouBuildThis} />
+      <Route path="/about" component={About} />
 
       {/* Auth — single canonical /auth; all legacy paths redirect */}
       <Route path="/auth" component={AuthPage} />

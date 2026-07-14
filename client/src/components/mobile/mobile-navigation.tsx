@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Home, Hammer, Package, User, BookOpen } from "lucide-react";
+import { LayoutGrid, MapPin, Rss, ShoppingBag } from "lucide-react";
 import { useWebSocket } from "@/lib/websocket";
 import { useAuth } from "@/hooks/useAuth";
 import { usePWAStatus } from "./pwa-installer";
@@ -19,7 +19,6 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
 
-  // Auto-hide navigation on scroll down, show on scroll up
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
@@ -34,7 +33,6 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [lastScrollY]);
 
-  // Don't show on desktop
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -45,50 +43,41 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
 
   if (!isMobile) return null;
 
-  // Mirror desktop nav: Home | Build It | Browse Built | Orders | Login/Profile
   const navItems = [
     {
+      path: "/browse-built",
+      icon: LayoutGrid,
+      label: "Catalog",
+    },
+    {
+      path: "/builders",
+      icon: MapPin,
+      label: "Map",
+    },
+    {
       path: "/",
-      icon: Home,
-      label: "Home",
+      icon: Rss,
+      label: "Live Feed",
       exact: true,
     },
     {
-      path: "/#what-do-you-need",
-      href: "/#what-do-you-need",
-      icon: Hammer,
-      label: "Build It",
-    },
-    {
-      path: "/browse-built",
-      icon: BookOpen,
-      label: "Browse Built",
-      primary: true,
-    },
-    {
       path: "/orders",
-      icon: Package,
+      icon: ShoppingBag,
       label: "Orders",
       badge: notifications.length > 0 ? notifications.length : undefined,
-    },
-    {
-      path: user ? "/profile" : "/auth",
-      icon: User,
-      label: user ? "Profile" : "Log In",
     },
   ];
 
   const isActive = (path: string, exact?: boolean) => {
     if (exact) return location === path;
     if (path === "/browse-built") return location.startsWith("/browse-built");
+    if (path === "/builders") return location.startsWith("/builder");
     if (path === "/orders") return location.startsWith("/orders");
-    if (path.startsWith("/#")) return false;
-    return location.startsWith(path);
+    return location === path;
   };
 
   return (
     <>
-      {/* Bottom Navigation Bar */}
       <div
         className={`fixed bottom-0 left-0 right-0 z-40 transition-transform duration-300 ${
           isVisible ? 'translate-y-0' : 'translate-y-full'
@@ -100,23 +89,19 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
               const Icon = item.icon;
               const active = isActive(item.path, item.exact);
 
-              const href = item.href ?? item.path;
-
               return (
                 <Link
                   key={index}
-                  href={href}
-                  className={`relative flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all duration-200 ${
-                    item.primary
-                      ? 'bg-primary text-white shadow-md scale-110'
-                      : active
+                  href={item.path}
+                  className={`relative flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all duration-200 min-w-[58px] ${
+                    active
                       ? 'bg-primary/10 text-primary'
                       : 'text-gray-500 hover:bg-gray-50'
-                  } ${item.primary ? 'min-w-[60px]' : 'min-w-[50px]'}`}
+                  }`}
                   data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                 >
                   <div className="relative">
-                    <Icon className={`${item.primary ? 'h-6 w-6' : 'h-5 w-5'}`} />
+                    <Icon className="h-5 w-5" />
                     {item.badge && (
                       <Badge
                         variant="destructive"
@@ -126,10 +111,8 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
                       </Badge>
                     )}
                   </div>
-                  <span className={`font-medium ${item.primary ? 'text-xs' : 'text-[10px]'}`}>
-                    {item.label}
-                  </span>
-                  {active && !item.primary && (
+                  <span className="text-[10px] font-medium">{item.label}</span>
+                  {active && (
                     <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 bg-primary rounded-full" />
                   )}
                 </Link>
@@ -139,10 +122,8 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
         </Card>
       </div>
 
-      {/* Bottom spacing to prevent content overlap */}
       <div className="h-20" />
 
-      {/* PWA Status Indicator */}
       {isPWA && (
         <div className="fixed top-2 right-2 z-30">
           <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300 text-xs">
@@ -154,7 +135,6 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
   );
 }
 
-// Mobile-optimized header for pages
 export function MobileHeader({
   title,
   showBack = true,
@@ -166,8 +146,6 @@ export function MobileHeader({
   actions?: React.ReactNode;
   className?: string;
 }) {
-  const [, setLocation] = useLocation();
-
   return (
     <div className={`sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200 ${className}`}>
       <div className="flex items-center justify-between px-4 py-3">
@@ -193,7 +171,6 @@ export function MobileHeader({
   );
 }
 
-// Mobile-optimized floating action button
 export function MobileFAB({
   onClick,
   icon: Icon,
