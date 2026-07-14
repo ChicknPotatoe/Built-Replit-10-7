@@ -1,6 +1,6 @@
 // Service Worker for Built In By For PWA
-const CACHE_NAME = 'builtin-pwa-v1';
-const OFFLINE_CACHE = 'builtin-offline-v1';
+const CACHE_NAME = 'builtin-pwa-v3';
+const OFFLINE_CACHE = 'builtin-offline-v3';
 
 // Resources to cache for offline use
 const STATIC_RESOURCES = [
