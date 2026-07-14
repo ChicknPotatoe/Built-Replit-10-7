@@ -48,14 +48,18 @@ interface Builder {
   specialties: string[];
   websiteUrl?: string;
   instagramUrl?: string;
+  facebookUrl?: string;
+  pinterestUrl?: string;
   tiktokUrl?: string;
   foundedYear?: number;
   maturity: string;
+  status?: string;
   verified: boolean;
   isActive: boolean;
   isDisabled?: boolean;
   disabledReason?: string;
   adminNotes?: string;
+  businessAddress?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -506,10 +510,11 @@ export default function AdminBuilders() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Zip Code</TableHead>
+                    <TableHead>ZIP / Location</TableHead>
                     <TableHead>Name</TableHead>
-                    <TableHead>Website</TableHead>
                     <TableHead>Instagram</TableHead>
+                    <TableHead>Facebook</TableHead>
+                    <TableHead>Pinterest</TableHead>
                     <TableHead>TikTok</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Controls</TableHead>
@@ -520,77 +525,65 @@ export default function AdminBuilders() {
                   {filteredBuilders.map((builder) => (
                     <TableRow key={builder.id} className={builder.isDisabled ? 'opacity-50' : ''}>
                       <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="h-3 w-3 text-muted-foreground" />
-                          {builder.zipCode}
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                          <div>
+                            <div>{builder.zipCode}</div>
+                            <div className="text-xs text-muted-foreground">{builder.location}</div>
+                          </div>
                         </div>
                       </TableCell>
                       
                       <TableCell>
                         <div>
                           <div className="font-medium">{builder.businessName}</div>
-                          <div className="text-sm text-muted-foreground">{builder.location}</div>
-                          {builder.foundedYear && (
-                            <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                              <Calendar className="h-3 w-3" />
-                              Est. {builder.foundedYear}
-                            </div>
+                          {builder.businessAddress && (
+                            <div className="text-xs text-muted-foreground mt-0.5">{builder.businessAddress}</div>
+                          )}
+                          {builder.status && builder.status !== 'verified' && (
+                            <Badge variant="outline" className="text-[10px] mt-1 capitalize">{builder.status}</Badge>
                           )}
                         </div>
                       </TableCell>
-                      
-                      <TableCell>
-                        {builder.websiteUrl ? (
-                          <a
-                            href={builder.websiteUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-blue-600 hover:text-blue-800"
-                            data-testid={`link-website-${builder.id}`}
-                          >
-                            <Chrome className="h-3 w-3" />
-                            Website
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </TableCell>
-                      
+
                       <TableCell>
                         {builder.instagramUrl ? (
-                          <a
-                            href={builder.instagramUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-pink-600 hover:text-pink-800"
-                            data-testid={`link-instagram-${builder.id}`}
-                          >
-                            <Instagram className="h-3 w-3" />
-                            Instagram
-                            <ExternalLink className="h-3 w-3" />
+                          <a href={builder.instagramUrl} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-pink-600 hover:text-pink-800 text-xs"
+                            data-testid={`link-instagram-${builder.id}`}>
+                            <Instagram className="h-3 w-3" />IG<ExternalLink className="h-2.5 w-2.5" />
                           </a>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
+                        ) : <span className="text-muted-foreground text-xs">—</span>}
                       </TableCell>
-                      
+
+                      <TableCell>
+                        {builder.facebookUrl ? (
+                          <a href={builder.facebookUrl} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs"
+                            data-testid={`link-facebook-${builder.id}`}>
+                            <Chrome className="h-3 w-3" />FB<ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ) : <span className="text-muted-foreground text-xs">—</span>}
+                      </TableCell>
+
+                      <TableCell>
+                        {builder.pinterestUrl ? (
+                          <a href={builder.pinterestUrl} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-red-500 hover:text-red-700 text-xs"
+                            data-testid={`link-pinterest-${builder.id}`}>
+                            <ExternalLink className="h-3 w-3" />Pin<ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ) : <span className="text-muted-foreground text-xs">—</span>}
+                      </TableCell>
+
                       <TableCell>
                         {builder.tiktokUrl ? (
-                          <a
-                            href={builder.tiktokUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-gray-700 hover:text-gray-900"
-                            data-testid={`link-tiktok-${builder.id}`}
-                          >
-                            <Zap className="h-3 w-3" />
-                            TikTok
-                            <ExternalLink className="h-3 w-3" />
+                          <a href={builder.tiktokUrl} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-gray-700 hover:text-gray-900 text-xs"
+                            data-testid={`link-tiktok-${builder.id}`}>
+                            <Zap className="h-3 w-3" />TT<ExternalLink className="h-2.5 w-2.5" />
                           </a>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
+                        ) : <span className="text-muted-foreground text-xs">—</span>}
                       </TableCell>
                       
                       <TableCell>

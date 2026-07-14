@@ -65,7 +65,9 @@ export const builders = pgTable("builders", {
   claimedAt: timestamp("claimed_at"),
   claimedBy: varchar("claimed_by", { length: 255 }).references(() => users.id),
   instagramUrl: varchar("instagram_url", { length: 500 }),
-  tiktokUrl: varchar("tiktok_url", { length: 500 }), // Added TikTok field
+  facebookUrl: varchar("facebook_url", { length: 500 }),
+  pinterestUrl: varchar("pinterest_url", { length: 500 }),
+  tiktokUrl: varchar("tiktok_url", { length: 500 }),
   foundedYear: integer("founded_year"),
   businessPhone: varchar("business_phone", { length: 50 }),
   businessAddress: varchar("business_address", { length: 500 }),
