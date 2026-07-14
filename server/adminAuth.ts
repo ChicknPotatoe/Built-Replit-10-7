@@ -22,6 +22,20 @@ declare global {
   }
 }
 
+export async function syncAdminPassword(): Promise<void> {
+  const hash = process.env.ADMIN_PASSWORD_HASH;
+  if (!hash) return;
+  try {
+    await pool.query(
+      `UPDATE admin_accounts SET password_hash = $1 WHERE email = 'admin@buildinbyfor.com'`,
+      [hash]
+    );
+    console.log("[admin] Password synced from ADMIN_PASSWORD_HASH env var");
+  } catch (e) {
+    console.error("[admin] Failed to sync password:", e);
+  }
+}
+
 export class AdminAuthService {
   private static readonly SESSION_DURATION = 24 * 60 * 60 * 1000;
   private static readonly SALT_ROUNDS = 12;

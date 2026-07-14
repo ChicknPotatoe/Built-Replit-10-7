@@ -41,3 +41,8 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_stripe:1.0.0", "javascript_database:1.0.0", "javascript_anthropic:1.0.0", "javascript_websocket:1.0.0", "javascript_log_in_with_replit:1.0.0", "javascript_auth_all_persistance:1.0.0", "javascript_sendgrid:1.0.0", "javascript_object_storage:1.0.0", "javascript_openai:1.0.0"]
+
+[userenv]
+
+[userenv.shared]
+ADMIN_PASSWORD_HASH = "$2b$12$pMftxTOr1iru6bLf3IuhgO8XqkwqKfg1jGcL/m1PFGp1gUO9WxE3i"
