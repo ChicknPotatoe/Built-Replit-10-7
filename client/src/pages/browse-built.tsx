@@ -1,235 +1,365 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { UnifiedHeader } from "@/components/unified-header";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { MapPin, Search, Star, ArrowRight, Hammer, Package, Share2 } from "lucide-react";
+import { MapPin, Search, X, Heart, Share2, ArrowRight, ChevronLeft, ChevronRight, Hammer, Package } from "lucide-react";
 import { Link } from "wouter";
 import { SaveButton } from "@/components/save-button";
 import { AuthGateModal } from "@/components/auth-gate-modal";
 import { useAuth } from "@/hooks/useAuth";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
-export default function BrowseBuilt() {
-  const [tab, setTab] = useState<"built" | "builders">("built");
-  const [zip, setZip] = useState("");
-  const [activeZip, setActiveZip] = useState("");
-  const [search, setSearch] = useState("");
+// ── Filter config ───────────────────────────────────────────────────────────
+const CATEGORY_FILTERS = [
+  "All", "Tables", "Seating", "Storage", "Beds", "Office", "Outdoor", "Kitchen",
+];
+const PRICE_FILTERS = [
+  { label: "Any Price", min: 0, max: Infinity },
+  { label: "Under $500", min: 0, max: 500 },
+  { label: "$500–$2K", min: 500, max: 2000 },
+  { label: "$2K–$5K", min: 2000, max: 5000 },
+  { label: "$5K+", min: 5000, max: Infinity },
+];
 
-  const { data: listings, isLoading: listingsLoading } = useQuery<any[]>({
-    queryKey: ["/api/marketplace/listings", activeZip],
-    enabled: true,
-  });
+// ── Detail bottom-sheet ─────────────────────────────────────────────────────
+function DetailSheet({ item, onClose }: { item: any; onClose: () => void }) {
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const [shareGate, setShareGate] = useState(false);
+  const { isAuthenticated } = useAuth();
 
-  const { data: builders, isLoading: buildersLoading } = useQuery<any[]>({
-    queryKey: ["/api/builders", activeZip, search],
-    enabled: true,
-  });
+  const photos: string[] = [item.imageUrl, ...(item.additionalImages || [])].filter(Boolean);
 
-  const handleSearch = () => {
-    setActiveZip(zip);
+  const handleShare = () => {
+    if (!isAuthenticated) { setShareGate(true); return; }
+    if (navigator.share) navigator.share({ title: item.title, url: window.location.href });
+    else navigator.clipboard.writeText(window.location.href);
   };
 
-  const filteredBuilders = builders?.filter((b) =>
-    search
-      ? b.businessName?.toLowerCase().includes(search.toLowerCase()) ||
-        b.bio?.toLowerCase().includes(search.toLowerCase())
-      : true
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="p-0 max-w-lg w-full rounded-2xl overflow-hidden">
+        {/* Photo carousel */}
+        <div className="relative bg-black aspect-[4/3]">
+          {photos.length > 0 ? (
+            <img src={photos[photoIdx]} alt={item.title} className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-gray-100">
+              <Package className="h-12 w-12 text-gray-300" />
+            </div>
+          )}
+
+          {photos.length > 1 && (
+            <>
+              <button
+                onClick={() => setPhotoIdx(i => (i - 1 + photos.length) % photos.length)}
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 bg-black/50 rounded-full flex items-center justify-center text-white"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setPhotoIdx(i => (i + 1) % photos.length)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 bg-black/50 rounded-full flex items-center justify-center text-white"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                {photos.map((_, i) => (
+                  <button key={i} onClick={() => setPhotoIdx(i)}
+                    className={`w-1.5 h-1.5 rounded-full transition-colors ${i === photoIdx ? 'bg-white' : 'bg-white/50'}`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          {/* Overlay badges */}
+          <div className="absolute top-3 left-3 flex gap-2">
+            <span className="bg-black/60 text-white text-[11px] px-2 py-0.5 rounded-full">
+              {item.itemType === 'portfolio_item' ? 'Built' : 'For Sale'}
+            </span>
+            {item.zipCode && (
+              <span className="bg-black/60 text-white text-[11px] px-2 py-0.5 rounded-full flex items-center gap-1">
+                <MapPin className="h-2.5 w-2.5" />{item.zipCode}
+              </span>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div className="absolute top-3 right-3 flex gap-2">
+            <button onClick={handleShare}
+              className="w-8 h-8 bg-black/50 rounded-full flex items-center justify-center text-white">
+              <Share2 className="h-3.5 w-3.5" />
+            </button>
+            <div onClick={e => { e.stopPropagation(); }}>
+              <SaveButton itemType={item.itemType} itemId={item.id} size="sm" />
+            </div>
+          </div>
+        </div>
+
+        {/* Info */}
+        <div className="p-5">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <h2 className="font-display text-lg text-neutral leading-tight">{item.title}</h2>
+              {item.builderName && (
+                <p className="text-xs text-gray-400 mt-0.5">by {item.builderName}</p>
+              )}
+            </div>
+            {item.price && (
+              <span className="text-primary font-semibold text-lg flex-shrink-0">
+                ${Number(item.price).toLocaleString()}
+              </span>
+            )}
+          </div>
+
+          {item.category && (
+            <span className="inline-block text-[11px] bg-gray-100 text-gray-500 px-2.5 py-0.5 rounded-full mb-3">
+              {item.category}
+            </span>
+          )}
+
+          {item.description && (
+            <p className="text-sm text-gray-500 leading-relaxed mb-5">{item.description}</p>
+          )}
+
+          <div className="flex gap-2">
+            {item.itemType === 'marketplace_listing' ? (
+              <Link href="/marketplace/browse" className="flex-1">
+                <button className="w-full py-2.5 bg-primary text-white text-sm rounded-xl font-medium hover:bg-primary/90 transition-colors">
+                  View listing
+                </button>
+              </Link>
+            ) : item.builderId ? (
+              <Link href={`/builder/${item.builderId}`} className="flex-1">
+                <button className="w-full py-2.5 bg-primary text-white text-sm rounded-xl font-medium hover:bg-primary/90 transition-colors">
+                  See builder
+                </button>
+              </Link>
+            ) : (
+              <Link href="/#what-do-you-need" className="flex-1">
+                <button className="w-full py-2.5 bg-primary text-white text-sm rounded-xl font-medium hover:bg-primary/90 transition-colors">
+                  Get it built
+                </button>
+              </Link>
+            )}
+            <button onClick={onClose}
+              className="px-4 py-2.5 border border-gray-200 text-gray-500 text-sm rounded-xl hover:bg-gray-50 transition-colors">
+              Close
+            </button>
+          </div>
+        </div>
+        <AuthGateModal open={shareGate} onClose={() => setShareGate(false)} action="share" />
+      </DialogContent>
+    </Dialog>
   );
+}
+
+// ── Single grid tile ────────────────────────────────────────────────────────
+function GridTile({ item, onClick }: { item: any; onClick: () => void }) {
+  const hasPrice = item.price && Number(item.price) > 0;
 
   return (
-    <div className="min-h-screen bg-white">
-      <UnifiedHeader />
+    <div
+      onClick={onClick}
+      className="relative overflow-hidden cursor-pointer group break-inside-avoid mb-0.5"
+      style={{ display: 'block' }}
+    >
+      {item.imageUrl ? (
+        <img
+          src={item.imageUrl}
+          alt={item.title}
+          className="w-full object-cover block transition-transform duration-300 group-hover:scale-105"
+          loading="lazy"
+          style={{ display: 'block' }}
+        />
+      ) : (
+        <div className="w-full aspect-square bg-gray-100 flex items-center justify-center">
+          <Package className="h-8 w-8 text-gray-300" />
+        </div>
+      )}
 
-      {/* Header */}
-      <div className="border-b border-gray-100 bg-white">
-        <div className="max-w-5xl mx-auto px-6 py-10">
-          <p className="text-xs tracking-widest uppercase text-gray-400 mb-2">Explore</p>
-          <h1 className="text-3xl md:text-4xl font-display text-neutral mb-6">Browse Built</h1>
-
-          {/* Tabs */}
-          <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit mb-6">
-            <button
-              onClick={() => setTab("built")}
-              className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${
-                tab === "built"
-                  ? "bg-white text-neutral shadow-sm"
-                  : "text-gray-500 hover:text-neutral"
-              }`}
-            >
-              <Package className="h-4 w-4 inline mr-1.5 -mt-0.5" />
-              Already Built
-            </button>
-            <button
-              onClick={() => setTab("builders")}
-              className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${
-                tab === "builders"
-                  ? "bg-white text-neutral shadow-sm"
-                  : "text-gray-500 hover:text-neutral"
-              }`}
-            >
-              <Hammer className="h-4 w-4 inline mr-1.5 -mt-0.5" />
-              Find a Builder
-            </button>
-          </div>
-
-          {/* Search bar */}
-          <div className="flex gap-2 max-w-md">
-            <div className="relative flex-1">
-              <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="ZIP code"
-                value={zip}
-                onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                className="pl-9 rounded-xl border-gray-200 bg-gray-50"
-                maxLength={5}
-              />
-            </div>
-            {tab === "builders" && (
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  placeholder="Search builders…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9 rounded-xl border-gray-200 bg-gray-50"
-                />
-              </div>
-            )}
-            <Button onClick={handleSearch} className="rounded-xl bg-primary hover:bg-primary/90 text-white px-5">
-              Search
-            </Button>
-          </div>
+      {/* Bottom overlay with ZIP + price */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+      <div className="absolute bottom-0 left-0 right-0 p-2 translate-y-full group-hover:translate-y-0 transition-transform duration-200">
+        <p className="text-white text-[11px] font-medium leading-tight line-clamp-1">{item.title}</p>
+        <div className="flex items-center gap-1.5 mt-0.5">
+          {item.zipCode && (
+            <span className="text-white/80 text-[10px] flex items-center gap-0.5">
+              <MapPin className="h-2.5 w-2.5" />{item.zipCode}
+            </span>
+          )}
+          {hasPrice && (
+            <span className="text-white/80 text-[10px]">· ${Number(item.price).toLocaleString()}</span>
+          )}
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-6 py-10">
-
-        {/* Already Built tab */}
-        {tab === "built" && (
-          <>
-            {listingsLoading && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-                {[...Array(6)].map((_, i) => (
-                  <div key={i} className="rounded-2xl bg-gray-100 h-64 animate-pulse" />
-                ))}
-              </div>
-            )}
-
-            {!listingsLoading && (!listings || listings.length === 0) && (
-              <div className="text-center py-20">
-                <Package className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                <p className="text-gray-500 text-sm">No listings found in this area yet.</p>
-                <p className="text-gray-400 text-xs mt-1">Try a different ZIP or check back soon.</p>
-              </div>
-            )}
-
-            {!listingsLoading && listings && listings.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-                {listings.map((listing: any) => (
-                  <Link key={listing.id} href={`/marketplace/browse`}>
-                    <div className="group rounded-2xl border border-gray-100 overflow-hidden hover:shadow-md transition-shadow cursor-pointer">
-                      <div className="relative">
-                        {listing.imageUrl ? (
-                          <img src={listing.imageUrl} alt={listing.title} className="w-full h-44 object-cover" />
-                        ) : (
-                          <div className="w-full h-44 bg-gray-100 flex items-center justify-center">
-                            <Package className="h-8 w-8 text-gray-300" />
-                          </div>
-                        )}
-                        <div className="absolute top-2 right-2">
-                          <SaveButton itemType="marketplace_listing" itemId={listing.id} size="sm" />
-                        </div>
-                      </div>
-                      <div className="p-4">
-                        <h3 className="font-medium text-neutral text-sm mb-1 line-clamp-1">{listing.title}</h3>
-                        <p className="text-xs text-gray-500 mb-2 line-clamp-2">{listing.description}</p>
-                        <div className="flex items-center justify-between">
-                          <span className="text-primary font-semibold text-sm">
-                            {listing.price ? `$${Number(listing.price).toLocaleString()}` : 'Contact for price'}
-                          </span>
-                          <ArrowRight className="h-4 w-4 text-gray-400 group-hover:text-primary transition-colors" />
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            <div className="text-center mt-8">
-              <Link href="/marketplace/browse">
-                <Button variant="outline" className="rounded-xl border-gray-200 text-gray-600 hover:text-neutral">
-                  View full marketplace <ArrowRight className="h-4 w-4 ml-1.5" />
-                </Button>
-              </Link>
-            </div>
-          </>
+      {/* Always-visible badges for ZIP + price */}
+      <div className="absolute bottom-1.5 left-1.5 flex flex-wrap gap-1 pointer-events-none">
+        {item.zipCode && (
+          <span className="bg-black/55 text-white text-[9px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5 group-hover:opacity-0 transition-opacity">
+            <MapPin className="h-2 w-2" />{item.zipCode}
+          </span>
         )}
-
-        {/* Find a Builder tab */}
-        {tab === "builders" && (
-          <>
-            {buildersLoading && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-                {[...Array(6)].map((_, i) => (
-                  <div key={i} className="rounded-2xl bg-gray-100 h-48 animate-pulse" />
-                ))}
-              </div>
-            )}
-
-            {!buildersLoading && (!filteredBuilders || filteredBuilders.length === 0) && (
-              <div className="text-center py-20">
-                <Hammer className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                <p className="text-gray-500 text-sm">No builders found in this area.</p>
-                <p className="text-gray-400 text-xs mt-1">Try a different ZIP or search term.</p>
-              </div>
-            )}
-
-            {!buildersLoading && filteredBuilders && filteredBuilders.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-                {filteredBuilders.map((builder: any) => (
-                  <Link key={builder.id} href={`/builder/${builder.id}`}>
-                    <div className="group rounded-2xl border border-gray-100 p-5 hover:shadow-md transition-shadow cursor-pointer">
-                      <div className="flex items-center gap-3 mb-3">
-                        {builder.profileImageUrl ? (
-                          <img src={builder.profileImageUrl} alt={builder.businessName} className="w-10 h-10 rounded-full object-cover" />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                            <Hammer className="h-5 w-5 text-primary" />
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-medium text-neutral text-sm truncate">{builder.businessName}</h3>
-                          {builder.location && (
-                            <p className="text-xs text-gray-400 flex items-center gap-1">
-                              <MapPin className="h-3 w-3" />{builder.location}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      {builder.bio && (
-                        <p className="text-xs text-gray-500 line-clamp-2 mb-3">{builder.bio}</p>
-                      )}
-                      <div className="flex items-center justify-between">
-                        {builder.rating ? (
-                          <div className="flex items-center gap-1">
-                            <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
-                            <span className="text-xs text-gray-600">{Number(builder.rating).toFixed(1)}</span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-gray-400">New builder</span>
-                        )}
-                        <ArrowRight className="h-4 w-4 text-gray-400 group-hover:text-primary transition-colors" />
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </>
+        {hasPrice && (
+          <span className="bg-black/55 text-white text-[9px] px-1.5 py-0.5 rounded-full group-hover:opacity-0 transition-opacity">
+            ${Number(item.price).toLocaleString()}
+          </span>
         )}
       </div>
+
+      {/* Heart top-right — always visible */}
+      <div className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+        onClick={e => e.stopPropagation()}>
+        <SaveButton itemType={item.itemType} itemId={item.id} size="sm" />
+      </div>
+    </div>
+  );
+}
+
+// ── Main page ───────────────────────────────────────────────────────────────
+export default function BrowseBuilt() {
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [activePriceIdx, setActivePriceIdx] = useState(0);
+  const [searchZip, setSearchZip] = useState("");
+  const [zipFilter, setZipFilter] = useState("");
+  const [selected, setSelected] = useState<any | null>(null);
+
+  const { data: items = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/discover"],
+    queryFn: () => fetch("/api/discover?limit=80").then(r => r.json()),
+    staleTime: 60000,
+  });
+
+  const priceRange = PRICE_FILTERS[activePriceIdx];
+
+  const filtered = useMemo(() => {
+    return items.filter(item => {
+      if (activeCategory !== "All") {
+        const cat = (item.category || "").toLowerCase();
+        const filter = activeCategory.toLowerCase();
+        // fuzzy match — e.g. "Seating" matches "chairs", "sofa", "bench"
+        const catMap: Record<string, string[]> = {
+          tables: ["table", "desk", "dining", "coffee"],
+          seating: ["chair", "sofa", "bench", "stool", "seat", "couch"],
+          storage: ["shelf", "shelving", "cabinet", "storage", "bookcase", "wardrobe", "dresser"],
+          beds: ["bed", "headboard", "bedroom"],
+          office: ["office", "desk", "workspace"],
+          outdoor: ["outdoor", "patio", "garden", "exterior"],
+          kitchen: ["kitchen", "island", "butcher"],
+        };
+        const synonyms = catMap[filter] || [filter];
+        if (!synonyms.some(s => cat.includes(s))) return false;
+      }
+      if (zipFilter && item.zipCode && !item.zipCode.startsWith(zipFilter)) return false;
+      const price = Number(item.price) || 0;
+      if (item.itemType === 'marketplace_listing') {
+        if (price < priceRange.min || price > priceRange.max) return false;
+      }
+      return true;
+    });
+  }, [items, activeCategory, activePriceIdx, zipFilter, priceRange]);
+
+  return (
+    <div className="min-h-screen bg-black">
+      <UnifiedHeader />
+
+      {/* Sticky filter bar */}
+      <div className="sticky top-0 z-30 bg-black/95 backdrop-blur-md border-b border-white/10">
+        {/* ZIP search */}
+        <div className="flex items-center gap-2 px-3 pt-3 pb-2">
+          <div className="relative flex-1 max-w-xs">
+            <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+            <input
+              placeholder="Filter by ZIP…"
+              value={searchZip}
+              onChange={e => {
+                const v = e.target.value.replace(/\D/, '').slice(0, 5);
+                setSearchZip(v);
+                if (v.length === 0 || v.length === 5) setZipFilter(v);
+              }}
+              className="w-full bg-white/10 text-white placeholder:text-gray-500 text-sm rounded-full pl-8 pr-8 py-1.5 outline-none focus:ring-1 focus:ring-white/30"
+            />
+            {searchZip && (
+              <button onClick={() => { setSearchZip(""); setZipFilter(""); }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <span className="text-gray-500 text-xs">{filtered.length} items</span>
+        </div>
+
+        {/* Category chips */}
+        <div className="flex gap-2 px-3 pb-2 overflow-x-auto scrollbar-none">
+          {CATEGORY_FILTERS.map(cat => (
+            <button
+              key={cat}
+              onClick={() => setActiveCategory(cat)}
+              className={`flex-shrink-0 text-xs px-3 py-1 rounded-full border transition-colors ${
+                activeCategory === cat
+                  ? 'bg-white text-black border-white font-medium'
+                  : 'bg-transparent text-gray-300 border-white/20 hover:border-white/50'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {/* Price chips */}
+        <div className="flex gap-2 px-3 pb-3 overflow-x-auto scrollbar-none">
+          {PRICE_FILTERS.map((pf, idx) => (
+            <button
+              key={pf.label}
+              onClick={() => setActivePriceIdx(idx)}
+              className={`flex-shrink-0 text-[11px] px-2.5 py-0.5 rounded-full border transition-colors ${
+                activePriceIdx === idx
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-transparent text-gray-400 border-white/15 hover:border-white/40'
+              }`}
+            >
+              {pf.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Masonry grid */}
+      {isLoading ? (
+        <div className="columns-2 sm:columns-3 gap-0.5 p-0.5">
+          {[...Array(12)].map((_, i) => (
+            <div
+              key={i}
+              className="break-inside-avoid mb-0.5 bg-gray-800 animate-pulse"
+              style={{ height: `${[180, 240, 200, 160, 280, 220][i % 6]}px` }}
+            />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-24 text-center px-6">
+          <Package className="h-10 w-10 text-gray-600 mb-3" />
+          <p className="text-gray-400 text-sm">No pieces match these filters.</p>
+          <button
+            onClick={() => { setActiveCategory("All"); setActivePriceIdx(0); setSearchZip(""); setZipFilter(""); }}
+            className="mt-4 text-xs text-primary hover:underline"
+          >
+            Clear all filters
+          </button>
+        </div>
+      ) : (
+        <div className="columns-2 sm:columns-3 gap-0.5 p-0.5">
+          {filtered.map(item => (
+            <GridTile
+              key={`${item.itemType}-${item.id}`}
+              item={item}
+              onClick={() => setSelected(item)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Detail sheet */}
+      {selected && <DetailSheet item={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }

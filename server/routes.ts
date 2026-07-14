@@ -522,11 +522,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Public discover feed — portfolio items + marketplace listings with photos
   app.get('/api/discover', async (req: any, res) => {
     try {
-      const limit = Math.min(Number(req.query.limit) || 12, 30);
+      const limit = Math.min(Number(req.query.limit) || 50, 100);
       const portfolioResult = await pool.query(
         `SELECT pi.id, pi.title, pi.description, pi.image_url as "imageUrl",
                 pi.additional_images as "additionalImages", pi.category,
-                b.business_name as "builderName", 'portfolio_item' as "itemType", null as price
+                b.business_name as "builderName", b.zip_code as "zipCode",
+                'portfolio_item' as "itemType", null::numeric as price,
+                b.id as "builderId"
          FROM portfolio_items pi
          JOIN builders b ON b.id = pi.builder_id
          WHERE pi.image_url IS NOT NULL AND pi.image_url != ''
@@ -537,8 +539,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         `SELECT id, title, description,
                 images[1] as "imageUrl",
                 images as "additionalImages",
-                category, null as "builderName",
-                'marketplace_listing' as "itemType", asking_price as price
+                category, null as "builderName", zip_code as "zipCode",
+                'marketplace_listing' as "itemType", asking_price as price,
+                null::int as "builderId"
          FROM marketplace_listings
          WHERE images IS NOT NULL AND cardinality(images) > 0
          ORDER BY id DESC LIMIT $1`,
