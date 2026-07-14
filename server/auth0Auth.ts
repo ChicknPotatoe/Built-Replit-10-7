@@ -21,7 +21,7 @@ export function setupAuth0Auth(app: Express) {
     issuerBaseURL: formattedIssuerURL,
     routes: {
       login: '/api/login',
-      callback: '/api/auth0-server-callback',
+      callback: '/api/callback',
       logout: '/api/logout'
     }
   };
@@ -73,7 +73,7 @@ export function setupAuth0Auth(app: Express) {
   // Custom login route
   app.get('/api/login', (req, res) => {
     res.oidc.login({
-      returnTo: req.query.returnTo as string || '/'
+      returnTo: req.query.returnTo as string || '/dashboard'
     });
   });
 }

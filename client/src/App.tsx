@@ -4,7 +4,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SitePasswordGuard } from "@/components/site-password-guard";
-import { Auth0Provider } from "@auth0/auth0-react";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
@@ -135,7 +134,6 @@ function Router() {
 
       {/* Auth — single canonical /auth; all legacy paths redirect */}
       <Route path="/auth" component={AuthPage} />
-      <Route path="/callback" component={AuthPage} />
       <Route path="/login">
         {() => <Redirect to="/auth" />}
       </Route>
@@ -167,22 +165,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <SitePasswordGuard>
-        <Auth0Provider
-          domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
-          clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
-          authorizationParams={{
-            redirect_uri: window.location.origin + "/callback"
-          }}
-        >
-          <TooltipProvider>
-            <Toaster />
-            <div className="relative">
-              <Router />
-              <MobileNavigation />
-              <PWAInstaller />
-            </div>
-          </TooltipProvider>
-        </Auth0Provider>
+        <TooltipProvider>
+          <Toaster />
+          <div className="relative">
+            <Router />
+            <MobileNavigation />
+            <PWAInstaller />
+          </div>
+        </TooltipProvider>
       </SitePasswordGuard>
     </QueryClientProvider>
   );
