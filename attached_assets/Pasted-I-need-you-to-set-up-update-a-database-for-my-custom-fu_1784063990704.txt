@@ -1,0 +1,252 @@
+I need you to set up/update a database for my custom furniture builder platform ("Built In By For, Inc."). Create three tables with this exact schema, then seed them with the CSV data below. If tables already exist, ALTER them to add any missing columns (business_type, notes) rather than dropping data — then upsert on `name` + `city` + `state` to avoid duplicates.
+
+=== SCHEMA ===
+
+TABLE: builders
+Columns: id (auto), name (text), street_address (text, nullable), city (text), state (text), zip (text, nullable), region (text), instagram (text, nullable), facebook (text, nullable), pinterest (text, nullable), tiktok (text, nullable), business_type (text), maturity (text), source_status (text), notes (text, nullable)
+
+TABLE: ethan_builders
+Same columns as `builders`, representing THE BUILD with ETHAN's verified/rebuilt community list.
+
+TABLE: building_locations
+Columns: id (auto), name (text), street_address (text, nullable), city (text), state (text), zip (text, nullable), region (text), website (text, nullable), instagram (text, nullable), facebook (text, nullable), pinterest (text, nullable), tiktok (text, nullable), location_type (text), programs (text, nullable), business_type (text), notes (text), maturity (text)
+
+REGIONS enum: Northeast, Southeast, Midwest, West Coast, Southwest, Alaska/Hawaii, International, Unknown
+MATURITY enum: Hobbyist, Amateur, Professional, Expert
+BUSINESS_TYPE enum: Solo Builder, Small Shop (2-9), Custom Furniture Business, Retailer/Gallery, School/Training, Makerspace, Influencer/Content Creator
+SOURCE_STATUS values (builders/ethan_builders only): Existing, Verified, New, New-Resolved, New-Flag, Confirmed, Confirmed-Partial, Confirmed-Defunct, Not-Confirmed
+
+Build a simple geolocation-ready view: for any row with street_address + city + state + zip all non-null, it should be flagged as `geocodable = true` (add this as a computed column or view).
+
+=== TABLE 1: builders (main list) ===
+Import this CSV into the `builders` table:
+
+name,street_address,city,state,zip,region,instagram,facebook,pinterest,tiktok,business_type,maturity,source_status,notes
+Mark Jupiter,191 Plymouth St,Brooklyn,NY,11201,Northeast,https://www.instagram.com/markjupiterdumbo/,https://www.facebook.com/MARKJUPITERDUMBO,,,Custom Furniture Business,Expert,Verified,"DUMBO showroom + workshop. Also confirmed podcast guest of THE BUILD with ETHAN (Ep. 010) — cross-reference ethan_builders table, do not duplicate."
+Vermont Woods Studios,538 Huckle Hill Rd,Vernon,VT,05354,Northeast,https://www.instagram.com/vermontwoodsstudios/,https://www.facebook.com/VermontWoodsStudios,,,Retailer/Gallery,Professional,Verified,"12 employees per BBB. Stonehurst showroom on 109 acres. Retails/represents many independent VT makers rather than being a single workshop."
+Hardwood Artisans,21405 Business Ct,Elkwood,VA,22718,Southeast,https://www.instagram.com/hardwoodartisans/,https://www.facebook.com/HardwoodArtisans/,,,Custom Furniture Business,Expert,Existing,
+Woodcraft Furniture Co.,1065 Reading Road Unit A,Mason,OH,45040,Midwest,https://instagram.com/woodcraftfurnitureonline,https://www.facebook.com/woodcraftmason/,,,Custom Furniture Business,Expert,Existing,
+Center of the World Woodshop,4102 Hanover Rd P.O. Box 105,New Troy,MI,49119,Midwest,,https://www.facebook.com/CenterOfTheWorldWood/,,,Small Shop (2-9),Expert,Existing,
+Iron Timbers,98 S Maple St,Osgood,IN,47037,Midwest,https://instagram.com/irontimbers,https://facebook.com/itimbers,,,Small Shop (2-9),Professional,Existing,
+Rob's Kentucky Woodshop,732-C Lyndon Lane,Louisville,KY,40222,Southeast,,,,,Solo Builder,Amateur,Existing,
+Square Nail Chicago,2535 W Armitage Ave,Chicago,IL,60647,Midwest,https://instagram.com/squarenailchicago,,,,Small Shop (2-9),Professional,Existing,
+Cannon Custom Woodworking,,Bethel,OH,,Midwest,,,,,Solo Builder,Amateur,Existing,
+Kase Custom,,Mesa,AZ,85210,Southwest,https://www.instagram.com/kase_custom/,https://www.facebook.com/kasecustom/,,,Small Shop (2-9),Professional,Existing,
+West Barnet Woodworks,,West Barnet,VT,,Northeast,,https://www.facebook.com/westbarnetwoodworks/,,,Solo Builder,Amateur,Existing,
+BostonWood Furniture,,Boston,MA,,Northeast,https://www.instagram.com/bostonwoodfurniture/,,,,Small Shop (2-9),Professional,Existing,
+Rockledge Farm Woodworks,58 Ascutney Basin Road,Weathersfield,VT,05062,Northeast,,,,,Solo Builder,Amateur,Existing,
+Cold River Furniture,,New Hampshire,NH,,Northeast,,,,,Small Shop (2-9),Professional,Existing,
+Owain Harris Furniture,,New Hampshire,NH,,Northeast,,,,,Solo Builder,Professional,Verified,"Also teaches Advanced Furniture Studio at Center for Furniture Craftsmanship — cross-reference building_locations."
+New Hampshire Accents,,Hampton,NH,,Northeast,,,,,Solo Builder,Amateur,Existing,
+Cookeville Woodworking,,Corinth,VT,,Northeast,,,,,Solo Builder,Amateur,Existing,
+Designable Makes,,Connecticut,CT,,Northeast,https://www.instagram.com/designablemakes/,,,,Small Shop (2-9),Professional,Existing,
+Planeta Woodworking,,Durham,CT,,Northeast,,,,,Small Shop (2-9),Professional,Existing,
+Cherry Brook Woodworks,,Connecticut,CT,,Northeast,,,,,Solo Builder,Amateur,Existing,
+Salisbury Artisans,,Northwest Connecticut,CT,,Northeast,,,,,Small Shop (2-9),Professional,Existing,
+The Factory Workers,,Collingswood,NJ,,Northeast,,,,,Solo Builder,Amateur,Existing,
+Wood Touch LLC,12 Maple Ave Building D,Pine Brook,NJ,07058,Northeast,https://www.instagram.com/woodtouchus/,https://www.facebook.com/Woodtouchus/,,,Small Shop (2-9),Professional,Existing,
+Made By Muermanns,,New Jersey,NJ,,Northeast,,,,,Solo Builder,Amateur,Existing,
+Bicyclette Furniture,,Brunswick,ME,04011,Northeast,https://www.instagram.com/_bicyclette,,https://www.pinterest.com/bicyclettefurniture/,,Small Shop (2-9),Professional,Existing,
+Kevin Rodel Furniture,14 Maine Street,Brunswick,ME,04011,Northeast,,,,,Solo Builder,Professional,Existing,
+Nick Benton Woodworks,,Doylestown,PA,18901,Northeast,https://www.instagram.com/wood_repurposed,,,,Solo Builder,Amateur,Existing,
+Tiny Woodshop,,Brooklyn,NY,11201,Northeast,https://www.instagram.com/tiny_woodshop,,,,Solo Builder,Professional,Existing,
+North Standard,,Philadelphia,PA,19130,Northeast,https://www.instagram.com/northstandardphl,,,,Small Shop (2-9),Professional,Existing,
+Zack Deluca,,Philadelphia,PA,19130,Northeast,,,,,Solo Builder,Amateur,Existing,
+Emmor Works,1 Coleman Ct Unit E,Vincentown,NJ,08088,Northeast,https://www.instagram.com/EmmorWorks/,,,,Small Shop (2-9),Professional,Existing,
+Country Lane Furniture,10 Nathan Lane,Annville,PA,17003,Northeast,https://www.instagram.com/countrylanefurniture/,https://www.facebook.com/clfstore/,https://www.pinterest.com/clfstore/,,Custom Furniture Business,Expert,Existing,
+Bayne Custom Woodworking,,Mt. Juliet,TN,,Southeast,,,,,Small Shop (2-9),Professional,Verified,"Also confirmed THE BUILD with ETHAN connection candidate — verify against ethan_builders table."
+S&S Woodworking,,Nashville,TN,,Southeast,,,,,Small Shop (2-9),Professional,Verified,
+Built by Stevie,,East Nashville,TN,,Southeast,https://www.instagram.com/builtbystevie,,,,Solo Builder,Professional,Verified,
+Cut Twice Woodworks,,Nashville,TN,,Southeast,,,,https://www.tiktok.com/@cuttwicewood,Small Shop (2-9),Professional,New,"Strong TikTok/short-form presence."
+Southern Maple Co.,,Nashville,TN,,Southeast,https://www.instagram.com/southernmapleco,,,,Solo Builder,Amateur,New,"Owner Randy; furniture + cabinets."
+Railyard Studios,,Nashville,TN,,Southeast,,,,,Small Shop (2-9),Professional,New,"Reclaimed railroad steel + hardwood; artisan/craftsman furniture."
+Tennessee Woodworks,,Nashville,TN,,Southeast,,,,,Small Shop (2-9),Professional,New,"Farmhouse-style solid-oak tables; build-your-own custom shop; owner Eddie Zingleman is blind."
+Holz Wood Shop,,Miami,FL,,Southeast,https://www.instagram.com/holzwoodshop/,,,,Small Shop (2-9),Professional,Existing,
+Sallie Plumley Studio,,Richmond,VA,,Southeast,,,,,Solo Builder,Professional,Existing,
+Bully Woodworking,,Virginia,VA,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Iron Oak,,Richmond,VA,,Southeast,,,,,Solo Builder,Amateur,Existing,
+Alicia Dietz Studios,,Richmond,VA,,Southeast,,,,,Solo Builder,Expert,Existing,
+Daniel Rickey Furniture,,Richmond,VA,,Southeast,,,,,Solo Builder,Professional,Existing,
+Quality Woodworking,,Richmond,VA,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Charleston Furniture Maker,,Charleston,SC,,Southeast,,,,,Solo Builder,Amateur,Existing,
+Landrum Tables,,Charleston,SC,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Custom Woodcrafter,,South Carolina,SC,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Jaworski Woodworks,,Charleston,SC,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+McLaughlin Woodworks,,Baltimore,MD,,Southeast,,,,,Solo Builder,Amateur,Existing,
+Smith Custom Woodworks,,Baltimore,MD,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Anything Wood & Metal,,Baltimore,MD,,Southeast,https://www.instagram.com/anythingwoodandmetal/,,,,Small Shop (2-9),Professional,Existing,
+Alabama Sawyer,,Birmingham,AL,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Robin Wade Furniture,,Alabama,AL,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Cowbridge Furniture,,Charlotte,NC,28203,Southeast,,,,,Custom Furniture Business,Expert,Existing,
+Georgia Artisan,,Georgia,GA,,Southeast,,,,,Solo Builder,Amateur,Existing,
+Custom By Marius,,Atlanta,GA,,Southeast,,,,,Solo Builder,Amateur,Existing,
+Woodbee Woodworks,,Atlanta,GA,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Skylar Morgan Furniture,,Atlanta,GA,,Southeast,,,,,Custom Furniture Business,Expert,Existing,
+Guice Wood Works,122 Halstead Rd,Ocean Springs,MS,39564,Southeast,https://www.instagram.com/guicewoodworks,,,,Small Shop (2-9),Professional,Existing,
+Reclaimed Reserve,,Danville,KY,,Southeast,,,,,Small Shop (2-9),Professional,Existing,
+Chamfer Woodworking,,,,,Unknown,,,,,Solo Builder,Amateur,New-Resolved,"Resolves the previously flagged 'Chamfer Creations' entry. Site: chamfer.us. Hobbyist-turned-seller, modest portfolio. Fill address/IG on next pass."
+Archer Furniture,,Chicago,IL,,Midwest,https://www.instagram.com/archerfurnitureco/,,,,Small Shop (2-9),Professional,Existing,
+What WE Make,,Algonquin,IL,,Midwest,https://www.instagram.com/whatwemake,,,,Small Shop (2-9),Professional,Existing,
+BARN XO,800 US Hwy 45,Mundelein,IL,60060,Midwest,,,,,Custom Furniture Business,Expert,Existing,"Family business since 2013; 15,000 sq ft showroom."
+Stine Woodworking,,Dow,IL,,Midwest,,https://www.facebook.com/davidstinefurniture/,https://www.pinterest.com/davidstinefurniture/,,Custom Furniture Business,Expert,Existing,"Featured in Architectural Digest. 500-acre family land."
+Hunt & Noyer Furniture,,Michigan,MI,,Midwest,,,,,Small Shop (2-9),Professional,Existing,
+Workshop Detroit,,Detroit,MI,,Midwest,,,,,Small Shop (2-9),Professional,Existing,"CONFIRMED as a furniture MAKER (reclaimed wood), not an educational center — do not confuse with a 'workshop' school listing."
+Columbus Furniture Co.,,Columbus,OH,,Midwest,,,,,Solo Builder,Amateur,Existing,
+Edgework Creative,,Columbus,OH,,Midwest,,,,,Small Shop (2-9),Professional,Existing,
+Urban Timber,,Columbus,OH,,Midwest,,,,,Small Shop (2-9),Professional,Existing,
+Table Bar,,Cincinnati,OH,45202,Midwest,https://www.instagram.com/tablebarco,,,,Small Shop (2-9),Professional,Existing,
+Four Fields Furniture,,West St Paul,MN,,Midwest,,,,,Solo Builder,Amateur,Existing,
+Willie Willette Works,,Minneapolis,MN,,Midwest,https://www.instagram.com/williewilletteworks/,,,,Small Shop (2-9),Professional,Existing,
+Wood From the Hood,,Minneapolis,MN,,Midwest,,,,,Small Shop (2-9),Professional,Existing,
+Sustar Woodworks,,Milwaukee,WI,,Midwest,,,,,Solo Builder,Amateur,Existing,
+The Wood Cycle,,Oregon,WI,,Midwest,,,,,Small Shop (2-9),Professional,Existing,
+Aronson Woodworks,,Iowa,IA,,Midwest,,,,,Custom Furniture Business,Expert,Existing,
+515 Customized Woodworks,,Pleasant Hill,IA,,Midwest,,,,,Solo Builder,Amateur,Existing,
+Unruh Furniture,,Kansas City,MO,,Midwest,https://www.instagram.com/unruhfurniture/,,,,Custom Furniture Business,Expert,Existing,
+Beyond Makers,,Indiana,IN,,Midwest,,,,,Small Shop (2-9),Professional,Existing,
+KDA Furniture,7702 Bluffton Rd,Fort Wayne,IN,46809,Midwest,https://www.instagram.com/kda_furniture/,,,,Custom Furniture Business,Expert,Existing,"44 years in business; 15+ employees; commercial furniture for educational/medical/corporate. FLAG: may exceed pure-custom target profile."
+Lambright Comfort Chairs,1150 S 700 W,Topeka,IN,46571,Midwest,,https://www.facebook.com/profile.php?id=1204763936242486,,,Small Shop (2-9),Professional,Existing,"Amish-crafted RV furniture specialist."
+Camber Woodworking,,,,,Unknown,,,,,Small Shop (2-9),Professional,New-Resolved,"Resolves the previously flagged 'Cember Woodworking' entry (likely misspelling). Active Danish/mid-century modern hardwood furniture maker. Region/address TBD — confirm with data owner before treating as certain."
+Parkman Woodworks,,Los Angeles,CA,,West Coast,https://www.instagram.com/parkmanwoodworks/,,,,Custom Furniture Business,Expert,Verified,"100-year-old LA workshop; urban-salvage slabs; in-house team."
+Offerman Woodshop,,Los Angeles,CA,,West Coast,https://www.instagram.com/offermanwoodshop,,,,Custom Furniture Business,Expert,Verified,"490K IG followers. Collective of woodworkers led by Nick Offerman, based in East LA. Also runs Allied Woodshop teaching partnership — cross-reference building_locations."
+Kiwi Wood Shop,,San Diego,CA,,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+Eric Christopher Art,5325 Gravenstein Hwy N,Sebastopol,CA,95472,West Coast,https://www.instagram.com/ericchristopherart/,https://www.facebook.com/ericchristopherart/,https://www.pinterest.com/lumberstoreca/,,Small Shop (2-9),Professional,Existing,
+Neil Woodworking,,Boulder Creek,CA,,West Coast,,,,,Small Shop (2-9),Professional,Existing,"Combines traditional joinery with CNC precision; also digital lutherie."
+AE Wood Products,32765 Hilltop Blvd,Running Springs,CA,92382,West Coast,https://www.instagram.com/aewoodproducts/,https://www.facebook.com/AEWoodProducts/,,,Small Shop (2-9),Professional,Existing,"On-site sawmill and kiln."
+Funky Furniture,5391 College Avenue,Oakland,CA,94618,West Coast,https://www.instagram.com/funkyfurnituresf/,https://www.facebook.com/funkyfurnituresf/,,,Small Shop (2-9),Professional,Existing,"24+ years established; eco-friendly, flame-retardant-free furniture."
+Built for Keeps,,Seattle,WA,,West Coast,,,,,Custom Furniture Business,Expert,Existing,"FSC-certified materials; trade program for designers. Founded 2017-2018."
+Milbourn Woodworks,,Portland,OR,,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+16th Workshop,,Seattle,WA,,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+Hammer and Hand,1020 SE Harrison Street,Portland,OR,97214,West Coast,https://www.instagram.com/hammerandhandbuilds,https://www.facebook.com/HammerAndHand,,,Custom Furniture Business,Expert,Existing,
+Hein's Wood Werk,1110 Centennial Blvd,Bend,OR,97702,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+Crafthammer Designs,,Seattle,WA,98104,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+The Seamstress & Carpenter,,Seattle,WA,98104,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+Terra-Steel,63004 18th St Ste 101,Bend,OR,97701,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+Castellano Furniture,220 N Columbia Blvd,Portland,OR,97217,West Coast,,,,,Custom Furniture Business,Expert,Existing,
+Elpis & Wood,,Seattle,WA,98104,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+Akamai Woodworks,1052 SE Paiute Way,Bend,OR,97702,West Coast,,,,,Small Shop (2-9),Professional,Existing,
+ecopdx,2289 N Interstate Ave,Portland,OR,97227,West Coast,https://www.instagram.com/ecopdx,,,,Small Shop (2-9),Professional,Existing,
+Tirto Furniture,1908 E Mercer St,Seattle,WA,98112,West Coast,https://www.instagram.com/tirtofurniture,,,,Custom Furniture Business,Expert,Existing,
+Wagner Furniture,916 SW Higgins Ave,Missoula,MT,59803,West Coast,https://www.instagram.com/wagnersfurnitureanddesign/,,,,Small Shop (2-9),Professional,Existing,"Family-owned, 70+ years in business."
+Austin Joinery,21419 Martin Ln Unit 290,Pflugerville,TX,78660,Southwest,https://www.instagram.com/austinjoinery,https://www.facebook.com/austin.joinery,,,Small Shop (2-9),Professional,New,"Owner Matt + small team; custom dining/game tables."
+Gudde Co.,,Austin,TX,,Southwest,https://www.instagram.com/guddeco,https://www.facebook.com/theguddeco,,,Solo Builder,Professional,New,"Solo maker Dane Gudde; heirloom custom furniture + musician road cases. No street address published."
+Petrified Design,6601 Shirley Ave,Austin,TX,78752,Southwest,https://www.instagram.com/petrifieddesign,https://www.facebook.com/PetrifiedDesign,,,Small Shop (2-9),Professional,New,"Tyson Pendergrass; 2-10 employees; furniture + cabinetry + fabrication. By appointment."
+Michael Colca Custom Furniture,711 Turtle Hill,Driftwood,TX,78619,Southwest,,,,,Solo Builder,Professional,New-Flag,"Studio since 1978; Arts & Crafts style; featured in Architectural Digest/Texas Monthly. FLAG: dated web presence (site copyright 2015), no IG found — verify current activity by phone before onboarding."
+Dallas County Woodworks,,Dallas,TX,,Southwest,https://www.instagram.com/dallas_county_woodworks,,,,Solo Builder,Professional,New,"Solo maker Ben Pruette; heirloom tables, bookcases, credenzas. No street address published."
+The Wooden Road Home,,Austin,TX,,Southwest,,,,,Solo Builder,Amateur,New,"Owner Zach Leick; live-edge, epoxy river tables, reclaimed wood."
+Where Wood Meets Steel,4903 Washington St,Denver,CO,80216,Southwest,https://www.instagram.com/wherewoodmeetssteel,,,,Custom Furniture Business,Expert,New-Flag,"Est. 2007. On-site sawmill, kilns, wood shop + metal fabrication; showroom. FLAG: may exceed 10-employee target — verify headcount before onboarding as pure commission builder."
+House of Alpine,4520 S Navajo St Ste H,Englewood,CO,80110,Southwest,https://www.instagram.com/houseofalpine,https://www.facebook.com/houseofalpine,,,Small Shop (2-9),Professional,New,"Est. 2016. Founder/lead Mike Rudd; solid-wood custom, by appointment."
+Dust & Spark,,Longmont,CO,,Southwest,https://www.instagram.com/dustandspark,https://www.facebook.com/dustandspark,https://www.pinterest.com/dustandspark,,Small Shop (2-9),Professional,New,"Est. 2018. Founder Scott Hensen; wood + steel furniture & architectural metalwork. Confirm Boulder vs Longmont + street address."
+Ethos Furniture,201 E Las Animas St Ste 107,Colorado Springs,CO,80903,Southwest,https://www.instagram.com/ethosfurniture,,,,Small Shop (2-9),Professional,New-Flag,"Est. 2020. Co-founders Ross Beard & Scott Garbe. FLAG: multiple Front Range showrooms/stockists + commercial millwork — verify scale before onboarding."
+Blackwood Custom Furniture,,Denver,CO,,Southwest,,,,,Solo Builder,Amateur,New,"Solo maker Kai; reclaimed-beam tables/benches."
+Purpose and Pine,,Denver,CO,,Southwest,,,,,Small Shop (2-9),Professional,New,"Reclaimed/urban-salvage + steel; live-edge, beetle-kill pine."
+Benham Design Concepts,,Colorado Springs,CO,,Southwest,,,,,Solo Builder,Professional,New,"Solo maker Brian; wood/stone/glass/metal art furniture; decades of experience."
+Ironwood Mills,,Phoenix,AZ,,Southwest,,,,,Small Shop (2-9),Professional,Existing,
+Baker Hesseldenz,,Tucson,AZ,,Southwest,,,,,Custom Furniture Business,Expert,Existing,"Luxury pricing $4K-$28K+; trade-only showrooms nationwide. Founded 2006."
+Timberline Woodworks,1040 Sandretto Dr Ste A,Prescott,AZ,86305,Southwest,https://www.instagram.com/timberlinewoodworksco/,,,,Small Shop (2-9),Professional,Existing,"Custom cabinetry since 2002. Also separate Timberline Woodworks entities exist for dining tables and Idaho home decor — verify which is intended."
+Boyd & Allister,1200 Hickox St,Santa Fe,NM,87505,Southwest,https://www.instagram.com/boydandallister,,,,Custom Furniture Business,Expert,Verified,"Est. 2010 in a former tortilla factory. Owner Jonathan Boyd + small team. Benchmade = ready-to-buy bed/furniture line. ~17K IG followers."
+Scott Ernst Custom Woodworks,,Santa Fe,NM,,Southwest,,,,,Small Shop (2-9),Professional,Verified,"Case goods, seating, breakfronts."
+Wellbeloved Woodworks,6 Amigo Ln,Santa Fe,NM,87508,Southwest,,,,,Solo Builder,Amateur,New,"Solo maker Dylan Weller (3rd-gen); furniture, guitars, wooden caskets. No IG/FB found; address from third-party filing."
+Andy Sanchez Furniture,4 Archibeque Dr,Algodones,NM,87001,Southwest,https://www.instagram.com/andysanchezfurniture,https://www.facebook.com/AndySanchezFurnitureArt,,,Small Shop (2-9),Professional,New,"Family studio since ~1988; live-edge with inlaid stones/gems."
+Mexico Lindo Santa Fe,,Santa Fe,NM,,Southwest,https://www.instagram.com/mexicolindosantafe,,,,Solo Builder,Amateur,New,"Repurposed antique Mexican hardwoods; third-generation artisans."
+Grain and Grange Furniture,1312 S Agnew Avenue,Oklahoma City,OK,73108,Southwest,https://www.instagram.com/grainandgrangemarket/,https://www.facebook.com/grainandgrange/,,,Small Shop (2-9),Professional,Existing,
+Global Custom Furniture,,,,,Unknown,,,,,Custom Furniture Business,Professional,Existing,"Location unknown; commercial/restaurant hospitality focus."
+NUMI Studio,,,,,Unknown,https://www.instagram.com/numi__studio/,https://www.facebook.com/numi.furniture/,,,Small Shop (2-9),Professional,Existing,
+SAR Studio,,,,,Unknown,,,,,Solo Builder,Amateur,New-Resolved,"Resolves the previously flagged 'Sar Furniture California' entry. Site: sar-studio.com, minimal presence. Confirm this is furniture (vs. broader design) before final inclusion."
+Bath Built Custom Furniture,120-2553 Montrose Ave,Abbotsford,BC,V2S3T4,International,https://www.instagram.com/bathbuiltfurniture/,,,,Small Shop (2-9),Professional,Existing,
+Alaska Woodcrafters,,Anchorage,AK,99503,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+The Alaska Wood Shop,,Wasilla,AK,,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+VPW Designs,,Girdwood,AK,,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+Alaska Log Furnishings,,Mat-Su Valley,AK,,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+True Alaska Furniture,,Alaska,AK,,Alaska/Hawaii,,,,,Solo Builder,Hobbyist,Existing,
+Satoshi Yamauchi,,Honolulu,HI,,Alaska/Hawaii,,,,,Solo Builder,Expert,Existing,
+Honolulu Furniture Company,,Honolulu,HI,,Alaska/Hawaii,,,,,Small Shop (2-9),Professional,Existing,
+Hawaiian Hardwood Furniture,,Waimanalo,HI,96795,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+Elon's Custom Furniture,,Oahu,HI,,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+Hanai Works,,Haleiwa,HI,,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+Ainakoa Wood Company,,Big Island,HI,,Alaska/Hawaii,,,,,Solo Builder,Amateur,Existing,
+Rust & Root Furniture,,Waimanalo,HI,96795,Alaska/Hawaii,https://www.instagram.com/rustandrootfurniture,,,,Small Shop (2-9),Professional,Existing,
+Jess Crow (Crow Creek Designs),,,AK,,Alaska/Hawaii,,,,,Solo Builder,Professional,New,"THE BUILD with ETHAN podcast guest Ep. 004 — epoxy/resin + wood functional art."
+
+=== TABLE 2: ethan_builders (THE BUILD with ETHAN — rebuilt from actual content) ===
+Import this CSV into the `ethan_builders` table:
+
+name,street_address,city,state,zip,region,instagram,facebook,pinterest,tiktok,business_type,maturity,source_status,notes
+Ethan Abramson (THE BUILD with ETHAN),,New York,NY,,Northeast,https://www.instagram.com/thebuildwithethan,,,https://www.tiktok.com/@thebuildwithethan,Influencer/Content Creator,Expert,Confirmed,"Brand owner/host. Furniture maker since 2008. Podcast host of Building a Furniture Brand (177 episodes across 12 seasons). National event emcee (IWF, AWFS, WorkbenchCon). 71K IG followers."
+Ramon Valdez (Ramon Valdez Fine Furniture),,Farmington,NM,,Southwest,https://www.instagram.com/ramonartful,,,,Solo Builder,Expert,Confirmed,"Podcast guest Ep. 022 AND IWF Influencers Lounge speaker. Fine/heirloom furniture, marquetry. CORRECTED HANDLE from prior @ramonvaldez."
+Mike Coffey (Coffey Custom Builds),1062 First Right Rd,El Dorado,CA,95623,West Coast,https://www.instagram.com/coffeycustombuilds,,,https://www.tiktok.com/@coffeycustombuilds,Custom Furniture Business,Professional,Confirmed,"Podcast guest Ep. 021 AND IWF Lounge speaker. 123K IG followers. FLAG: substantial commercial millwork/cabinetry — may exceed pure-custom profile."
+Nolan Thompson (Nolan Built),,Newport News,VA,,Southeast,https://www.instagram.com/nolanbuilt,,,,Solo Builder,Professional,Confirmed,"Podcast guest Ep. 049 AND IWF Lounge speaker. High-end tables and conference tables."
+Ronnie Fulton (Fulton Fine Woodworks),155 Cherry Hill Dr,Georgetown,KY,40324,Southeast,https://www.instagram.com/fultonfinewoodworks,https://www.facebook.com/fultonfinewoodworks,,,Custom Furniture Business,Expert,Confirmed,"Podcast guest Ep. 038 AND IWF Lounge speaker. 118K IG followers. FLAG: broad architectural/construction services beyond furniture."
+Daniel Wellens (Country Tables & Furniture),14025 County Rd 43,Cologne,MN,,Midwest,https://www.instagram.com/daniel.wellens,,,https://www.tiktok.com/@the_voice_of_woodworking,Solo Builder,Expert,Confirmed,"Podcast guest Ep. 035 AND IWF Lounge speaker. HGTV personality. FLAG: Country Tables business CLOSED after 15 years. Still active as individual maker. CORRECTED HANDLE from defunct @countrytables."
+Keith Johnson (KJ Sawdust),,,NJ,,Northeast,https://www.instagram.com/kjsawdust,,,,Solo Builder,Expert,Confirmed,"IWF Lounge speaker. 290K IG followers. NJ furniture maker + content creator; Lamello dealer; hosts Shop Sounds podcast."
+Sarah Listi (Tool Girl's Garage),,,TX,,Southwest,https://www.instagram.com/toolgirlsgarage,,,,Influencer/Content Creator,Professional,Confirmed-Partial,"IWF Lounge speaker only (connected via IWF, not podcast). Primarily tool-review content creator. CORRECTED HANDLE from prior @toolgirls_garage."
+Char Miller-King (The Wooden Maven),,Atlanta,GA,,Southeast,https://www.instagram.com/woodenmaven,,,,Influencer/Content Creator,Professional,Confirmed-Partial,"IWF Lounge speaker only. Primarily educator/content creator/makerspace teacher. CORRECTED HANDLE from prior @thewoodenmaven."
+Huy Huynh (Alabama Woodworker),,Huntsville,AL,,Southeast,https://www.instagram.com/alabamawoodworker,https://www.facebook.com/AlabamaWoodworker/,,,Solo Builder,Amateur,Confirmed-Partial,"IWF Lounge speaker only. Part-time hobbyist — full-time aerospace engineer. Occasional commissions only."
+Jonathan Katz-Moses (Katz Moses Tools),,Santa Barbara,CA,,West Coast,https://www.instagram.com/jonathankatzmoses,,,,Retailer/Gallery,Expert,Confirmed,"Podcast guest Ep. 036 AND IWF Lounge speaker. Primarily a woodworking TOOL company + large YouTube channel."
+Jomo Tariku (Jomo Furniture),,Springfield,VA,,Southeast,https://www.instagram.com/jomofurniture,,,,Custom Furniture Business,Expert,Confirmed,"Podcast guest Ep. 026. Ethiopian-American designer; work in permanent collections of the Met, LACMA, and other major museums; pieces used in Black Panther: Wakanda Forever."
+Martin Goebel (Goebel & Co. Furniture),,St. Louis,MO,,Midwest,https://www.instagram.com/goebel_co_furniture,,,,Custom Furniture Business,Expert,Confirmed,"Podcast guest Ep. 020. RISD MFA; apprenticed under James Krenov. 15,000 sq ft facility, 6 full-time + 4 part-time makers. FLAG: vertically-integrated, likely exceeds under-10-employee target."
+Stefan Rurak (Stefan Rurak Studio),,Brooklyn,NY,,Northeast,https://www.instagram.com/stefanrurakstudio,,,,Solo Builder,Expert,Confirmed,"Podcast guest Ep. 074. Sculptural furniture-as-art; repped by Todd Merrill Studio."
+Paul Mencel (Philadelphia Table Company),,Philadelphia,PA,,Northeast,https://www.instagram.com/philadelphiatablecompany,,,,Small Shop (2-9),Professional,Confirmed,"Podcast guest Ep. 089 & 175. Founded 2014; ~6-9 employees, 8,000 sq ft. Also runs mentorship program."
+Kwadwo Som-Pimpong (Crafted Glory),,Clyde,NC,,Southeast,https://www.instagram.com/craftedglory,,,,Small Shop (2-9),Professional,Confirmed,"Podcast guest Ep. 135. Sculptural heirloom luxury furniture blending Ghanaian artistry + Scandinavian design. Team of 3."
+Candice Luter (Candice Luter Art + Interiors),,Cedar Rapids,IA,,Midwest,https://www.instagram.com/candiceluter,,,,Small Shop (2-9),Professional,Confirmed,"Podcast guest Ep. 163. FLAG: primarily fiber art/décor, not core furniture."
+Vic Tesolin (Vic Tesolin Woodworks),,Burlington,ON,,International,https://www.instagram.com/vic_tesolin_woodworks,,,,School/Training,Expert,Confirmed,"Podcast guest Ep. 165. Hand-tool educator; author, Fine Woodworking contributor. FLAG: primarily education, limited commissions."
+Austin Waldo (Austin School of Furniture),1600 W Stassney Ln,Austin,TX,,Southwest,https://www.instagram.com/austinschooloffurniture,,,,School/Training,Professional,Confirmed,"Podcast guest Ep. 137 & 154. Nonprofit furniture school + personal brand Waldo Furniture Co."
+Richie Duncan (Kodama / Kodama Zomes),,Portland,OR,,West Coast,https://www.instagram.com/kodamazomes,,,,Small Shop (2-9),Professional,Confirmed-Defunct,"Podcast guest Ep. 142. DEFUNCT: ceased operations Sept 30 2025 per own website. DO NOT ONBOARD — archive/portfolio only."
+Dave Puncochar (Good Wood Nashville),,Nashville,TN,,Southeast,,,,,Small Shop (2-9),Professional,Confirmed,"Podcast guest Ep. 012."
+Jordan Rose (GoodWood Nola),,New Orleans,LA,,Southeast,,,,,Small Shop (2-9),Professional,Confirmed,"Podcast guest Ep. 002."
+Chris Salomone (Foureyes Furniture),,,,,Unknown,,,,,Influencer/Content Creator,Professional,Confirmed,"Podcast guest Ep. 028. FLAG: content-creator-leaning."
+Doc Wright (The Wright Edge),,,,,Unknown,https://www.instagram.com/thewrightedge,https://www.facebook.com/The-Wright-Edge,,,Custom Furniture Business,Professional,Confirmed,"Podcast guest Ep. 003 AND IWF Lounge speaker. Custom furniture + big slabs/urban wood."
+Anne Briggs (Anne of All Trades),,Nashville,TN,,Southeast,https://www.instagram.com/anneofalltrades,,,,Influencer/Content Creator,Expert,Not-Confirmed,"NOT CONFIRMED in Ethan's actual content — no podcast/IWF/tag evidence found. 333K IG followers. Retained pending further verification."
+Izzy Swan,,,,,Unknown,https://www.instagram.com/izzyswan_woodworking,,,,Influencer/Content Creator,Expert,Not-Confirmed,"NOT CONFIRMED as podcast guest. WAS an IWF 2022 Lounge speaker (peripheral event connection only). CORRECTED HANDLE from prior @izzy_swan."
+Canadian Woodworks,,Ontario,ON,,International,https://www.instagram.com/canadianwoodworks,,,,Influencer/Content Creator,Expert,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Ariele Alasko,,Brooklyn,NY,,Northeast,https://www.instagram.com/arielalasko,,,,Influencer/Content Creator,Expert,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Mike Pekovich,,,,,Unknown,https://www.instagram.com/mikepekovich,,,,Influencer/Content Creator,Expert,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found. Fine Woodworking art director."
+Marc J. Spagnuolo (Wood Whisperer),,,,,Unknown,https://www.instagram.com/thewoodwhisperer,,,,Influencer/Content Creator,Expert,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+MWA Woodworks,,Tennessee,TN,,Southeast,https://www.instagram.com/mwa_woodworks,,,,Professional,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Brendan Gaffney,,Kentucky,KY,,Southeast,https://www.instagram.com/brendangaffney,,,,Influencer/Content Creator,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Fix This Build That,,Nashville,TN,,Southeast,https://www.instagram.com/fixthisbuildthat,,,,Influencer/Content Creator,Expert,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found. Large YouTube/DIY channel (1M+ subscribers), not a commission builder."
+Scott Dow Art,11543 Rt. 6,Corry,PA,16407,Northeast,https://www.instagram.com/the._.dow,,,,Solo Builder,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Built by Bec Designs,,,,,Unknown,https://www.instagram.com/builtbybecdesigns,,,,Solo Builder,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Shawn Kirsch,,Oakland,CA,,West Coast,https://www.instagram.com/shawnkirsch,,,,Solo Builder,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Sawdust Woman,,Philadelphia,PA,,Northeast,https://www.instagram.com/sawdustwoman,,,,Influencer/Content Creator,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+PJ Woodwork,,Chicago,IL,,Midwest,https://www.instagram.com/pjwoodwork_,,,,Amateur,Amateur,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Woodworking Esquire,,,,,Unknown,https://www.instagram.com/woodworkingesquire,,,,Influencer/Content Creator,Amateur,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Andaluz Woodwork,,Northern New Mexico,NM,,Southwest,https://www.instagram.com/andaluzwoodwork,,,,Solo Builder,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Spacecadet Woodworks,,Austin,TX,,Southwest,https://www.instagram.com/spacecadetwoodworks,,,,Solo Builder,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+The Furniture Makers Co,,,,,Unknown,https://www.instagram.com/thefurnituremakersco,,,,Custom Furniture Business,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Ryan Daltry,,Houston,TX,,Southwest,https://www.instagram.com/daltrywoodworks,,,,Solo Builder,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found."
+Zac Builds,,,,,Unknown,https://www.instagram.com/zacbuilds,,,,Influencer/Content Creator,Professional,Not-Confirmed,"NOT CONFIRMED — no evidence of Ethan connection found. Large content creator."
+
+=== TABLE 3: building_locations (schools & makerspaces) ===
+Import this CSV into the `building_locations` table:
+
+name,street_address,city,state,zip,region,website,instagram,facebook,pinterest,tiktok,location_type,programs,business_type,notes,maturity
+Center for Furniture Craftsmanship,25 Mill St,Rockport,ME,04856,Northeast,https://woodschool.org,https://www.instagram.com/cfcwoodschool,https://www.facebook.com/CenterforFurnitureCraftsmanship,,,Nonprofit Furniture School,"Nine-month Comprehensive; 12-week Furniture & 8-week Turning Intensives; 1-2 week Workshops; Fellowships; community classes; Messler Gallery",School/Training,"Founded by Peter Korn (executive director). Nonprofit, international school. Ph (207) 594-5611. Owain Harris (in builders table) teaches Advanced Furniture Studio here.",Expert
+Sam Beauford Woodworking Institute,1375 N Main St Bldg 41,Adrian,MI,49221,Midwest,https://sbwi.edu,,https://www.facebook.com/SamBeaufordWoodshop,,,Woodworking College (ACCSC-accredited),"Full-time fine furniture & wood design; week-long Windsor chair, timber framing, carving, turning, cabinet making",School/Training,"501(c)(3) incorporated Apr 2017. On Adrian Center for the Arts campus.",Expert
+North Bennet Street School,150 North St,Boston,MA,02109,Northeast,https://nbss.edu,https://www.instagram.com/northbennet,,,,Private Vocational/Trade School (est. 1881),"Two-year Cabinet & Furniture Making; Carpentry; Preservation Carpentry; community ed courses",School/Training,"Oldest trade school in the US. 64,000 sq ft facility. Ph (617) 227-0155.",Expert
+The Krenov School,440 Alger St,Fort Bragg,CA,95437,West Coast,https://thekrenovschool.org,https://www.instagram.com/thekrenovschool,https://www.facebook.com/thekrenovschool,,,Public Community-College Fine Woodworking Program,"Nine-month Fine Woodworking program; summer intensives (WOD-70A/70B)",School/Training,"Founded 1981, formerly College of the Redwoods. Part of Mendocino College. Director Laura Mays. Ph (707) 964-7056.",Expert
+Marc Adams School of Woodworking,5504 E 500 N,Franklin,IN,46131,Midwest,https://marcadams.com,,https://www.facebook.com/The.MASW,,,Private Woodworking School (40000+ sq ft),"Week-long workshops across all disciplines; day classes; turning center",School/Training,"34+ years. Largest hands-on woodworking school in US. Ph (317) 535-4013.",Expert
+Penland School of Craft,67 Doras Trail,Penland,NC,28765,Southeast,https://penland.org,https://www.instagram.com/penlandschool,https://www.facebook.com/PenlandSchool,,,Nonprofit Craft Education Center (est. 1929),"1-, 2-, and 8-week sessions in wood + 9 other media; 3-year residencies; Penland Gallery",School/Training,"400-acre campus, ~1,200 students/yr. Gallery ph (828) 765-6211.",Expert
+Charleston Woodworking School,2338 Ashley River Road,Charleston,SC,,Southeast,https://www.charlestonwoodworkingschool.com/,https://www.instagram.com/charlestonwoodworkingschool,https://www.facebook.com/CharlestonWoodworkingSchool/,,,Woodworking School,"9-month professional intensive (1100 hrs) — max 15 students",School/Training,"Licensed by SC Commission on Higher Education. Founded 2013.",Expert
+Vermont Woodworking School,148 Main Street,Fairfax,VT,05454,Northeast,https://www.vermontwoodworkingschool.com,https://www.instagram.com/vt_woodworkingschool,,,,Woodworking School,"Immersion Program (4-5 semesters) + workshops",School/Training,"6,000 sq ft historic barn facility. Founded 2007. Ph (802) 849-2013.",Expert
+NextFab,1800 N. American Street,Philadelphia,PA,,Northeast,https://nextfab.com/,https://www.instagram.com/nextfab_phl,,,,Makerspace,"Woodworking + 3D printing + electronics + business incubation",Makerspace,"500+ members. 24/7 access. Founded 2009. South Philly location CLOSED July 2024 — North Philly location active.",Expert
+Woodcraft (Atlanta),8560 Holcomb Bridge Rd Suite 115,Alpharetta,GA,30022,Southeast,https://www.woodcraft.com/pages/store/atlanta,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (770) 587-3372. Part of 69+ location national chain.",Professional
+Woodcraft (Boston-Woburn),185 New Boston Street,Woburn,MA,01801,Northeast,https://www.woodcraft.com/pages/store/woburn,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (781) 935-6414.",Professional
+Woodcraft (Boston-Walpole),3 Walpole Park South,Walpole,MA,02081,Northeast,https://www.woodcraft.com/pages/store/walpole,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (508) 668-2413.",Professional
+Woodcraft (Chicago Area),504 Ogden Ave,Downers Grove,IL,60517,Midwest,https://www.woodcraft.com,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Part of 69+ location national chain.",Professional
+Woodcraft (Denver),6770 S Peoria Street,Centennial,CO,80112,Southwest,https://www.woodcraft.com/pages/store/denver,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (303) 290-0007.",Professional
+Woodcraft (Orlando),8155 South US Highway 17-92,Casselberry,FL,32730,Southeast,https://www.woodcraft.com/pages/store/orlando,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (407) 260-5002.",Professional
+Woodcraft (Grand Rapids),2914 Broadmoor SE,Grand Rapids,MI,49512,Midwest,https://www.woodcraft.com/pages/store/grand-rapids,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (616) 957-9663.",Professional
+Woodcraft (Indianapolis),7330 East 86th Street,Indianapolis,IN,46256,Midwest,https://www.woodcraft.com/pages/store/indianapolis,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (317) 578-3400.",Professional
+Woodcraft (Louisville),1850 So. Hurstbourne Parkway Ste 148,Louisville,KY,40220,Southeast,https://www.woodcraft.com/pages/store/louisville,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (502) 671-0900.",Professional
+Woodcraft (Lexington),3028 Blake James Drive,Lexington,KY,40509,Southeast,https://www.woodcraft.com/pages/store/lexington,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (859) 231-9663.",Professional
+Woodcraft (Honolulu),1311 Kalani Street #101,Honolulu,HI,96817,Alaska/Hawaii,https://www.woodcraft.com/pages/store/honolulu,,,,,Retail + Classes,"Woodworking classes beginner to advanced",Retailer/Gallery,"Ph (808) 841-9876. Only Hawaii location.",Professional
+Austin School of Furniture,1600 W Stassney Ln,Austin,TX,,Southwest,,https://www.instagram.com/austinschooloffurniture,,,,Nonprofit Woodworking School (~5000 sq ft),"Furniture-making instruction; founder also runs Waldo Furniture Co. commission side-brand",School/Training,"Founder Austin Waldo is also THE BUILD with ETHAN podcast guest Ep. 137 & 154 — cross-reference ethan_builders table. Founder of Texas Woodworking Festival.",Professional
+
+=== POST-IMPORT TASKS ===
+1. Deduplicate: if a name+city+state combination already exists from a prior import, UPDATE existing row rather than INSERT duplicate — merge notes fields with a "; " separator rather than overwriting.
+2. Flag cross-table duplicates: Mark Jupiter, Bayne Custom Woodworking, Owain Harris Furniture, Jess Crow, and Austin Waldo/Austin School of Furniture appear in more than one table (builders + ethan_builders, or builders + building_locations) — this is intentional (they're legitimately both), but the app should treat them as linked records, not separate entities, when displaying a builder profile.
+3. Build a `geocodable` boolean view/column: TRUE where street_address, city, state, AND zip are all non-null and non-empty.
+4. Add an index on (state, region) and on (business_type) for filtering.
+5. Build a simple query/view: `onboard_ready` = rows WHERE source_status IN ('Confirmed','Verified','New') AND business_type NOT IN ('Influencer/Content Creator','Retailer/Gallery') AND source_status NOT LIKE '%Defunct%' AND source_status NOT LIKE '%Flag%' — this is the safe subset ready for platform onboarding without manual review.
+6. Confirm total record count after import and report it back — expect roughly 118 builders + 40 ethan_builders + 20 building_locations = ~178 total rows (some counted twice due to intentional cross-table overlaps noted above).
