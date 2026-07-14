@@ -527,7 +527,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         `SELECT pi.id, pi.title, pi.description, pi.image_url as "imageUrl",
                 pi.additional_images as "additionalImages", pi.category,
                 b.business_name as "builderName", b.zip_code as "zipCode",
-                'portfolio_item' as "itemType", null::numeric as price,
+                'portfolio_item' as "itemType", pi.price,
                 b.id as "builderId"
          FROM portfolio_items pi
          JOIN builders b ON b.id = pi.builder_id
