@@ -135,7 +135,7 @@ function Router() {
 
       {/* Auth — single canonical /auth; all legacy paths redirect */}
       <Route path="/auth" component={AuthPage} />
-      <Route path="/api/callback" component={AuthPage} />
+      <Route path="/callback" component={AuthPage} />
       <Route path="/login">
         {() => <Redirect to="/auth" />}
       </Route>
@@ -171,7 +171,7 @@ function App() {
           domain={import.meta.env.VITE_AUTH0_DOMAIN || "dev-cdknzeauqpacczls.us.auth0.com"}
           clientId={import.meta.env.VITE_AUTH0_CLIENT_ID || "O4HOZcUm8GzQoc2qMIEKsSIG3LDn1Eq5"}
           authorizationParams={{
-            redirect_uri: window.location.origin + "/api/callback"
+            redirect_uri: window.location.origin + "/callback"
           }}
         >
           <TooltipProvider>
