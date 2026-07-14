@@ -379,7 +379,36 @@ export default function Landing() {
         </div>
       </section>
 
-
+      {/* Why Get It Built */}
+      <section className="py-10 bg-white border-b border-gray-100">
+        <div className="max-w-xl mx-auto px-6">
+          <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-2 text-center">Why custom</p>
+          <h2 className="font-display text-xl text-neutral text-center mb-7">Why Get It Built</h2>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center">
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
+                <Palette className="h-5 w-5 text-primary" />
+              </div>
+              <p className="text-xs font-medium text-neutral mb-1">Made for your space</p>
+              <p className="text-[11px] text-gray-400 leading-relaxed">Exact dimensions, materials, and finish — built around your life, not a showroom floor.</p>
+            </div>
+            <div className="text-center">
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
+                <Hammer className="h-5 w-5 text-primary" />
+              </div>
+              <p className="text-xs font-medium text-neutral mb-1">Real craftsmanship</p>
+              <p className="text-[11px] text-gray-400 leading-relaxed">Local makers with verified skills. No factories, no shortcuts — just hands and tools.</p>
+            </div>
+            <div className="text-center">
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
+                <Heart className="h-5 w-5 text-primary" />
+              </div>
+              <p className="text-xs font-medium text-neutral mb-1">Lasts a lifetime</p>
+              <p className="text-[11px] text-gray-400 leading-relaxed">Custom furniture isn't bought — it's acquired. Pieces that outlast trends and get passed down.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* How it works — vertical step layout with interaction in Design row */}
       <section id="what-do-you-need" className="py-8 bg-white">

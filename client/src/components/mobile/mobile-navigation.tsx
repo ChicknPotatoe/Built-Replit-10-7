@@ -4,7 +4,6 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { LayoutGrid, MapPin, Rss, ShoppingBag } from "lucide-react";
 import { useWebSocket } from "@/lib/websocket";
-import { useAuth } from "@/hooks/useAuth";
 import { usePWAStatus } from "./pwa-installer";
 
 interface MobileNavigationProps {
@@ -13,7 +12,6 @@ interface MobileNavigationProps {
 
 export function MobileNavigation({ className }: MobileNavigationProps) {
   const [location] = useLocation();
-  const { user } = useAuth();
   const { notifications } = useWebSocket();
   const { isPWA } = usePWAStatus();
   const [isVisible, setIsVisible] = useState(true);
