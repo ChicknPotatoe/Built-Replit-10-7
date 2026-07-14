@@ -4,8 +4,11 @@ import { UnifiedHeader } from "@/components/unified-header";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Search, Star, ArrowRight, Hammer, Package } from "lucide-react";
+import { MapPin, Search, Star, ArrowRight, Hammer, Package, Share2 } from "lucide-react";
 import { Link } from "wouter";
+import { SaveButton } from "@/components/save-button";
+import { AuthGateModal } from "@/components/auth-gate-modal";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function BrowseBuilt() {
   const [tab, setTab] = useState<"built" | "builders">("built");
@@ -126,13 +129,18 @@ export default function BrowseBuilt() {
                 {listings.map((listing: any) => (
                   <Link key={listing.id} href={`/marketplace/browse`}>
                     <div className="group rounded-2xl border border-gray-100 overflow-hidden hover:shadow-md transition-shadow cursor-pointer">
-                      {listing.imageUrl ? (
-                        <img src={listing.imageUrl} alt={listing.title} className="w-full h-44 object-cover" />
-                      ) : (
-                        <div className="w-full h-44 bg-gray-100 flex items-center justify-center">
-                          <Package className="h-8 w-8 text-gray-300" />
+                      <div className="relative">
+                        {listing.imageUrl ? (
+                          <img src={listing.imageUrl} alt={listing.title} className="w-full h-44 object-cover" />
+                        ) : (
+                          <div className="w-full h-44 bg-gray-100 flex items-center justify-center">
+                            <Package className="h-8 w-8 text-gray-300" />
+                          </div>
+                        )}
+                        <div className="absolute top-2 right-2">
+                          <SaveButton itemType="marketplace_listing" itemId={listing.id} size="sm" />
                         </div>
-                      )}
+                      </div>
                       <div className="p-4">
                         <h3 className="font-medium text-neutral text-sm mb-1 line-clamp-1">{listing.title}</h3>
                         <p className="text-xs text-gray-500 mb-2 line-clamp-2">{listing.description}</p>

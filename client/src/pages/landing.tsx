@@ -10,9 +10,145 @@ import BuilderMap from "@/components/builder-map-new";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
 import { VideoBackground } from "@/components/video-background";
-import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart, Palette, Vote, DollarSign, Type, Image, Truck, CheckCircle, ClipboardList } from "lucide-react";
+import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart, Palette, Vote, DollarSign, Type, Image, Truck, CheckCircle, ClipboardList, Share2, ChevronLeft, ChevronRight } from "lucide-react";
+import { SaveButton } from "@/components/save-button";
+import { AuthGateModal } from "@/components/auth-gate-modal";
+import { useAuth } from "@/hooks/useAuth";
 import { VoiceRecorder } from "@/components/voice-recorder";
 import { PhotoUpload } from "@/components/photo-upload";
+
+function DiscoverGrid() {
+  const { data: items = [], isLoading } = useQuery({
+    queryKey: ["/api/discover"],
+    queryFn: () => fetch("/api/discover?limit=8").then((r) => r.json()),
+    staleTime: 60000,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="rounded-2xl bg-gray-200 aspect-[4/3] animate-pulse" />
+        ))}
+      </div>
+    );
+  }
+
+  if (!items.length) {
+    return (
+      <div className="text-center py-12 text-gray-400 text-sm">
+        No pieces to show yet — check back soon.
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      {items.map((item: any) => (
+        <DiscoverCard key={`${item.itemType}-${item.id}`} item={item} />
+      ))}
+    </div>
+  );
+}
+
+function DiscoverCard({ item }: { item: any }) {
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const [shareGate, setShareGate] = useState(false);
+  const { isAuthenticated } = useAuth();
+
+  const photos: string[] = [
+    item.imageUrl,
+    ...(item.additionalImages || []),
+  ].filter(Boolean);
+
+  const prev = (e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    setPhotoIdx((i) => (i - 1 + photos.length) % photos.length);
+  };
+  const next = (e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    setPhotoIdx((i) => (i + 1) % photos.length);
+  };
+
+  const handleShare = (e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!isAuthenticated) { setShareGate(true); return; }
+    if (navigator.share) {
+      navigator.share({ title: item.title, url: window.location.href });
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+    }
+  };
+
+  return (
+    <div className="group rounded-2xl overflow-hidden border border-gray-100 bg-white hover:shadow-md transition-shadow cursor-pointer">
+      <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
+        {photos.length > 0 ? (
+          <img
+            src={photos[photoIdx]}
+            alt={item.title}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <Package className="h-8 w-8 text-gray-300" />
+          </div>
+        )}
+
+        {/* Photo nav dots */}
+        {photos.length > 1 && (
+          <>
+            <button onClick={prev} className="absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 bg-white/90 rounded-full flex items-center justify-center shadow opacity-0 group-hover:opacity-100 transition-opacity">
+              <ChevronLeft className="h-3.5 w-3.5 text-neutral" />
+            </button>
+            <button onClick={next} className="absolute right-10 top-1/2 -translate-y-1/2 w-6 h-6 bg-white/90 rounded-full flex items-center justify-center shadow opacity-0 group-hover:opacity-100 transition-opacity">
+              <ChevronRight className="h-3.5 w-3.5 text-neutral" />
+            </button>
+            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
+              {photos.map((_, i) => (
+                <div key={i} className={`h-1 w-1 rounded-full transition-colors ${i === photoIdx ? 'bg-white' : 'bg-white/50'}`} />
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Action buttons top-right */}
+        <div className="absolute top-2 right-2 flex flex-col gap-1.5">
+          <SaveButton itemType={item.itemType} itemId={item.id} size="sm" />
+          <button
+            onClick={handleShare}
+            className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm shadow-sm flex items-center justify-center hover:scale-110 transition-all"
+            aria-label="Share"
+          >
+            <Share2 className="h-3.5 w-3.5 text-neutral/70" />
+          </button>
+        </div>
+
+        {/* Type badge */}
+        <div className="absolute top-2 left-2">
+          <span className="text-[10px] font-medium bg-white/90 backdrop-blur-sm text-neutral px-2 py-0.5 rounded-full">
+            {item.itemType === 'portfolio_item' ? 'Built' : 'For Sale'}
+          </span>
+        </div>
+      </div>
+
+      <div className="p-3">
+        <h3 className="text-sm font-medium text-neutral line-clamp-1">{item.title}</h3>
+        {item.builderName && (
+          <p className="text-xs text-gray-400 mt-0.5">by {item.builderName}</p>
+        )}
+        {item.price && (
+          <p className="text-xs font-semibold text-primary mt-1">
+            ${Number(item.price).toLocaleString()}
+          </p>
+        )}
+      </div>
+
+      <AuthGateModal open={shareGate} onClose={() => setShareGate(false)} action="share" />
+    </div>
+  );
+}
 
 export default function Landing() {
   const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
@@ -439,27 +575,19 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Live Feed */}
+      {/* Discover Feed — Airbnb-style photo grid */}
       <section className="py-12 bg-gray-50 border-t border-gray-200">
-        <div className="max-w-xl mx-auto px-6">
-          <div className="flex items-center justify-between mb-5">
-            <p className="text-[10px] tracking-widest uppercase text-gray-400">Live activity</p>
-            <div className="flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-gray-400">Live</span>
+        <div className="max-w-5xl mx-auto px-6">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">Community</p>
+              <h2 className="text-xl font-display text-neutral">Recently Built &amp; For Sale</h2>
             </div>
+            <a href="/browse-built" className="text-xs text-primary hover:underline flex items-center gap-1">
+              See all <ArrowRight className="h-3 w-3" />
+            </a>
           </div>
-          <div className="space-y-2">
-            {feedItems.map((item, i) => (
-              <div key={i} className="flex items-center gap-3 p-3 bg-white rounded-xl border border-gray-100">
-                <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <item.icon className="h-3.5 w-3.5 text-primary" />
-                </div>
-                <span className="text-xs text-gray-600 flex-1 leading-relaxed">{item.text}</span>
-                <span className="text-xs text-gray-400 flex-shrink-0 ml-2">{item.time}</span>
-              </div>
-            ))}
-          </div>
+          <DiscoverGrid />
         </div>
       </section>
 

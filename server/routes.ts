@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
 import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema, builders, users, portfolioItems, builderIdVerification, orders } from "@shared/schema";
-import { db } from "./db";
+import { db, pool } from "./db";
 import { eq, and } from "drizzle-orm";
 import { publicReadLimiter, searchLimiter, botBlocker, scrubBuilderForPublic, scrubBuildersForPublic } from "./security";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
@@ -458,6 +458,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: 'Failed to analyze image',
         details: error instanceof Error ? error.message : 'Unknown error'
       });
+    }
+  });
+
+  // ============= SAVES / WISHLIST ROUTES =============
+
+  app.post('/api/saves/toggle', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.oidc.user?.sub || req.user?.id;
+      const { itemType, itemId } = req.body;
+      if (!itemType || !itemId) return res.status(400).json({ error: 'itemType and itemId required' });
+      const existing = await pool.query(
+        'SELECT id FROM item_saves WHERE user_id=$1 AND item_type=$2 AND item_id=$3',
+        [userId, itemType, itemId]
+      );
+      if (existing.rows.length > 0) {
+        await pool.query(
+          'DELETE FROM item_saves WHERE user_id=$1 AND item_type=$2 AND item_id=$3',
+          [userId, itemType, itemId]
+        );
+        return res.json({ saved: false });
+      } else {
+        await pool.query(
+          'INSERT INTO item_saves(user_id, item_type, item_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [userId, itemType, itemId]
+        );
+        return res.json({ saved: true });
+      }
+    } catch (error) {
+      console.error('Save toggle error:', error);
+      res.status(500).json({ error: 'Failed to toggle save' });
+    }
+  });
+
+  app.get('/api/saves/check', async (req: any, res) => {
+    try {
+      if (!req.oidc?.isAuthenticated()) return res.json({ saved: false });
+      const userId = req.oidc.user?.sub;
+      const { itemType, itemId } = req.query;
+      const result = await pool.query(
+        'SELECT id FROM item_saves WHERE user_id=$1 AND item_type=$2 AND item_id=$3',
+        [userId, itemType, Number(itemId)]
+      );
+      res.json({ saved: result.rows.length > 0 });
+    } catch (error) {
+      res.json({ saved: false });
+    }
+  });
+
+  app.get('/api/saves', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.oidc.user?.sub;
+      const result = await pool.query(
+        'SELECT * FROM item_saves WHERE user_id=$1 ORDER BY created_at DESC',
+        [userId]
+      );
+      res.json(result.rows);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch saves' });
+    }
+  });
+
+  // Public discover feed — portfolio items + marketplace listings with photos
+  app.get('/api/discover', async (req: any, res) => {
+    try {
+      const limit = Math.min(Number(req.query.limit) || 12, 30);
+      const portfolioResult = await pool.query(
+        `SELECT pi.id, pi.title, pi.description, pi.image_url as "imageUrl",
+                pi.additional_images as "additionalImages", pi.category,
+                b.business_name as "builderName", 'portfolio_item' as "itemType", null as price
+         FROM portfolio_items pi
+         JOIN builders b ON b.id = pi.builder_id
+         WHERE pi.image_url IS NOT NULL AND pi.image_url != ''
+         ORDER BY pi.id DESC LIMIT $1`,
+        [Math.ceil(limit * 0.6)]
+      );
+      const listingResult = await pool.query(
+        `SELECT id, title, description,
+                images[1] as "imageUrl",
+                images as "additionalImages",
+                category, null as "builderName",
+                'marketplace_listing' as "itemType", asking_price as price
+         FROM marketplace_listings
+         WHERE images IS NOT NULL AND cardinality(images) > 0
+         ORDER BY id DESC LIMIT $1`,
+        [Math.ceil(limit * 0.4)]
+      );
+      const combined = [...portfolioResult.rows, ...listingResult.rows]
+        .sort(() => Math.random() - 0.5)
+        .slice(0, limit);
+      res.json(combined);
+    } catch (error) {
+      console.error('Discover feed error:', error);
+      res.status(500).json({ error: 'Failed to fetch discover feed' });
     }
   });
 
