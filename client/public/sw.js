@@ -161,28 +161,43 @@ async function handleNavigationRequest(request) {
   }
 }
 
-// Handle static resource requests
+// Handle static resource requests — network-first for JS/CSS so updates are instant
 async function handleStaticRequest(request) {
-  try {
-    // Try cache first for static resources
-    const cachedResponse = await caches.match(request);
-    
-    if (cachedResponse) {
-      return cachedResponse;
+  const url = new URL(request.url);
+  const isAsset = url.pathname.startsWith('/assets/') ||
+                  url.pathname.endsWith('.js') ||
+                  url.pathname.endsWith('.css');
+
+  if (isAsset) {
+    // Network-first for JS/CSS: always try fresh, fall back to cache offline
+    try {
+      const networkResponse = await fetch(request);
+      if (networkResponse.ok) {
+        const cache = await caches.open(CACHE_NAME);
+        cache.put(request, networkResponse.clone());
+      }
+      return networkResponse;
+    } catch (error) {
+      const cachedResponse = await caches.match(request);
+      if (cachedResponse) return cachedResponse;
+      return new Response('Resource not available offline', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain' }
+      });
     }
-    
-    // Try network
+  }
+
+  try {
+    // Cache-first for other static resources (images, fonts, etc.)
+    const cachedResponse = await caches.match(request);
+    if (cachedResponse) return cachedResponse;
     const networkResponse = await fetch(request);
-    
-    // Cache successful responses
     if (networkResponse.ok) {
       const cache = await caches.open(CACHE_NAME);
       cache.put(request, networkResponse.clone());
     }
-    
     return networkResponse;
   } catch (error) {
-    // Both cache and network failed
     return new Response('Resource not available offline', {
       status: 503,
       headers: { 'Content-Type': 'text/plain' }
