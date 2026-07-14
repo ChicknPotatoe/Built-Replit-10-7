@@ -1,10 +1,17 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import { Request, Response, NextFunction } from "express";
-import { eq, and } from "drizzle-orm";
-import { db } from "./db";
-import { adminAccounts, adminSessions, adminActivityLog } from "@shared/schema";
-import type { AdminAccount } from "@shared/schema";
+import { pool } from "./db";
+
+export interface AdminAccount {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+  is_active: boolean;
+  last_login_at: Date | null;
+  created_at: Date | null;
+}
 
 declare global {
   namespace Express {
@@ -16,7 +23,7 @@ declare global {
 }
 
 export class AdminAuthService {
-  private static readonly SESSION_DURATION = 24 * 60 * 60 * 1000; // 24 hours
+  private static readonly SESSION_DURATION = 24 * 60 * 60 * 1000;
   private static readonly SALT_ROUNDS = 12;
 
   static async hashPassword(password: string): Promise<string> {
@@ -28,50 +35,41 @@ export class AdminAuthService {
   }
 
   static generateSessionId(): string {
-    return crypto.randomBytes(64).toString('hex');
+    return crypto.randomBytes(64).toString("hex");
   }
 
   static async createSession(adminId: number): Promise<string> {
     const sessionId = this.generateSessionId();
     const expiresAt = new Date(Date.now() + this.SESSION_DURATION);
-
-    await db.insert(adminSessions).values({
-      id: sessionId,
-      adminId,
-      data: {},
-      expiresAt,
-    });
-
+    await pool.query(
+      `INSERT INTO admin_sessions (id, admin_id, data, expires_at)
+       VALUES ($1, $2, $3, $4)`,
+      [sessionId, adminId, {}, expiresAt]
+    );
     return sessionId;
   }
 
   static async validateSession(sessionId: string): Promise<AdminAccount | null> {
-    const sessionResults = await db.select({
-      admin: adminAccounts,
-      session: adminSessions
-    })
-    .from(adminSessions)
-    .innerJoin(adminAccounts, eq(adminSessions.adminId, adminAccounts.id))
-    .where(eq(adminSessions.id, sessionId))
-    .limit(1);
-
-    if (!sessionResults.length) {
-      return null;
-    }
-
-    const { admin, session } = sessionResults[0];
-    
-    if (session.expiresAt < new Date()) {
-      // Clean up expired session
+    const { rows } = await pool.query(
+      `SELECT a.id, a.email, a.name, a.role, a.is_active, a.last_login_at, a.created_at,
+              s.expires_at
+       FROM admin_sessions s
+       JOIN admin_accounts a ON a.id = s.admin_id
+       WHERE s.id = $1
+       LIMIT 1`,
+      [sessionId]
+    );
+    if (!rows.length) return null;
+    const row = rows[0];
+    if (new Date(row.expires_at) < new Date()) {
       await this.destroySession(sessionId);
       return null;
     }
-
-    return admin;
+    return row as AdminAccount;
   }
 
   static async destroySession(sessionId: string): Promise<void> {
-    await db.delete(adminSessions).where(eq(adminSessions.id, sessionId));
+    await pool.query(`DELETE FROM admin_sessions WHERE id = $1`, [sessionId]);
   }
 
   static async logActivity(
@@ -82,49 +80,51 @@ export class AdminAuthService {
     details?: any,
     req?: Request
   ): Promise<void> {
-    await db.insert(adminActivityLog).values({
-      adminId,
-      action,
-      targetType,
-      targetId,
-      details,
-      ipAddress: req?.ip || req?.socket?.remoteAddress,
-      userAgent: req?.get('User-Agent'),
-    });
+    try {
+      await pool.query(
+        `INSERT INTO admin_activity_log (admin_id, action, target_type, target_id, details, ip_address, user_agent)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          adminId,
+          action,
+          targetType ?? null,
+          targetId ?? null,
+          details ? JSON.stringify(details) : null,
+          req?.ip ?? req?.socket?.remoteAddress ?? null,
+          req?.get("User-Agent") ?? null,
+        ]
+      );
+    } catch (e) {
+      // Non-fatal — don't let logging failures block the response
+      console.error("Failed to log admin activity:", e);
+    }
   }
 
   static async authenticateAdmin(email: string, password: string): Promise<AdminAccount | null> {
-    const admins = await db.select()
-      .from(adminAccounts)
-      .where(and(
-        eq(adminAccounts.email, email),
-        eq(adminAccounts.isActive, true)
-      ))
-      .limit(1);
+    const { rows } = await pool.query(
+      `SELECT id, email, password_hash, name, role, is_active, last_login_at, created_at
+       FROM admin_accounts
+       WHERE email = $1 AND is_active = true
+       LIMIT 1`,
+      [email]
+    );
+    if (!rows.length) return null;
 
-    if (!admins.length) {
-      return null;
-    }
+    const row = rows[0];
+    const isValid = await this.verifyPassword(password, row.password_hash);
+    if (!isValid) return null;
 
-    const admin = admins[0];
-    const isValid = await this.verifyPassword(password, admin.passwordHash);
-    if (!isValid) {
-      return null;
-    }
+    await pool.query(
+      `UPDATE admin_accounts SET last_login_at = NOW() WHERE id = $1`,
+      [row.id]
+    );
 
-    // Update last login
-    await db.update(adminAccounts)
-      .set({ lastLoginAt: new Date() })
-      .where(eq(adminAccounts.id, admin.id));
-
-    return admin;
+    return row as AdminAccount;
   }
 }
 
-// Middleware to require admin authentication
 export function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
-  const sessionId = req.cookies.adminSession;
-
+  const sessionId = req.cookies?.adminSession;
   if (!sessionId) {
     return res.status(401).json({ error: "Admin authentication required" });
   }
@@ -132,10 +132,9 @@ export function requireAdminAuth(req: Request, res: Response, next: NextFunction
   AdminAuthService.validateSession(sessionId)
     .then((admin) => {
       if (!admin) {
-        res.clearCookie('adminSession');
+        res.clearCookie("adminSession");
         return res.status(401).json({ error: "Invalid or expired session" });
       }
-
       req.adminUser = admin;
       req.adminSession = sessionId;
       next();
@@ -146,9 +145,8 @@ export function requireAdminAuth(req: Request, res: Response, next: NextFunction
     });
 }
 
-// Middleware to require super admin role
 export function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
-  if (req.adminUser?.role !== 'super_admin') {
+  if (req.adminUser?.role !== "super_admin") {
     return res.status(403).json({ error: "Super admin access required" });
   }
   next();
