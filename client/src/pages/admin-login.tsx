@@ -119,13 +119,6 @@ export default function AdminLogin() {
             </Button>
           </form>
 
-          <div className="mt-6 p-4 bg-slate-50 rounded-lg">
-            <h4 className="text-sm font-medium text-slate-700 mb-2">Demo Credentials:</h4>
-            <div className="text-xs text-slate-600 space-y-1">
-              <div><strong>Email:</strong> admin@buildinbyfor.com</div>
-              <div><strong>Password:</strong> Admin123!</div>
-            </div>
-          </div>
 
           <div className="mt-4 text-center">
             <button
