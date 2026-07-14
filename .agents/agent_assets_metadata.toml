@@ -30,9 +30,3 @@ id = "is3exxjlAE6pEXghEWjYs"
 uri = "file://docs/screen-survey.md"
 type = "text"
 title = "Screen & Interaction Survey — All ~30 Routes"
-
-[[outputs]]
-id = "DNHl_VeR7I8kC9pg0e6Lz"
-uri = "file://built-in-by-for-export.zip"
-type = "unspecified"
-title = "Built In By For — Full Project Export"

@@ -133,8 +133,9 @@ function Router() {
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
       <Route path="/can-you-build-this" component={CanYouBuildThis} />
 
-      {/* Auth — branded sign-in page */}
+      {/* Auth — single canonical /auth; all legacy paths redirect */}
       <Route path="/auth" component={AuthPage} />
+      <Route path="/api/callback" component={AuthPage} />
       <Route path="/login">
         {() => <Redirect to="/auth" />}
       </Route>

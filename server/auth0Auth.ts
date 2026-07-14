@@ -11,20 +11,12 @@ export function setupAuth0Auth(app: Express) {
     ? issuerBaseURL 
     : `https://${issuerBaseURL}`;
 
-  // Determine base URL — prefer REPLIT_DOMAINS (always current) over AUTH0_BASE_URL secret
-  const replitDomain = process.env.REPLIT_DOMAINS || process.env.REPLIT_DEV_DOMAIN;
-  const baseURL = replitDomain
-    ? `https://${replitDomain.split(',')[0].trim()}`
-    : (process.env.AUTH0_BASE_URL || 'http://localhost:5000');
-
-  console.log(`[Auth0] Using baseURL: ${baseURL}`);
-
   // Auth0 configuration
   const config = {
     authRequired: false,
     auth0Logout: true,
     secret: process.env.AUTH0_SECRET!,
-    baseURL,
+    baseURL: process.env.AUTH0_BASE_URL!,
     clientID: process.env.AUTH0_CLIENT_ID!,
     issuerBaseURL: formattedIssuerURL,
     routes: {
