@@ -5964,23 +5964,6 @@ Only include items with similarity scores above 50. Sort by similarity descendin
     }
   });
 
-  // Admin Console routes
-  app.post("/api/admin/login", async (req, res) => {
-    try {
-      const { username, password } = req.body;
-      
-      // Simple admin authentication - replace with more secure method in production
-      if (username === "admin" && password === "support2024") {
-        res.json({ success: true, message: "Admin authenticated" });
-      } else {
-        res.status(401).json({ error: "Invalid admin credentials" });
-      }
-    } catch (error) {
-      console.error("Admin login error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
   app.post("/api/admin/search-user", async (req, res) => {
     try {
       const { query, type } = req.body;
