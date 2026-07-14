@@ -1,0 +1,42 @@
+name,street_address,city,state,zip,region,instagram,facebook,pinterest,tiktok,maturity,source_status
+Mark Jupiter,191 Plymouth St,Brooklyn,NY,11201,Northeast,https://www.instagram.com/markjupiterdumbo/,https://www.facebook.com/MARKJUPITERDUMBO,,,Expert,Verified
+Vermont Woods Studios,538 Huckle Hill Rd,Vernon,VT,05354,Northeast,https://www.instagram.com/vermontwoodsstudios/,https://www.facebook.com/VermontWoodsStudios,,,Professional,Verified
+Hardwood Artisans,21405 Business Ct,Elkwood,VA,22718,Southeast,https://www.instagram.com/hardwoodartisans/,https://www.facebook.com/HardwoodArtisans/,,,Expert,Existing
+Woodcraft Furniture Co.,1065 Reading Road Unit A,Mason,OH,45040,Midwest,https://instagram.com/woodcraftfurnitureonline,https://www.facebook.com/woodcraftmason/,,,Expert,Existing
+Center of the World Woodshop,4102 Hanover Rd P.O. Box 105,New Troy,MI,49119,Midwest,,https://www.facebook.com/CenterOfTheWorldWood/,,,Expert,Existing
+Iron Timbers,98 S Maple St,Osgood,IN,47037,Midwest,https://instagram.com/irontimbers,https://facebook.com/itimbers,,,Professional,Existing
+Rob's Kentucky Woodshop,732-C Lyndon Lane,Louisville,KY,40222,Southeast,,,,,Amateur,Existing
+Square Nail Chicago,2535 W Armitage Ave,Chicago,IL,60647,Midwest,https://instagram.com/squarenailchicago,,,,Professional,Existing
+Cannon Custom Woodworking,,Bethel,OH,,Midwest,,,,,Amateur,Existing
+Kase Custom,,Mesa,AZ,85210,Southwest,https://www.instagram.com/kase_custom/,https://www.facebook.com/kasecustom/,,,Professional,Existing
+West Barnet Woodworks,,West Barnet,VT,,Northeast,,https://www.facebook.com/westbarnetwoodworks/,,,Amateur,Existing
+BostonWood Furniture,,Boston,MA,,Northeast,https://www.instagram.com/bostonwoodfurniture/,,,,Professional,Existing
+Rockledge Farm Woodworks,58 Ascutney Basin Road,Weathersfield,VT,05062,Northeast,,,,,Amateur,Existing
+Cold River Furniture,,New Hampshire,NH,,Northeast,,,,,Professional,Existing
+Owain Harris Furniture,,New Hampshire,NH,,Northeast,,,,,Professional,Verified
+New Hampshire Accents,,Hampton,NH,,Northeast,,,,,Amateur,Existing
+Cookeville Woodworking,,Corinth,VT,,Northeast,,,,,Amateur,Existing
+Designable Makes,,Connecticut,CT,,Northeast,https://www.instagram.com/designablemakes/,,,,Professional,Existing
+Planeta Woodworking,,Durham,CT,,Northeast,,,,,Professional,Existing
+Cherry Brook Woodworks,,Connecticut,CT,,Northeast,,,,,Amateur,Existing
+Salisbury Artisans,,Northwest Connecticut,CT,,Northeast,,,,,Professional,Existing
+The Factory Workers,,Collingswood,NJ,,Northeast,,,,,Amateur,Existing
+Wood Touch LLC,12 Maple Ave Building D,Pine Brook,NJ,07058,Northeast,https://www.instagram.com/woodtouchus/,https://www.facebook.com/Woodtouchus/,,,Professional,Existing
+Made By Muermanns,,New Jersey,NJ,,Northeast,,,,,Amateur,Existing
+Bicyclette Furniture,,Brunswick,ME,04011,Northeast,https://www.instagram.com/_bicyclette,,https://www.pinterest.com/bicyclettefurniture/,,Professional,Existing
+Kevin Rodel Furniture,14 Maine Street,Brunswick,ME,04011,Northeast,,,,,Professional,Existing
+Nick Benton Woodworks,,Doylestown,PA,18901,Northeast,https://www.instagram.com/wood_repurposed,,,,Amateur,Existing
+Tiny Woodshop,,Brooklyn,NY,11201,Northeast,https://www.instagram.com/tiny_woodshop,,,,Professional,Existing
+North Standard,,Philadelphia,PA,19130,Northeast,https://www.instagram.com/northstandardphl,,,,Professional,Existing
+Zack Deluca,,Philadelphia,PA,19130,Northeast,,,,,Amateur,Existing
+Emmor Works,1 Coleman Ct Unit E,Vincentown,NJ,08088,Northeast,https://www.instagram.com/EmmorWorks/,,,,Professional,Existing
+Country Lane Furniture,10 Nathan Lane,Annville,PA,17003,Northeast,https://www.instagram.com/countrylanefurniture/,https://www.facebook.com/clfstore/,https://www.pinterest.com/clfstore/,,Expert,Existing
+Bayne Custom Woodworking,,Mt. Juliet,TN,,Southeast,,,,,Professional,Verified
+S&S Woodworking,,Nashville,TN,,Southeast,,,,,Professional,Verified
+Built by Stevie,,East Nashville,TN,,Southeast,https://www.instagram.com/builtbystevie,,,,Professional,Verified
+Cut Twice Woodworks,,Nashville,TN,,Southeast,,,,https://www.tiktok.com/@cuttwicewood,Professional,New
+Southern Maple Co.,,Nashville,TN,,Southeast,https://www.instagram.com/southernmapleco,,,,Amateur,New
+Railyard Studios,,Nashville,TN,,Southeast,,,,,Professional,New
+Tennessee Woodworks,,Nashville,TN,,Southeast,,,,,Professional,New
+Holz Wood Shop,,Miami,FL,,Southeast,https://www.instagram.com/holzwoodshop/,,,,Professional,Existing
+Sallie Pl
