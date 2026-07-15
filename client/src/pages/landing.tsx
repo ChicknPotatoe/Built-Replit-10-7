@@ -379,158 +379,73 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Why Get It Built */}
+      {/* Why Get It Built + How it works — side by side */}
       <section className="py-14 bg-[#fafaf9] border-b border-gray-100">
-        <div className="max-w-5xl mx-auto px-6">
-          <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-2 text-center">Why custom</p>
-          <h2 className="font-display text-2xl text-neutral text-center mb-10">Why Get It Built</h2>
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-14 items-start">
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* LEFT — Why Get It Built */}
+          <div>
+          <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-2">Why custom</p>
+          <h2 className="font-display text-2xl text-neutral mb-8">Why Get It Built</h2>
+
+          <div className="space-y-5">
 
             {/* Card 1 — Made for your space */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-7 flex flex-col items-center text-center">
-              <div className="mb-5 w-36 h-36 rounded-full bg-[#eef6f5] flex items-center justify-center overflow-hidden">
-                <svg viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-28 h-28">
-                  {/* Room/space with furniture fitting perfectly */}
-                  <rect x="20" y="55" width="100" height="65" rx="4" fill="#d4ebe8" />
-                  <rect x="28" y="63" width="84" height="49" rx="2" fill="#ffffff" />
-                  {/* Sofa */}
-                  <rect x="38" y="88" width="64" height="20" rx="5" fill="#2d6a6a" />
-                  <rect x="38" y="82" width="64" height="12" rx="4" fill="#3d8080" />
-                  <rect x="38" y="82" width="10" height="26" rx="3" fill="#2d6a6a" />
-                  <rect x="92" y="82" width="10" height="26" rx="3" fill="#2d6a6a" />
-                  {/* Cushions */}
-                  <rect x="44" y="84" width="20" height="9" rx="2" fill="#4a9696" />
-                  <rect x="68" y="84" width="20" height="9" rx="2" fill="#4a9696" />
-                  {/* Measurement lines */}
-                  <line x1="20" y1="130" x2="120" y2="130" stroke="#2d6a6a" strokeWidth="1.5" strokeDasharray="3,2" />
-                  <line x1="20" y1="127" x2="20" y2="133" stroke="#2d6a6a" strokeWidth="1.5" />
-                  <line x1="120" y1="127" x2="120" y2="133" stroke="#2d6a6a" strokeWidth="1.5" />
-                  {/* Person */}
-                  <circle cx="100" cy="32" r="10" fill="#f4c8a4" />
-                  <rect x="92" y="42" width="16" height="18" rx="4" fill="#2d6a6a" />
-                  <line x1="92" y1="46" x2="83" y2="56" stroke="#f4c8a4" strokeWidth="3" strokeLinecap="round" />
-                  <line x1="108" y1="46" x2="116" y2="52" stroke="#f4c8a4" strokeWidth="3" strokeLinecap="round" />
-                  {/* Tape measure */}
-                  <rect x="110" y="48" width="12" height="8" rx="2" fill="#e8b84b" />
-                  <line x1="116" y1="56" x2="116" y2="68" stroke="#e8b84b" strokeWidth="1.5" />
-                </svg>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex gap-4 items-center p-4">
+              <div className="w-24 h-24 rounded-xl overflow-hidden flex-shrink-0">
+                <img
+                  src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=200&h=200&fit=crop"
+                  alt="Custom furniture in a beautifully designed living room"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <h3 className="font-display text-lg text-neutral mb-2">Made for your space</h3>
-              <p className="text-sm text-gray-500 leading-relaxed mb-6">Exact dimensions, materials, and finish — built around your life, not a showroom floor.</p>
-              <button
-                onClick={() => window.location.href = '/browse-furniture'}
-                className="mt-auto border border-gray-300 rounded-full px-5 py-2 text-sm text-neutral hover:border-primary hover:text-primary transition-colors"
-              >
-                Browse styles
-              </button>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-display text-base text-neutral mb-1">Made for your space</h3>
+                <p className="text-xs text-gray-500 leading-relaxed mb-2">Exact dimensions, materials, and finish — built around your life, not a showroom floor.</p>
+                <button onClick={() => window.location.href = '/browse-furniture'} className="text-xs text-primary hover:underline">Browse styles →</button>
+              </div>
             </div>
 
             {/* Card 2 — Real craftsmanship */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-7 flex flex-col items-center text-center">
-              <div className="mb-5 w-36 h-36 rounded-full bg-[#f5efe8] flex items-center justify-center overflow-hidden">
-                <svg viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-28 h-28">
-                  {/* Workbench */}
-                  <rect x="15" y="90" width="110" height="10" rx="3" fill="#8b5e3c" />
-                  <rect x="22" y="100" width="8" height="30" rx="2" fill="#6b4a2a" />
-                  <rect x="110" y="100" width="8" height="30" rx="2" fill="#6b4a2a" />
-                  {/* Wood plank on bench */}
-                  <rect x="30" y="78" width="80" height="12" rx="2" fill="#c4883a" />
-                  <line x1="50" y1="78" x2="50" y2="90" stroke="#a06a22" strokeWidth="1" />
-                  <line x1="70" y1="78" x2="70" y2="90" stroke="#a06a22" strokeWidth="1" />
-                  <line x1="90" y1="78" x2="90" y2="90" stroke="#a06a22" strokeWidth="1" />
-                  {/* Tools */}
-                  {/* Hammer */}
-                  <rect x="95" y="55" width="5" height="22" rx="2" fill="#5a3a1a" transform="rotate(-20 97 66)" />
-                  <rect x="90" y="49" width="14" height="8" rx="2" fill="#3a3a3a" transform="rotate(-20 97 53)" />
-                  {/* Chisel */}
-                  <rect x="55" y="50" width="4" height="26" rx="1" fill="#8b5e3c" />
-                  <polygon points="53,76 59,76 56,82" fill="#aaaaaa" />
-                  {/* Person craftsman */}
-                  <circle cx="70" cy="30" r="12" fill="#f4c8a4" />
-                  {/* Hair */}
-                  <path d="M58 28 Q70 18 82 28 Q82 22 70 20 Q58 22 58 28Z" fill="#4a3020" />
-                  <rect x="60" y="42" width="20" height="22" rx="5" fill="#6b4a2a" />
-                  {/* Apron */}
-                  <rect x="63" y="48" width="14" height="16" rx="2" fill="#8b6040" />
-                  {/* Arms working */}
-                  <line x1="60" y1="46" x2="48" y2="62" stroke="#f4c8a4" strokeWidth="4" strokeLinecap="round" />
-                  <line x1="80" y1="46" x2="92" y2="58" stroke="#f4c8a4" strokeWidth="4" strokeLinecap="round" />
-                  {/* Wood shavings */}
-                  <path d="M35 76 Q40 72 45 76" stroke="#c4883a" strokeWidth="1.5" fill="none" />
-                  <path d="M38 74 Q43 70 48 74" stroke="#c4883a" strokeWidth="1.5" fill="none" />
-                </svg>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex gap-4 items-center p-4">
+              <div className="w-24 h-24 rounded-xl overflow-hidden flex-shrink-0">
+                <img
+                  src="https://images.unsplash.com/photo-1504148455328-c376907d081c?w=200&h=200&fit=crop"
+                  alt="A craftsman carefully working on a piece of furniture"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <h3 className="font-display text-lg text-neutral mb-2">Real craftsmanship</h3>
-              <p className="text-sm text-gray-500 leading-relaxed mb-6">Local makers with verified skills. No factories, no shortcuts — just hands, tools, and years of practice.</p>
-              <button
-                onClick={() => window.location.href = '/builders'}
-                className="mt-auto border border-gray-300 rounded-full px-5 py-2 text-sm text-neutral hover:border-primary hover:text-primary transition-colors"
-              >
-                Meet the builders
-              </button>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-display text-base text-neutral mb-1">Real craftsmanship</h3>
+                <p className="text-xs text-gray-500 leading-relaxed mb-2">Local makers with verified skills. No factories, no shortcuts — just hands, tools, and years of practice.</p>
+                <button onClick={() => window.location.href = '/builders'} className="text-xs text-primary hover:underline">Meet the builders →</button>
+              </div>
             </div>
 
             {/* Card 3 — Lasts a lifetime */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-7 flex flex-col items-center text-center">
-              <div className="mb-5 w-36 h-36 rounded-full bg-[#edf2ee] flex items-center justify-center overflow-hidden">
-                <svg viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-28 h-28">
-                  {/* Heirloom dining table */}
-                  <rect x="25" y="72" width="90" height="10" rx="3" fill="#5a3a1a" />
-                  {/* Table legs */}
-                  <rect x="30" y="82" width="6" height="28" rx="2" fill="#4a2e14" />
-                  <rect x="104" y="82" width="6" height="28" rx="2" fill="#4a2e14" />
-                  {/* Table surface grain */}
-                  <rect x="25" y="68" width="90" height="4" rx="1" fill="#7a4e24" />
-                  <line x1="40" y1="68" x2="40" y2="72" stroke="#5a3a1a" strokeWidth="0.5" />
-                  <line x1="60" y1="68" x2="60" y2="72" stroke="#5a3a1a" strokeWidth="0.5" />
-                  <line x1="80" y1="68" x2="80" y2="72" stroke="#5a3a1a" strokeWidth="0.5" />
-                  <line x1="100" y1="68" x2="100" y2="72" stroke="#5a3a1a" strokeWidth="0.5" />
-                  {/* Flower centerpiece */}
-                  <circle cx="70" cy="58" r="4" fill="#e8b84b" />
-                  <circle cx="63" cy="56" r="3" fill="#ff9e8a" />
-                  <circle cx="77" cy="56" r="3" fill="#ff9e8a" />
-                  <circle cx="68" cy="51" r="3" fill="#ff9e8a" />
-                  <circle cx="72" cy="51" r="3" fill="#ff9e8a" />
-                  <rect x="69" y="58" width="2" height="8" rx="1" fill="#4a8040" />
-                  {/* Two people (generations) */}
-                  {/* Older person left */}
-                  <circle cx="38" cy="42" r="9" fill="#d4a882" />
-                  <path d="M29 41 Q38 33 47 41" fill="#9a8060" />
-                  <rect x="30" y="51" width="16" height="16" rx="4" fill="#2c3e35" />
-                  {/* Younger person right */}
-                  <circle cx="102" cy="44" r="8" fill="#f4c8a4" />
-                  <path d="M94 40 Q102 32 110 40" fill="#3a2010" />
-                  <rect x="94" y="52" width="16" height="14" rx="4" fill="#2d6a6a" />
-                  {/* Hands connecting over table */}
-                  <path d="M46 60 Q58 64 70 66" stroke="#d4a882" strokeWidth="3" strokeLinecap="round" fill="none" />
-                  <path d="M94 60 Q82 64 70 66" stroke="#f4c8a4" strokeWidth="3" strokeLinecap="round" fill="none" />
-                  {/* Heart / heirloom symbol */}
-                  <path d="M66 20 Q70 15 74 20 Q78 24 70 30 Q62 24 66 20Z" fill="#e05c5c" />
-                </svg>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex gap-4 items-center p-4">
+              <div className="w-24 h-24 rounded-xl overflow-hidden flex-shrink-0">
+                <img
+                  src="https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=200&h=200&fit=crop"
+                  alt="A beautiful heirloom-quality wooden dining table"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              <h3 className="font-display text-lg text-neutral mb-2">Lasts a lifetime</h3>
-              <p className="text-sm text-gray-500 leading-relaxed mb-6">Custom furniture isn't bought — it's acquired. Pieces that outlast trends and get passed down through generations.</p>
-              <button
-                onClick={() => window.location.href = '/browse-built'}
-                className="mt-auto border border-gray-300 rounded-full px-5 py-2 text-sm text-neutral hover:border-primary hover:text-primary transition-colors"
-              >
-                See finished work
-              </button>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-display text-base text-neutral mb-1">Lasts a lifetime</h3>
+                <p className="text-xs text-gray-500 leading-relaxed mb-2">Custom furniture isn't bought — it's acquired. Pieces that outlast trends and get passed down through generations.</p>
+                <button onClick={() => window.location.href = '/browse-built'} className="text-xs text-primary hover:underline">See finished work →</button>
+              </div>
             </div>
 
           </div>
-        </div>
-      </section>
+          </div>{/* end left column */}
 
-      {/* How it works — vertical step layout with interaction in Design row */}
-      <section id="what-do-you-need" className="py-8 bg-white">
-        <div className="max-w-xl mx-auto px-6">
-
-          {/* Single heading */}
-          <div className="text-center mb-6">
-            <h2 className="text-xl md:text-2xl font-display text-neutral">How it works</h2>
-          </div>
+          {/* RIGHT — How it works */}
+          <div id="what-do-you-need" className="lg:sticky lg:top-8">
+          <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-2">The process</p>
+          <h2 className="text-2xl font-display text-neutral mb-6">How it works</h2>
 
           {/* Vertical steps — each row: left=step info, right=action area */}
           <div className="space-y-0">
@@ -714,7 +629,10 @@ export default function Landing() {
             </div>
 
           </div>{/* end space-y-0 */}
-        </div>
+          </div>{/* end right column */}
+
+        </div>{/* end grid */}
+      </div>{/* end max-w-6xl */}
       </section>
 
       {/* Discover Feed — Airbnb-style photo grid */}
