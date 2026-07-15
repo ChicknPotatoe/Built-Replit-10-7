@@ -45,6 +45,9 @@ import {
   Phone,
   UserCheck,
   AlertCircle,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -653,6 +656,8 @@ export default function AdminBuilders() {
   const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
   const [cityFilter, setCityFilter] = useState<string>("all");
   const [showCharts, setShowCharts] = useState(false);
+  const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location'>('quality');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -718,6 +723,50 @@ export default function AdminBuilders() {
     const matchesCity = cityFilter === 'all' || (builder.location || '').startsWith(cityFilter);
     return matchesSearch && matchesStatus && matchesMaturity && matchesListed && matchesOptedIn && matchesContacted && matchesVerified && matchesCity;
   });
+
+  // Quality score — count of filled informational fields (max ~14)
+  function computeQuality(b: Builder): number {
+    let score = 0;
+    if (b.bio && b.bio.trim().length > 20) score += 2;
+    else if (b.bio && b.bio.trim().length > 0) score += 1;
+    if (Array.isArray(b.specialties) && b.specialties.length > 0) score += 2;
+    if (b.instagramUrl) score += 2;   // high signal
+    if (b.websiteUrl) score += 2;
+    if (b.facebookUrl) score += 1;
+    if (b.pinterestUrl) score += 1;
+    if (b.tiktokUrl) score += 1;
+    if (b.foundedYear) score += 1;
+    if (b.businessAddress) score += 1;
+    if (b.aliasName) score += 1;
+    if (b.location && b.location.trim()) score += 1;
+    if (b.zipCode && b.zipCode.trim()) score += 1;
+    return score;
+  }
+
+  const MAX_QUALITY = 16;
+
+  const sortedBuilders = useMemo(() => {
+    const copy = [...filteredBuilders];
+    copy.sort((a, b) => {
+      let cmp = 0;
+      if (sortField === 'quality') cmp = computeQuality(a) - computeQuality(b);
+      else if (sortField === 'businessName') cmp = (a.businessName || '').localeCompare(b.businessName || '');
+      else if (sortField === 'createdAt') cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      else if (sortField === 'location') cmp = (a.location || '').localeCompare(b.location || '');
+      return sortDir === 'desc' ? -cmp : cmp;
+    });
+    return copy;
+  }, [filteredBuilders, sortField, sortDir]);
+
+  function toggleSort(field: typeof sortField) {
+    if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    else { setSortField(field); setSortDir('desc'); }
+  }
+
+  function SortIcon({ field }: { field: typeof sortField }) {
+    if (sortField !== field) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-30" />;
+    return sortDir === 'desc' ? <ArrowDown className="h-3 w-3 ml-1 text-primary" /> : <ArrowUp className="h-3 w-3 ml-1 text-primary" />;
+  }
 
   const activeFilterCount = [
     statusFilter !== null, maturityFilter !== 'all', listedFilter !== 'all',
@@ -1288,6 +1337,24 @@ export default function AdminBuilders() {
                     {uniqueCities.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
+
+                {/* Sort */}
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Sort:</span>
+                  {(['quality', 'businessName', 'location', 'createdAt'] as const).map(f => (
+                    <button key={f} onClick={() => toggleSort(f)}
+                      className={`flex items-center text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${
+                        sortField === f
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-gray-300 bg-white text-gray-500 hover:border-gray-400'
+                      }`}>
+                      {f === 'quality' ? 'Quality' : f === 'businessName' ? 'Name' : f === 'location' ? 'City' : 'Date Added'}
+                      {sortField === f
+                        ? (sortDir === 'desc' ? <ArrowDown className="h-2.5 w-2.5 ml-0.5" /> : <ArrowUp className="h-2.5 w-2.5 ml-0.5" />)
+                        : <ArrowUpDown className="h-2.5 w-2.5 ml-0.5 opacity-40" />}
+                    </button>
+                  ))}
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -1303,19 +1370,32 @@ export default function AdminBuilders() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>ZIP / Location</TableHead>
-                      <TableHead>Name</TableHead>
+                      <TableHead>
+                        <button onClick={() => toggleSort('location')} className="flex items-center hover:text-foreground">
+                          ZIP / Location<SortIcon field="location" />
+                        </button>
+                      </TableHead>
+                      <TableHead>
+                        <button onClick={() => toggleSort('businessName')} className="flex items-center hover:text-foreground">
+                          Name<SortIcon field="businessName" />
+                        </button>
+                      </TableHead>
                       <TableHead>Instagram</TableHead>
                       <TableHead>Facebook</TableHead>
                       <TableHead>Pinterest</TableHead>
                       <TableHead>TikTok</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead>
+                        <button onClick={() => toggleSort('quality')} className="flex items-center hover:text-foreground">
+                          Quality<SortIcon field="quality" />
+                        </button>
+                      </TableHead>
                       <TableHead>Controls</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredBuilders.map((builder) => (
+                    {sortedBuilders.map((builder) => (
                       <TableRow key={builder.id} className={builder.isDisabled ? 'opacity-50' : ''}>
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-1.5">
@@ -1388,6 +1468,24 @@ export default function AdminBuilders() {
                             </Badge>
                             <Badge variant={builder.maturity === 'Master' ? 'default' : 'outline'} className="text-xs">{builder.maturity}</Badge>
                           </div>
+                        </TableCell>
+
+                        {/* Quality score cell */}
+                        <TableCell>
+                          {(() => {
+                            const q = computeQuality(builder);
+                            const pct = Math.round((q / MAX_QUALITY) * 100);
+                            const color = pct >= 75 ? 'bg-green-500' : pct >= 45 ? 'bg-yellow-400' : 'bg-red-400';
+                            const textColor = pct >= 75 ? 'text-green-700' : pct >= 45 ? 'text-yellow-700' : 'text-red-600';
+                            return (
+                              <div className="flex flex-col items-center gap-1 min-w-[52px]">
+                                <span className={`text-sm font-bold ${textColor}`}>{q}<span className="text-[10px] font-normal text-gray-400">/{MAX_QUALITY}</span></span>
+                                <div className="w-full h-1.5 rounded-full bg-gray-200">
+                                  <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${pct}%` }} />
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </TableCell>
 
                         <TableCell>
