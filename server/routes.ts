@@ -9,6 +9,7 @@ import { eq, and } from "drizzle-orm";
 import { publicReadLimiter, searchLimiter, botBlocker, scrubBuilderForPublic, scrubBuildersForPublic } from "./security";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
+import { requireAdminAuth } from "./adminAuth";
 import { seedBuilders } from "./seed-builders";
 import { AnalyticsService } from "./analyticsService";
 import Stripe from "stripe";
@@ -3793,9 +3794,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   // ─────────────────────────────────────────────────────────────────────────
 
-  app.post('/api/admin/seed-builders', isAuthenticated, async (req: any, res) => {
+  app.post('/api/admin/seed-builders', requireAdminAuth, async (req: any, res) => {
     try {
-      if (!req.user?.isAdmin) return res.status(403).json({ message: "Admin access required" });
       const result = await seedBuilders();
       const total = result.builders_inserted + result.ethan_inserted + result.locations_inserted;
       const updated = result.builders_updated + result.ethan_updated + result.locations_updated;
