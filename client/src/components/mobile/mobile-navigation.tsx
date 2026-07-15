@@ -45,7 +45,7 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
     {
       path: "/browse-built",
       icon: LayoutGrid,
-      label: "Catalog",
+      label: "Built",
     },
     {
       path: "/builders",
@@ -53,10 +53,9 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
       label: "Map",
     },
     {
-      path: "/",
+      path: "/builder-feed",
       icon: Rss,
-      label: "Live Feed",
-      exact: true,
+      label: "Building",
     },
     {
       path: "/orders",
@@ -66,10 +65,10 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
     },
   ];
 
-  const isActive = (path: string, exact?: boolean) => {
-    if (exact) return location === path;
+  const isActive = (path: string) => {
     if (path === "/browse-built") return location.startsWith("/browse-built");
-    if (path === "/builders") return location.startsWith("/builder");
+    if (path === "/builders") return location.startsWith("/builder") && !location.startsWith("/builder-feed");
+    if (path === "/builder-feed") return location.startsWith("/builder-feed");
     if (path === "/orders") return location.startsWith("/orders");
     return location === path;
   };
@@ -85,7 +84,7 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
           <div className="flex items-center justify-around px-2 py-2">
             {navItems.map((item, index) => {
               const Icon = item.icon;
-              const active = isActive(item.path, item.exact);
+              const active = isActive(item.path);
 
               return (
                 <Link

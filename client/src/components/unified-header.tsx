@@ -41,6 +41,9 @@ export function UnifiedHeader() {
             <Link href="/browse-built">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Browse Built</span>
             </Link>
+            <Link href="/about">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">About</span>
+            </Link>
 
             {user?.userType === "builder" && (
               <>
@@ -96,6 +99,9 @@ export function UnifiedHeader() {
                     <a href="#what-do-you-need" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Build It</a>
                     <Link href="/browse-built" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Browse Built</span>
+                    </Link>
+                    <Link href="/about" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">About</span>
                     </Link>
 
                     {/* Builder Tools - collapsible accordion */}
