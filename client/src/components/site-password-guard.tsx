@@ -7,42 +7,36 @@ import { useQuery } from "@tanstack/react-query";
 
 const SITE_PASSWORD = "preview123"; // Simple password for preview access
 
-export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
+function PasswordGateInner({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
-  // Check if password protection is enabled via feature flag
   const { data: featureFlags, isLoading: flagsLoading } = useQuery({
     queryKey: ['/api/feature-flags'],
     queryFn: async () => {
       try {
         const response = await fetch('/api/feature-flags');
-        if (!response.ok) {
-          throw new Error('Failed to fetch feature flags');
-        }
+        if (!response.ok) throw new Error('Failed to fetch feature flags');
         return response.json();
       } catch (error) {
         console.error('Error fetching feature flags:', error);
         return { flags: [] };
       }
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    gcTime: 10 * 60 * 1000, // 10 minutes (renamed from cacheTime in v5)
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 
   const passwordProtectionFlag = featureFlags?.flags?.find((flag: any) => flag.key === 'site_password_protection');
-  const isPasswordProtectionEnabled = passwordProtectionFlag?.enabled !== false; // Default to enabled if not set
+  const isPasswordProtectionEnabled = passwordProtectionFlag?.enabled !== false;
 
   useEffect(() => {
-    // If password protection is disabled, automatically authenticate
     if (!isPasswordProtectionEnabled && !flagsLoading) {
       setIsAuthenticated(true);
       return;
     }
-
-    // Check if user has already entered the correct password in this session
     const siteAuth = sessionStorage.getItem("siteAuthenticated");
     if (siteAuth === "true") {
       setIsAuthenticated(true);
@@ -61,7 +55,6 @@ export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Show loading while checking feature flags
   if (flagsLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-stone-50 to-stone-100 flex items-center justify-center">
@@ -70,7 +63,6 @@ export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // If password protection is disabled or user is authenticated, show children
   if (!isPasswordProtectionEnabled || isAuthenticated) {
     return <>{children}</>;
   }
@@ -138,4 +130,12 @@ export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
       </Card>
     </div>
   );
+}
+
+export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
+  // Admin routes manage their own auth — bypass the site gate entirely
+  if (window.location.pathname.startsWith("/admin")) {
+    return <>{children}</>;
+  }
+  return <PasswordGateInner>{children}</PasswordGateInner>;
 }

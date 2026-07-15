@@ -1,4 +1,4 @@
-import { Switch, Route, Redirect } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -108,16 +108,6 @@ function Router() {
       <Route path="/claim-builder" component={ClaimBuilderProfile} />
       <Route path="/claim-pending" component={ClaimPending} />
 
-      {/* Admin — canonical is /admin, /admin/dashboard redirects there */}
-      <Route path="/admin/login" component={AdminLogin} />
-      <Route path="/admin" component={AdminDashboard} />
-      <Route path="/admin/dashboard">
-        {() => <Redirect to="/admin" />}
-      </Route>
-      <Route path="/admin/points" component={AdminPoints} />
-      <Route path="/admin/builders" component={AdminBuilders} />
-      <Route path="/admin/regression-testing" component={RegressionTesting} />
-
       {/* Browse Built — consolidated builders + already built */}
       <Route path="/browse-built" component={BrowseBuilt} />
 
@@ -136,7 +126,6 @@ function Router() {
       <Route path="/can-you-build-this" component={CanYouBuildThis} />
       <Route path="/about" component={About} />
       <Route path="/builder-feed" component={BuilderFeed} />
-      <Route path="/admin/instagram-queue" component={AdminInstagramQueue} />
 
       {/* Auth — single canonical /auth; all legacy paths redirect */}
       <Route path="/auth" component={AuthPage} />
@@ -155,7 +144,26 @@ function Router() {
   );
 }
 
+function AdminRouter() {
+  return (
+    <TooltipProvider>
+      <Toaster />
+      <Switch>
+        <Route path="/admin/login" component={AdminLogin} />
+        <Route path="/admin" component={AdminDashboard} />
+        <Route path="/admin/dashboard">{() => <Redirect to="/admin" />}</Route>
+        <Route path="/admin/points" component={AdminPoints} />
+        <Route path="/admin/builders" component={AdminBuilders} />
+        <Route path="/admin/regression-testing" component={RegressionTesting} />
+        <Route path="/admin/instagram-queue" component={AdminInstagramQueue} />
+      </Switch>
+    </TooltipProvider>
+  );
+}
+
 function App() {
+  const [location] = useLocation();
+
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js')
@@ -167,6 +175,15 @@ function App() {
         });
     }
   }, []);
+
+  // Admin routes bypass the site password gate entirely
+  if (location.startsWith('/admin')) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <AdminRouter />
+      </QueryClientProvider>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
