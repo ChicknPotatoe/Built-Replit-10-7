@@ -25,9 +25,12 @@ export default function AdminLogin() {
       return response.json();
     },
     onSuccess: async (data) => {
-      // Force a completed refetch so the cache has real admin data before we navigate.
-      // invalidateQueries only marks stale; refetchQueries actually awaits the result.
-      await queryClient.refetchQueries({ queryKey: ["/api/admin/me"], type: 'all' });
+      // Directly seed the cache with the admin object returned by the login response.
+      // This avoids a race-condition where refetchQueries may run before /admin mounts
+      // and the result never lands because there are no active query observers.
+      if (data?.admin) {
+        queryClient.setQueryData(["/api/admin/me"], data.admin);
+      }
       toast({
         title: "Login successful",
         description: "Welcome to the admin dashboard.",
