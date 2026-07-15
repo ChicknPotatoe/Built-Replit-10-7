@@ -6,13 +6,14 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Shield } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AdminLogin() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -23,16 +24,14 @@ export default function AdminLogin() {
       const response = await apiRequest("POST", "/api/admin/login", credentials);
       return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
+      // Clear the cached null so AdminRouteGuard re-fetches with the fresh session cookie
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/me"] });
       toast({
         title: "Login successful",
         description: "Welcome to the admin dashboard.",
       });
-      // Store auth token if provided
-      if (data.token) {
-        localStorage.setItem('admin_token', data.token);
-      }
-      navigate("/admin/dashboard");
+      navigate("/admin");
     },
     onError: (error: any) => {
       toast({
