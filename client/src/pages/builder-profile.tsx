@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { Header } from "@/components/header";
+import { UnifiedHeader } from "@/components/unified-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -137,8 +137,8 @@ export default function BuilderProfile() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-screen bg-white">
+        <UnifiedHeader />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-200 rounded w-1/3 mb-4"></div>
@@ -155,8 +155,8 @@ export default function BuilderProfile() {
 
   if (!builder) {
     return (
-      <div className="min-h-screen bg-background">
-        <Header />
+      <div className="min-h-screen bg-white">
+        <UnifiedHeader />
         <div className="max-w-7xl mx-auto px-4 py-8 text-center">
           <h1 className="text-2xl font-bold text-neutral mb-4">Builder Not Found</h1>
         </div>
@@ -165,8 +165,8 @@ export default function BuilderProfile() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-screen bg-white">
+      <UnifiedHeader />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -263,11 +263,6 @@ export default function BuilderProfile() {
                     ))}
                   </div>
 
-                  {builder.hourlyRate && (
-                    <div className="flex items-center text-lg font-semibold text-neutral">
-                      <DollarSign className="h-5 w-5 mr-1" />{builder.hourlyRate}/hour
-                    </div>
-                  )}
                 </div>
               </div>
             </div>

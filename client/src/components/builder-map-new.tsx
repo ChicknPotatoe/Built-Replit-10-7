@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { MapPin, DollarSign, X, ThumbsUp } from 'lucide-react';
+import { MapPin, X, ThumbsUp } from 'lucide-react';
 import { Wrapper, Status } from '@googlemaps/react-wrapper';
 import { useQuery } from '@tanstack/react-query';
 
@@ -190,26 +190,11 @@ function MapComponent({ builders, onBuilderSelect, selectedBuilder, onCloseDetai
         position: cluster.center,
         map: map,
         icon: {
-          url: currentZoom <= 6 
-            ? 'data:image/svg+xml;base64,' + btoa(`
-                <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="20" cy="20" r="18" fill="#0d9488" stroke="#ffffff" stroke-width="2"/>
-                  <text x="20" y="26" text-anchor="middle" fill="white" font-size="12" font-weight="bold">${cluster.count}</text>
-                </svg>
-              `)
+          url: currentZoom <= 6
+            ? 'data:image/svg+xml,' + encodeURIComponent(`<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="20" r="18" fill="#0d9488" stroke="#ffffff" stroke-width="2"/><text x="20" y="26" text-anchor="middle" fill="white" font-size="12" font-weight="bold">${cluster.count}</text></svg>`)
             : currentZoom <= 10
-            ? 'data:image/svg+xml;base64,' + btoa(`
-                <svg width="30" height="30" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="15" cy="15" r="13" fill="#059669" stroke="#ffffff" stroke-width="2"/>
-                  <text x="15" y="20" text-anchor="middle" fill="white" font-size="10" font-weight="bold">${cluster.count}</text>
-                </svg>
-              `)
-            : 'data:image/svg+xml;base64,' + btoa(`
-                <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="12" cy="12" r="10" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
-                  <circle cx="12" cy="12" r="4" fill="#ffffff"/>
-                </svg>
-              `),
+            ? 'data:image/svg+xml,' + encodeURIComponent(`<svg width="30" height="30" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg"><circle cx="15" cy="15" r="13" fill="#059669" stroke="#ffffff" stroke-width="2"/><text x="15" y="20" text-anchor="middle" fill="white" font-size="10" font-weight="bold">${cluster.count}</text></svg>`)
+            : 'data:image/svg+xml,' + encodeURIComponent(`<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" fill="#2d6a6a" stroke="#ffffff" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#ffffff"/></svg>`),
           scaledSize: new google.maps.Size(
             currentZoom <= 6 ? 40 : currentZoom <= 10 ? 30 : 24,
             currentZoom <= 6 ? 40 : currentZoom <= 10 ? 30 : 24
@@ -266,11 +251,6 @@ function MapComponent({ builders, onBuilderSelect, selectedBuilder, onCloseDetai
               </div>
             )}
 
-            <div className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-green-500" />
-              <span className="text-sm">${selectedBuilder.hourlyRate}/hour</span>
-            </div>
-            
             <div className="flex items-center gap-2">
               <Badge variant={selectedBuilder.maturity === 'Expert' ? 'default' : 'secondary'}>
                 {selectedBuilder.maturity}
