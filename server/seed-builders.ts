@@ -273,6 +273,11 @@ export async function seedBuilders(): Promise<{
         );
         builders_updated++;
       } else {
+        const uid = genUserId();
+        await client.query(
+          `INSERT INTO users (id, user_type) VALUES ($1, 'builder') ON CONFLICT (id) DO NOTHING`,
+          [uid]
+        );
         await client.query(
           `INSERT INTO builders
             (user_id, business_name, street_address, business_address, city, state, zip_code, region,
@@ -284,7 +289,7 @@ export async function seedBuilders(): Promise<{
             ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
              false,true,false,false,false,NOW(),NOW())`,
           [
-            genUserId(), b.name, nullify(b.street_address), nullify(b.street_address),
+            uid, b.name, nullify(b.street_address), nullify(b.street_address),
             b.city, b.state, zip, b.region, location,
             nullify(b.instagram), nullify(b.facebook), nullify(b.pinterest), nullify(b.tiktok),
             b.business_type, b.maturity, b.source_status, nullify(b.notes), status, verified,
@@ -327,6 +332,11 @@ export async function seedBuilders(): Promise<{
         );
         ethan_updated++;
       } else {
+        const uid = genUserId();
+        await client.query(
+          `INSERT INTO users (id, user_type) VALUES ($1, 'builder') ON CONFLICT (id) DO NOTHING`,
+          [uid]
+        );
         await client.query(
           `INSERT INTO builders
             (user_id, business_name, street_address, business_address, city, state, zip_code, region,
@@ -338,7 +348,7 @@ export async function seedBuilders(): Promise<{
             ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
              false,true,false,true,false,NOW(),NOW())`,
           [
-            genUserId(), b.name, nullify(b.street_address), nullify(b.street_address),
+            uid, b.name, nullify(b.street_address), nullify(b.street_address),
             b.city, b.state, zip, b.region, location,
             nullify(b.instagram), nullify(b.facebook), nullify(b.pinterest), nullify(b.tiktok),
             b.business_type, b.maturity, b.source_status, nullify(b.notes), status, verified,
