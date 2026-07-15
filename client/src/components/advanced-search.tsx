@@ -27,7 +27,7 @@ interface AdvancedSearchProps {
 }
 
 const SPECIALTIES = [
-  'Tables', 'Chairs', 'Sofas', 'Beds', 'Cabinets', 'Bookshelves', 
+  'Tables', 'Chairs', 'Beds', 'Cabinets', 'Bookshelves', 
   'Desks', 'Dining Sets', 'Coffee Tables', 'Wardrobes', 'Nightstands', 'Benches'
 ];
 

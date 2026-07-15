@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, Table, Armchair, Bed, Sofa, Lamp, Bookmark, Home, DollarSign, Heart, ThumbsDown, ShoppingCart } from "lucide-react";
+import { ChevronDown, Table, Armchair, Bed, Lamp, Bookmark, Home, DollarSign, Heart, ThumbsDown, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -19,7 +19,7 @@ const furnitureTypes = [
   { id: "tables", label: "Tables", icon: Table },
   { id: "chairs", label: "Chairs", icon: Armchair },
   { id: "beds", label: "Beds", icon: Bed },
-  { id: "sofas", label: "Sofas", icon: Sofa },
+
   { id: "lighting", label: "Lighting", icon: Lamp },
   { id: "storage", label: "Storage", icon: Bookmark },
 ];

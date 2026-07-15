@@ -16,7 +16,7 @@ import { apiRequest } from "@/lib/queryClient";
 // ─── Furniture Taxonomy ────────────────────────────────────────────────────────
 export const FURNITURE_TAXONOMY: Record<string, string[]> = {
   Tables:  ["Dining Table", "Coffee Table", "Side Table", "Console Table", "Bar Table", "Desk"],
-  Seating: ["Dining Chair", "Lounge Chair", "Sofa", "Sectional", "Bench", "Stool", "Ottoman", "Rocking Chair"],
+  Seating: ["Dining Chair", "Lounge Chair", "Bench", "Stool", "Ottoman", "Rocking Chair"],
   Storage: ["Bookshelf", "Cabinet", "Dresser", "Wardrobe", "Sideboard", "Media Console", "Shelving Unit"],
   Bedroom: ["Bed Frame", "Headboard", "Nightstand", "Vanity"],
   Outdoor: ["Patio Table", "Adirondack Chair", "Garden Bench", "Planter Box", "Porch Swing"],

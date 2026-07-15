@@ -251,7 +251,7 @@ export default function BrowseBuilt() {
         // fuzzy match — e.g. "Seating" matches "chairs", "sofa", "bench"
         const catMap: Record<string, string[]> = {
           tables: ["table", "desk", "dining", "coffee"],
-          seating: ["chair", "sofa", "bench", "stool", "seat", "couch"],
+          seating: ["chair", "bench", "stool", "seat"],
           storage: ["shelf", "shelving", "cabinet", "storage", "bookcase", "wardrobe", "dresser"],
           beds: ["bed", "headboard", "bedroom"],
           office: ["office", "desk", "workspace"],
