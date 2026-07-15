@@ -204,6 +204,25 @@ export default function AdminDashboard() {
   });
 
   // Complete task mutation
+  const seedBuildersMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest('POST', '/api/admin/seed-builders', {});
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Seed complete",
+        description: data?.message || "Builders seeded successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Seed failed",
+        description: error?.message || "An error occurred during seeding.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const completeTaskMutation = useMutation({
     mutationFn: async ({ taskId, notes }: { taskId: number; notes?: string }) => {
       await apiRequest('POST', `/api/admin/tasks/${taskId}/complete`, { notes });
@@ -672,22 +691,47 @@ export default function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="settings">
-            <Card>
-              <CardHeader>
-                <CardTitle>System Settings</CardTitle>
-                <CardDescription>Administrative settings and configuration</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <Settings className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-medium mb-2">Admin Settings</h3>
-                  <p className="text-muted-foreground mb-4">
-                    Configure administrative settings, manage admin accounts, and system preferences.
-                  </p>
-                  <Button data-testid="button-system-settings">Access Settings</Button>
-                </div>
-              </CardContent>
-            </Card>
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Database: Seed Builder Data</CardTitle>
+                  <CardDescription>Import all builders, Ethan network contacts, and building locations from the master dataset. Safe to run multiple times — existing records are updated, new ones are inserted.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-4">
+                    <Button
+                      onClick={() => seedBuildersMutation.mutate()}
+                      disabled={seedBuildersMutation.isPending}
+                      data-testid="button-seed-builders"
+                    >
+                      {seedBuildersMutation.isPending ? "Seeding..." : "Run Builder Seed"}
+                    </Button>
+                    {seedBuildersMutation.isSuccess && (
+                      <span className="text-sm text-green-600">{(seedBuildersMutation.data as any)?.message}</span>
+                    )}
+                    {seedBuildersMutation.isError && (
+                      <span className="text-sm text-red-600">Seed failed — check console for details.</span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>System Settings</CardTitle>
+                  <CardDescription>Administrative settings and configuration</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-center py-8">
+                    <Settings className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-medium mb-2">Admin Settings</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Configure administrative settings, manage admin accounts, and system preferences.
+                    </p>
+                    <Button data-testid="button-system-settings">Access Settings</Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
 

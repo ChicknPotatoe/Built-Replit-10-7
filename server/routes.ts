@@ -9,6 +9,7 @@ import { eq, and } from "drizzle-orm";
 import { publicReadLimiter, searchLimiter, botBlocker, scrubBuilderForPublic, scrubBuildersForPublic } from "./security";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { setupAdminRoutes } from "./adminRoutes";
+import { seedBuilders } from "./seed-builders";
 import { AnalyticsService } from "./analyticsService";
 import Stripe from "stripe";
 import multer from "multer";
@@ -3791,6 +3792,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   // ─────────────────────────────────────────────────────────────────────────
+
+  app.post('/api/admin/seed-builders', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!req.user?.isAdmin) return res.status(403).json({ message: "Admin access required" });
+      const result = await seedBuilders();
+      const total = result.builders_inserted + result.ethan_inserted + result.locations_inserted;
+      const updated = result.builders_updated + result.ethan_updated + result.locations_updated;
+      res.json({
+        success: true,
+        message: `Seed complete: ${total} records inserted, ${updated} records updated.`,
+        details: result,
+      });
+    } catch (error: any) {
+      console.error("Seed error:", error);
+      res.status(500).json({ message: "Seed failed", error: error.message });
+    }
+  });
 
   app.get('/api/builder/orders', isAuthenticated, async (req: any, res) => {
     try {
