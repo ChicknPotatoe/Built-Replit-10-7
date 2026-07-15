@@ -2570,7 +2570,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { zipCode, radius, search, location, maturity } = req.query;
       const page  = Math.max(1, parseInt((req.query.page  as string) || "1"));
-      const limit = Math.min(20, Math.max(1, parseInt((req.query.limit as string) || "20")));
+      const limit = Math.min(500, Math.max(1, parseInt((req.query.limit as string) || "20")));
       const offset = (page - 1) * limit;
 
       let allBuilders;
