@@ -37,12 +37,20 @@ export function UnifiedHeader() {
           
           {/* Navigation - consistent for all users */}
           <nav className="hidden md:flex space-x-8">
-            <a href="#what-do-you-need" className="text-neutral-light hover:text-neutral transition-colors font-medium">Build It</a>
-            <Link href="/browse-built">
-              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Browse Built</span>
-            </Link>
             <Link href="/about">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">About</span>
+            </Link>
+            <Link href="/browse-furniture">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Get It Built</span>
+            </Link>
+            <Link href="/browse-built">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Browse Built Things</span>
+            </Link>
+            <Link href="/builders">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Browse Builders</span>
+            </Link>
+            <Link href="/faqs">
+              <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">FAQ</span>
             </Link>
 
             {user?.userType === "builder" && (
@@ -96,12 +104,20 @@ export function UnifiedHeader() {
 
                   {/* Navigation Links */}
                   <nav className="flex flex-col space-y-1 py-6">
-                    <a href="#what-do-you-need" onClick={() => setMobileMenuOpen(false)} className="text-lg text-neutral-light hover:text-neutral transition-colors font-medium block py-2">Build It</a>
-                    <Link href="/browse-built" onClick={() => setMobileMenuOpen(false)}>
-                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Browse Built</span>
-                    </Link>
                     <Link href="/about" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">About</span>
+                    </Link>
+                    <Link href="/browse-furniture" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Get It Built</span>
+                    </Link>
+                    <Link href="/browse-built" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Browse Built Things</span>
+                    </Link>
+                    <Link href="/builders" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Browse Builders</span>
+                    </Link>
+                    <Link href="/faqs" onClick={() => setMobileMenuOpen(false)}>
+                      <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">FAQ</span>
                     </Link>
 
                     {/* Builder Tools - collapsible accordion */}
