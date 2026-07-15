@@ -1,31 +1,47 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import { 
-  Star, 
-  Clock, 
-  DollarSign, 
-  Palette, 
-  MessageSquare, 
-  ThumbsUp,
-  TrendingUp,
-  Award
-} from "lucide-react";
+import { CheckCircle, XCircle, MinusCircle, ThumbsUp, Award, TrendingUp, Clock, Hammer } from "lucide-react";
 
 interface MetricsRatingDisplayProps {
   builderId: number;
   showDetailed?: boolean;
 }
 
+function TrustPct({ pct, label, icon: Icon }: { pct: number; label: string; icon: any }) {
+  const color =
+    pct >= 80 ? "text-emerald-700 bg-emerald-50 border-emerald-200" :
+    pct >= 60 ? "text-amber-700 bg-amber-50 border-amber-200" :
+                "text-red-700 bg-red-50 border-red-200";
+  const barColor =
+    pct >= 80 ? "bg-emerald-500" :
+    pct >= 60 ? "bg-amber-400" :
+                "bg-red-400";
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-gray-400" />
+          <span className="text-sm font-medium text-gray-700">{label}</span>
+        </div>
+        <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${color}`}>
+          {pct}%
+        </span>
+      </div>
+      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export function MetricsRatingDisplay({ builderId, showDetailed = false }: MetricsRatingDisplayProps) {
-  const { data: ratings, isLoading } = useQuery({
-    queryKey: ["/api/builders", builderId, "ratings"],
+  const { data: reviews = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/builders", builderId, "reviews"],
     queryFn: async () => {
-      const response = await apiRequest("GET", `/api/builders/${builderId}/ratings`);
-      return response.json();
+      const res = await fetch(`/api/builders/${builderId}/reviews`);
+      if (!res.ok) return [];
+      return res.json();
     },
   });
 
@@ -33,177 +49,87 @@ export function MetricsRatingDisplay({ builderId, showDetailed = false }: Metric
     return (
       <Card>
         <CardContent className="p-6">
-          <div className="flex items-center space-x-2 text-muted-foreground">
-            <Star className="h-5 w-5 animate-pulse" />
-            <span>Loading ratings...</span>
+          <div className="flex items-center gap-2 text-gray-400 animate-pulse">
+            <TrendingUp className="h-5 w-5" />
+            <span className="text-sm">Loading feedback…</span>
           </div>
         </CardContent>
       </Card>
     );
   }
 
-  if (!ratings || ratings.totalReviews === 0) {
+  const n = reviews.length;
+
+  if (n === 0) {
     return (
       <Card>
         <CardContent className="p-6 text-center">
-          <div className="text-muted-foreground">
-            <Award className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>No ratings available yet</p>
-            <p className="text-sm">Ratings will appear after completed projects</p>
-          </div>
+          <Award className="h-10 w-10 mx-auto mb-3 text-gray-200" />
+          <p className="text-sm text-gray-500 font-medium">No feedback yet</p>
+          <p className="text-xs text-gray-400 mt-1">Buyer feedback appears after completed projects</p>
         </CardContent>
       </Card>
     );
   }
 
-  const MetricItem = ({ 
-    icon: Icon, 
-    label, 
-    value, 
-    description,
-    color = "primary" 
-  }: {
-    icon: any;
-    label: string;
-    value: number;
-    description: string;
-    color?: string;
-  }) => (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <Icon className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-medium">{label}</span>
-        </div>
-        <div className="flex items-center space-x-2">
-          <Badge variant="outline" className="text-xs">
-            {value.toFixed(1)}
-          </Badge>
-          <div className="flex">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <Star
-                key={star}
-                className={`h-3 w-3 ${
-                  star <= value 
-                    ? 'fill-yellow-400 text-yellow-400' 
-                    : 'text-muted-foreground'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-      <Progress value={(value / 5) * 100} className="h-2" />
-      <p className="text-xs text-muted-foreground">{description}</p>
-    </div>
-  );
+  const qualityPct  = Math.round(reviews.filter(r => r.quality === true).length / n * 100);
+  const timingPct   = Math.round(reviews.filter(r => r.timing === true).length / n * 100);
+  const recYes      = reviews.filter(r => r.recommend === "yes").length;
+  const recDepends  = reviews.filter(r => r.recommend === "depends").length;
+  const recNo       = reviews.filter(r => r.recommend === "no").length;
+  const recPct      = Math.round((recYes + recDepends) / n * 100);
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center space-x-2">
-            <TrendingUp className="h-5 w-5" />
-            <span>Performance Metrics</span>
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+            <TrendingUp className="h-4 w-4" />
+            Buyer Feedback
           </CardTitle>
-          <Badge variant="secondary">
-            {ratings.totalReviews} reviews
-          </Badge>
+          <span className="text-xs text-gray-400">{n} {n === 1 ? "review" : "reviews"}</span>
         </div>
       </CardHeader>
-      
-      <CardContent className="space-y-6">
-        {/* Overall Rating */}
-        <div className="text-center space-y-2">
-          <div className="flex items-center justify-center space-x-2">
-            <span className="text-3xl font-bold">{ratings.overallRating.toFixed(1)}</span>
-            <div className="flex">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star
-                  key={star}
-                  className={`h-6 w-6 ${
-                    star <= ratings.overallRating 
-                      ? 'fill-yellow-400 text-yellow-400' 
-                      : 'text-muted-foreground'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Overall Rating • Based on system analysis and customer feedback
-          </p>
-        </div>
+
+      <CardContent className="space-y-4">
+        <TrustPct pct={qualityPct} label="Quality met expectations" icon={Hammer} />
+        <TrustPct pct={timingPct}  label="Delivered on time"        icon={Clock} />
+        <TrustPct pct={recPct}     label="Would recommend"          icon={ThumbsUp} />
 
         {showDetailed && (
           <>
-            <Separator />
-            
-            {/* Detailed Metrics */}
-            <div className="space-y-4">
-              <MetricItem
-                icon={Clock}
-                label="On-Time Delivery"
-                value={ratings.onTimeDeliveryAvg}
-                description="Consistency in meeting deadlines and delivery estimates"
-              />
-              
-              <MetricItem
-                icon={DollarSign}
-                label="Price Accuracy"
-                value={ratings.priceAccuracyAvg}
-                description="How closely final prices match initial quotes"
-              />
-              
-              <MetricItem
-                icon={Palette}
-                label="Design Quality"
-                value={ratings.designAccuracyAvg}
-                description="Quality and accuracy of design execution"
-              />
-              
-              <MetricItem
-                icon={MessageSquare}
-                label="Communication"
-                value={ratings.communicationAvg}
-                description="Responsiveness and quality of project communication"
-              />
+            <div className="pt-2 border-t border-gray-100">
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Recommendation breakdown</p>
+              <div className="flex gap-3">
+                <div className="flex-1 text-center p-2 rounded-lg bg-emerald-50">
+                  <CheckCircle className="h-4 w-4 text-emerald-600 mx-auto mb-1" />
+                  <p className="text-base font-bold text-emerald-700">{recYes}</p>
+                  <p className="text-[10px] text-emerald-600">Yes</p>
+                </div>
+                <div className="flex-1 text-center p-2 rounded-lg bg-amber-50">
+                  <MinusCircle className="h-4 w-4 text-amber-600 mx-auto mb-1" />
+                  <p className="text-base font-bold text-amber-700">{recDepends}</p>
+                  <p className="text-[10px] text-amber-600">Depends</p>
+                </div>
+                <div className="flex-1 text-center p-2 rounded-lg bg-red-50">
+                  <XCircle className="h-4 w-4 text-red-500 mx-auto mb-1" />
+                  <p className="text-base font-bold text-red-600">{recNo}</p>
+                  <p className="text-[10px] text-red-500">No</p>
+                </div>
+              </div>
             </div>
 
-            <Separator />
-            
-            {/* Recommendation Rate */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <ThumbsUp className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">Customer Recommendation</span>
-                </div>
-                <Badge variant={ratings.recommendationRate >= 80 ? "default" : "secondary"}>
-                  {ratings.recommendationRate.toFixed(0)}%
-                </Badge>
-              </div>
-              <Progress value={ratings.recommendationRate} className="h-2" />
-              <p className="text-xs text-muted-foreground">
-                Percentage of customers who would recommend this builder
+            <div className="bg-gray-50 rounded-lg p-3 space-y-1">
+              <p className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
+                <Award className="h-3.5 w-3.5" />
+                How feedback works
+              </p>
+              <p className="text-xs text-gray-400 leading-relaxed">
+                Buyers answer three simple questions after every completed project — no numeric scores, no gameable averages. Just honest yes/no answers from real customers.
               </p>
             </div>
           </>
         )}
-
-        {/* Rating Explanation */}
-        <div className="bg-muted/50 rounded-lg p-4 space-y-2">
-          <h4 className="text-sm font-medium flex items-center space-x-2">
-            <Award className="h-4 w-4" />
-            <span>How Ratings Work</span>
-          </h4>
-          <div className="text-xs text-muted-foreground space-y-1">
-            <p>• <strong>Automated Analysis:</strong> System evaluates delivery times, price accuracy, and project quality</p>
-            <p>• <strong>Customer Input:</strong> Simple yes/no recommendation from buyers</p>
-            <p>• <strong>Communication:</strong> Based on response times and interaction frequency</p>
-            <p>• <strong>Updated Continuously:</strong> Ratings reflect all completed projects</p>
-          </div>
-        </div>
       </CardContent>
     </Card>
   );

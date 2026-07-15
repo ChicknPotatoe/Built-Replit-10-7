@@ -10,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FurnitureRequestForm } from "@/components/furniture-request-form";
 import { MapPin, DollarSign, Calendar, MessageCircle, Heart, CheckCircle2, XCircle, ThumbsUp, Minus, BadgeCheck, ShieldCheck, Clock } from "lucide-react";
+import { LocationMap } from "@/components/location-map";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 
@@ -355,6 +356,24 @@ export default function BuilderProfile() {
                 </Button>
               </CardContent>
             </Card>
+
+            {/* Location map */}
+            {(builder.zipCode || builder.location) && (
+              <Card className="overflow-hidden">
+                <LocationMap
+                  zipCode={builder.zipCode}
+                  location={builder.location}
+                  height={200}
+                  zoom={12}
+                />
+                <CardContent className="py-3 px-4">
+                  <div className="flex items-center gap-1.5 text-sm text-neutral-light">
+                    <MapPin className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+                    <span>{builder.location}{builder.zipCode ? ` · ${builder.zipCode}` : ''}</span>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Stats */}
             <Card>

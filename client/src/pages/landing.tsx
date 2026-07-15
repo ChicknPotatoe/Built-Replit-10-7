@@ -10,7 +10,7 @@ import BuilderMap from "@/components/builder-map-new";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
 import { VideoBackground } from "@/components/video-background";
-import { Hammer, Search, Star, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart, Palette, Vote, DollarSign, Type, Image, Truck, CheckCircle, ClipboardList, Share2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Hammer, Search, MapPin, ArrowRight, Users, Calendar, CreditCard, Mic, MicOff, Loader2, Table, Home, Package, Camera, Upload, ChevronDown, ChevronUp, PenTool, Heart, Palette, Vote, DollarSign, Type, Image, Truck, CheckCircle, ClipboardList, Share2, ChevronLeft, ChevronRight, ThumbsUp } from "lucide-react";
 import { SaveButton } from "@/components/save-button";
 import { AuthGateModal } from "@/components/auth-gate-modal";
 import { useAuth } from "@/hooks/useAuth";
@@ -352,7 +352,7 @@ export default function Landing() {
   const feedItems = [
     { icon: Hammer,       text: 'A custom walnut dining table order was placed in Austin, TX',        time: '2m ago'  },
     { icon: CheckCircle,  text: 'A craftsman completed a built-in bookcase in Brooklyn, NY',          time: '11m ago' },
-    { icon: Star,         text: 'A buyer left a 5-star review for a hand-built media console',        time: '18m ago' },
+    { icon: ThumbsUp,     text: 'A buyer confirmed quality & timing for a hand-built media console',   time: '18m ago' },
     { icon: ClipboardList,text: 'A quote was accepted for a custom bed frame in Denver, CO',          time: '34m ago' },
     { icon: Hammer,       text: 'A builder joined the platform in Portland, OR',                     time: '1h ago'  },
     { icon: CheckCircle,  text: 'A cedar outdoor table was delivered in San Francisco, CA',           time: '2h ago'  },

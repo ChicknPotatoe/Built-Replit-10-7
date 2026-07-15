@@ -1,8 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, DollarSign, Instagram, Shield, ThumbsUp, ShieldCheck } from "lucide-react";
+import { MapPin, Instagram, Shield, ThumbsUp, ShieldCheck, CheckCircle, XCircle, MinusCircle } from "lucide-react";
 import { Link } from "wouter";
+import { StaticMapImage } from "@/components/location-map";
 import type { Builder } from "@shared/schema";
 
 function getQuickTrustLevel(builder: Builder): { label: string; color: string } | null {
@@ -30,8 +31,8 @@ interface BuilderCardProps {
 }
 
 export function BuilderCard({ builder }: BuilderCardProps) {
-  const profileImage = builder.user?.profileImageUrl ||
-    `https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&w=400&h=300&fit=crop`;
+  const hasProfileImage = !!builder.user?.profileImageUrl;
+  const profileImage = builder.user?.profileImageUrl;
 
   const getMaturityColor = (maturity: string) => {
     switch (maturity) {
@@ -45,95 +46,116 @@ export function BuilderCard({ builder }: BuilderCardProps) {
   const reviewCount = builder.reviewCount ?? 0;
 
   return (
-    <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+    <Card className="hover:shadow-lg transition-shadow cursor-pointer overflow-hidden">
       <Link href={`/builder/${builder.id}`}>
-        <img
-          src={profileImage}
-          alt={builder.businessName || "Builder"}
-          className="w-full h-48 object-cover rounded-t-lg"
-        />
-      </Link>
-      <CardContent className="p-6">
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xl font-semibold text-neutral truncate">
-            {builder.status === "verified" || builder.verified
-              ? (builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`)
-              : `${builder.maturity} Furniture Maker`
-            }
-          </h3>
-          <div className="flex items-center gap-2">
-            {(builder.verified || builder.status === "verified") && (
-              <Shield className="h-4 w-4 text-green-500" title="Verified Builder" />
-            )}
-            {reviewCount > 0 && (
-              <span className="flex items-center gap-1 text-xs text-neutral-light">
-                <ThumbsUp className="h-3 w-3" />
-                {reviewCount}
-              </span>
-            )}
-          </div>
-        </div>
+        {/* Header image — profile photo if available, otherwise OSM location map */}
+        <div className="relative w-full h-48 bg-gray-100">
+          {hasProfileImage ? (
+            <img
+              src={profileImage!}
+              alt={builder.businessName || "Builder"}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <StaticMapImage
+              zipCode={builder.zipCode ?? undefined}
+              location={builder.location ?? undefined}
+              height={192}
+              className="w-full"
+            />
+          )}
 
-        <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <Badge className={getMaturityColor(builder.maturity || 'Professional')}>
-            {builder.maturity || 'Professional'}
-          </Badge>
+          {/* Location badge overlaid on image */}
+          <div className="absolute bottom-2 left-2 flex items-center gap-1.5 bg-white/90 backdrop-blur-sm rounded-full px-2.5 py-1 shadow-sm">
+            <MapPin className="h-3 w-3 text-primary flex-shrink-0" />
+            <span className="text-[11px] font-medium text-neutral truncate max-w-[140px]">{builder.location}</span>
+          </div>
+
+          {/* Verified badge overlaid top-right */}
+          {(builder.verified || builder.status === "verified") && (
+            <div className="absolute top-2 right-2 flex items-center gap-1 bg-white/90 backdrop-blur-sm rounded-full px-2 py-0.5 shadow-sm">
+              <Shield className="h-3 w-3 text-green-500" />
+              <span className="text-[10px] font-semibold text-green-600">Verified</span>
+            </div>
+          )}
+        </div>
+      </Link>
+
+      <CardContent className="p-5">
+        {/* Name row */}
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <Link href={`/builder/${builder.id}`}>
+            <h3 className="text-base font-semibold text-neutral leading-snug hover:text-primary transition-colors">
+              {builder.status === "verified" || builder.verified
+                ? (builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`)
+                : `${builder.maturity} Furniture Maker`
+              }
+            </h3>
+          </Link>
           {(() => {
             const trust = getQuickTrustLevel(builder);
             if (!trust) return null;
             const cls = CARD_TRUST_STYLES[trust.color] ?? "";
             return (
-              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${cls}`}>
+              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0 ${cls}`}>
                 <ShieldCheck className="h-2.5 w-2.5" />
                 {trust.label}
               </span>
             );
           })()}
+        </div>
+
+        {/* Maturity + social */}
+        <div className="flex items-center gap-2 mb-3 flex-wrap">
+          <Badge className={`text-[10px] py-0.5 ${getMaturityColor(builder.maturity || 'Professional')}`}>
+            {builder.maturity || 'Professional'}
+          </Badge>
           {builder.instagramUrl && (
             <a
               href={builder.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()}
               className="text-pink-500 hover:text-pink-600"
             >
-              <Instagram className="h-4 w-4" />
+              <Instagram className="h-3.5 w-3.5" />
             </a>
           )}
         </div>
 
-        <p className="text-neutral-light mb-3 truncate">
+        {/* Specialties */}
+        <p className="text-xs text-neutral-light mb-3 truncate">
           {builder.specialties?.join(" · ") || "Custom Furniture"}
         </p>
 
-        <div className="flex items-center justify-between text-sm text-neutral-light mb-4">
-          <div className="flex items-center">
-            <MapPin className="h-4 w-4 mr-1" />
-            <span>{builder.location}</span>
+        {/* Trust pills from review count */}
+        {reviewCount > 0 && (
+          <div className="flex items-center gap-1.5 mb-3">
+            <ThumbsUp className="h-3 w-3 text-gray-400" />
+            <span className="text-xs text-neutral-light">{reviewCount} {reviewCount === 1 ? "review" : "reviews"}</span>
           </div>
-          {builder.foundedYear && (
-            <span className="text-xs bg-neutral-100 px-2 py-1 rounded">
-              Est. {builder.foundedYear}
-            </span>
-          )}
-        </div>
+        )}
 
         {builder.bio && (
-          <p className="text-sm text-neutral-light mb-4 line-clamp-2">
+          <p className="text-xs text-neutral-light mb-4 line-clamp-2">
             {builder.bio}
           </p>
         )}
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
+        {/* Footer */}
+        <div className="flex items-center justify-between pt-2 border-t border-gray-50">
+          <div>
             {builder.hourlyRate && (
-              <span className="text-lg font-semibold text-neutral flex items-center">
-                <DollarSign className="h-4 w-4" />
-                {builder.hourlyRate}/hr
+              <span className="text-sm font-semibold text-neutral">
+                ${builder.hourlyRate}/hr
               </span>
+            )}
+            {builder.foundedYear && (
+              <span className="text-xs text-gray-400 ml-2">Est. {builder.foundedYear}</span>
             )}
           </div>
           <Link href={`/builder/${builder.id}`}>
-            <Button size="sm" className="bg-primary hover:bg-primary/90">
+            <Button size="sm" variant="outline" className="text-xs h-7 px-3">
               View Profile
             </Button>
           </Link>
