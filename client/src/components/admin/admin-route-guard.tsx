@@ -9,12 +9,12 @@ interface AdminRouteGuardProps {
 }
 
 export function AdminRouteGuard({ children, requireSuperAdmin = false }: AdminRouteGuardProps) {
-  const { admin, isLoading, isAuthenticated, isSuperAdmin } = useAdminAuth();
+  const { admin, isLoading, isFetching, isAuthenticated, isSuperAdmin } = useAdminAuth();
   const [, setLocation] = useLocation();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      // Redirect to admin login
+    // Don't redirect while a fetch is still in progress — avoids race condition after login
+    if (!isLoading && !isFetching && !isAuthenticated) {
       setLocation("/admin/login");
       return;
     }
@@ -24,9 +24,9 @@ export function AdminRouteGuard({ children, requireSuperAdmin = false }: AdminRo
       setLocation("/admin");
       return;
     }
-  }, [isLoading, isAuthenticated, isSuperAdmin, requireSuperAdmin, setLocation]);
+  }, [isLoading, isFetching, isAuthenticated, isSuperAdmin, requireSuperAdmin, setLocation]);
 
-  if (isLoading) {
+  if (isLoading || isFetching) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">

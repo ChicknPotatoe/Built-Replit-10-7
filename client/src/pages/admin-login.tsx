@@ -25,8 +25,9 @@ export default function AdminLogin() {
       return response.json();
     },
     onSuccess: async (data) => {
-      // Clear the cached null so AdminRouteGuard re-fetches with the fresh session cookie
-      await queryClient.invalidateQueries({ queryKey: ["/api/admin/me"] });
+      // Force a completed refetch so the cache has real admin data before we navigate.
+      // invalidateQueries only marks stale; refetchQueries actually awaits the result.
+      await queryClient.refetchQueries({ queryKey: ["/api/admin/me"] });
       toast({
         title: "Login successful",
         description: "Welcome to the admin dashboard.",

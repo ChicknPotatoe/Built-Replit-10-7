@@ -12,6 +12,7 @@ export function useAdminAuth() {
   const {
     data: admin,
     isLoading,
+    isFetching,
     error,
     refetch
   } = useQuery<AdminUser | null>({
@@ -28,12 +29,13 @@ export function useAdminAuth() {
       }
     },
     retry: false,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 5 * 60 * 1000,
   });
 
   return {
     admin,
     isLoading,
+    isFetching,
     isAuthenticated: !!admin,
     isSuperAdmin: admin?.role === 'super_admin',
     error,
