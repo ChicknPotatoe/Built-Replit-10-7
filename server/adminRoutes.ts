@@ -543,14 +543,91 @@ export function setupAdminRoutes(app: Express) {
 
   app.get("/api/admin/builders/:builderId", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const { rows } = await pool.query(
-        `SELECT * FROM builders WHERE id = $1 LIMIT 1`,
-        [parseInt(req.params.builderId)]
+      const builderId = parseInt(req.params.builderId);
+
+      const { rows: bRows } = await pool.query(
+        `SELECT * FROM builders WHERE id = $1 LIMIT 1`, [builderId]
       );
-      if (!rows.length) {
-        return res.status(404).json({ error: "Builder not found" });
-      }
-      res.json({ builder: rows[0] });
+      if (!bRows.length) return res.status(404).json({ error: "Builder not found" });
+      const r = bRows[0];
+      const builder = {
+        id: r.id,
+        businessName: r.business_name,
+        location: r.location,
+        zipCode: r.zip_code,
+        bio: r.bio,
+        specialties: Array.isArray(r.specialties) ? r.specialties : (typeof r.specialties === 'string' ? JSON.parse(r.specialties || '[]') : []),
+        websiteUrl: r.website_url,
+        instagramUrl: r.instagram_url,
+        facebookUrl: r.facebook_url,
+        pinterestUrl: r.pinterest_url,
+        tiktokUrl: r.tiktok_url,
+        foundedYear: r.founded_year,
+        maturity: r.maturity,
+        status: r.status,
+        verified: r.verified,
+        isActive: r.is_active,
+        isDisabled: r.is_disabled,
+        disabledReason: r.disabled_reason,
+        adminNotes: r.admin_notes,
+        businessAddress: r.business_address,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      };
+
+      // Orders associated with this builder
+      const { rows: orderRows } = await pool.query(
+        `SELECT o.id, o.title, o.status, o.budget, o.quoted_price, o.final_price,
+                o.created_at, o.handshake_at, o.actual_completion,
+                u.email AS buyer_email, u.first_name AS buyer_first, u.last_name AS buyer_last
+         FROM orders o
+         LEFT JOIN users u ON u.id::text = o.buyer_id::text
+         WHERE o.builder_id = $1
+         ORDER BY o.created_at DESC`, [builderId]
+      );
+      const orders = orderRows.map((o: any) => ({
+        id: o.id,
+        title: o.title,
+        status: o.status,
+        budget: o.budget,
+        quotedPrice: o.quoted_price,
+        finalPrice: o.final_price,
+        createdAt: o.created_at,
+        handshakeAt: o.handshake_at,
+        actualCompletion: o.actual_completion,
+        buyerEmail: o.buyer_email,
+        buyerName: [o.buyer_first, o.buyer_last].filter(Boolean).join(' ') || o.buyer_email || 'Unknown',
+      }));
+
+      // Quotes submitted by this builder
+      const { rows: quoteRows } = await pool.query(
+        `SELECT q.id, q.order_id, q.amount, q.status, q.created_at, o.title AS order_title
+         FROM quotes q
+         JOIN orders o ON o.id = q.order_id
+         WHERE q.builder_id = $1
+         ORDER BY q.created_at DESC LIMIT 50`, [builderId]
+      );
+      const quotes = quoteRows.map((q: any) => ({
+        id: q.id,
+        orderId: q.order_id,
+        orderTitle: q.order_title,
+        amount: q.amount,
+        status: q.status,
+        createdAt: q.created_at,
+      }));
+
+      // Stats
+      const totalOrders = orders.length;
+      const completedOrders = orders.filter((o: any) => o.status === 'completed').length;
+      const totalRevenue = orders.reduce((sum: number, o: any) => {
+        const val = parseFloat(o.finalPrice ?? o.quotedPrice ?? '0');
+        return sum + (isNaN(val) ? 0 : val);
+      }, 0);
+      const activeOrders = orders.filter((o: any) =>
+        ['in_progress', 'deposit_pending', 'quoted', 'ready_to_ship'].includes(o.status)
+      ).length;
+
+      res.json({ builder, orders, quotes, stats: { totalOrders, completedOrders, activeOrders, totalRevenue } });
     } catch (error) {
       console.error("Error fetching builder details:", error);
       res.status(500).json({ error: "Failed to fetch builder details" });
