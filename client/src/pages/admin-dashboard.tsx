@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,8 @@ import {
   TestTube,
   Download,
   Package,
+  ArrowRight,
+  ExternalLink,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -49,6 +52,29 @@ interface AdminTask {
   status: string;
   createdAt: string;
   dueDate?: string;
+  builderId?: number;
+  orderId?: string;
+  userId?: string;
+}
+
+function getTaskAction(task: AdminTask): { label: string; href: string } | null {
+  switch (task.taskType) {
+    case 'builder_verification':
+    case 'fraud_investigation':
+      return { label: 'Review Builder', href: '/admin/builders' };
+    case 'order_dispute':
+      return { label: 'View Orders', href: '/admin?tab=orders' };
+    case 'policy_review':
+      return { label: 'Go to Settings', href: '/admin?tab=settings' };
+    case 'content_moderation':
+      return { label: 'View Activity', href: '/admin?tab=activity' };
+    case 'user_report':
+      return { label: 'View Activity', href: '/admin?tab=activity' };
+    case 'payment_issue':
+      return { label: 'View Orders', href: '/admin?tab=orders' };
+    default:
+      return null;
+  }
 }
 
 interface ActivityLog {
@@ -154,7 +180,16 @@ function AdminOrderList() {
 export default function AdminDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [location, navigate] = useLocation();
   const [selectedTask, setSelectedTask] = useState<AdminTask | null>(null);
+
+  // Read ?tab= from URL so task action links jump to the right tab
+  const urlTab = new URLSearchParams(window.location.search).get('tab') || 'overview';
+  const [activeTab, setActiveTab] = useState(urlTab);
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab') || 'overview';
+    setActiveTab(t);
+  }, [location]);
 
   // Fetch dashboard data
   const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
@@ -223,7 +258,7 @@ export default function AdminDashboard() {
           <p className="text-gray-600 mt-2">Built In By For - Administrative Controls</p>
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="grid w-full grid-cols-9">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
@@ -417,36 +452,73 @@ export default function AdminDashboard() {
             <Card>
               <CardHeader>
                 <CardTitle>Task Management</CardTitle>
-                <CardDescription>Manage administrative tasks and workflows</CardDescription>
+                <CardDescription>Pending tasks that require your attention</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {pendingTasks.map(task => (
-                    <div key={task.id} className="border rounded-lg p-4">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h4 className="font-medium">{task.title}</h4>
-                          <p className="text-sm text-muted-foreground mt-1">{task.description}</p>
-                          <div className="flex items-center gap-2 mt-2">
-                            <Badge variant={getPriorityColor(task.priority)}>
-                              {task.priority}
-                            </Badge>
-                            <Badge variant="outline">
-                              {(task.taskType || '').replace(/_/g, ' ')}
-                            </Badge>
+                {pendingTasks.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <CheckCircle className="h-10 w-10 mx-auto mb-3 text-green-400" />
+                    <p>No pending tasks — you're all caught up!</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {pendingTasks.map(task => {
+                      const action = getTaskAction(task);
+                      const priorityColors: Record<string, string> = {
+                        urgent: 'border-l-red-500',
+                        high: 'border-l-orange-400',
+                        medium: 'border-l-yellow-400',
+                        low: 'border-l-blue-300',
+                      };
+                      const borderColor = priorityColors[task.priority] || 'border-l-gray-300';
+                      return (
+                        <div key={task.id} className={`border rounded-lg p-4 border-l-4 ${borderColor} bg-white`}>
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-semibold text-gray-900">{task.title}</h4>
+                              <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{task.description}</p>
+                              <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                <Badge variant={getPriorityColor(task.priority)} className="capitalize">
+                                  {task.priority}
+                                </Badge>
+                                <Badge variant="outline" className="capitalize">
+                                  {(task.taskType || '').replace(/_/g, ' ')}
+                                </Badge>
+                                {task.builderId && (
+                                  <span className="text-xs text-muted-foreground">Builder #{task.builderId}</span>
+                                )}
+                                {task.orderId && (
+                                  <span className="text-xs text-muted-foreground">Order {task.orderId}</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex flex-col gap-2 items-end shrink-0">
+                              {action && (
+                                <Button
+                                  size="sm"
+                                  onClick={() => navigate(action.href)}
+                                  data-testid={`button-action-task-${task.id}`}
+                                >
+                                  {action.label}
+                                  <ArrowRight className="ml-1 h-3 w-3" />
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => completeTaskMutation.mutate({ taskId: task.id })}
+                                disabled={completeTaskMutation.isPending}
+                                data-testid={`button-complete-task-${task.id}`}
+                              >
+                                {completeTaskMutation.isPending ? "Completing..." : "Mark Done"}
+                              </Button>
+                            </div>
                           </div>
                         </div>
-                        <Button 
-                          onClick={() => completeTaskMutation.mutate({ taskId: task.id })}
-                          disabled={completeTaskMutation.isPending}
-                          data-testid={`button-complete-task-${task.id}`}
-                        >
-                          {completeTaskMutation.isPending ? "Completing..." : "Complete"}
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
