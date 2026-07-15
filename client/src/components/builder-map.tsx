@@ -640,14 +640,32 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
       </div>
 
       {/* Results Summary */}
-      <div className="mt-4 text-sm text-muted-foreground text-center">
-        Showing {builders.filter(builder => {
-          const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
-          const withinRadius = distance <= searchRadius[0];
-          const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
-          const matchesCity = cityFilter === 'all' || builder.location.includes(cityFilter);
-          return withinRadius && matchesMaturity && matchesCity;
-        }).length} builders within {searchRadius[0]} miles of {searchQuery}
+      <div className="mt-4 text-sm text-center">
+        {(() => {
+          const inArea = builders.filter(builder => {
+            const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
+            const withinRadius = distance <= searchRadius[0];
+            const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
+            const matchesCity = cityFilter === 'all' || builder.location.includes(cityFilter);
+            return withinRadius && matchesMaturity && matchesCity;
+          });
+          const listedCount = inArea.filter(b => b.listed && (b.verified || b.status === 'verified')).length;
+          const previewCount = inArea.length - listedCount;
+          return (
+            <span className="text-muted-foreground">
+              {listedCount > 0
+                ? <><span className="font-medium text-primary">{listedCount} available</span> · </>
+                : null}
+              {previewCount > 0
+                ? <span>{previewCount} on map (not yet listed)</span>
+                : null}
+              {listedCount === 0 && previewCount === 0
+                ? 'No builders in this area'
+                : null}
+              <span className="ml-1">within {searchRadius[0]} miles of {searchQuery}</span>
+            </span>
+          );
+        })()}
         {maturityFilter !== 'all' && (
           <span className="ml-2 text-blue-600 font-medium">• {maturityFilter} level only</span>
         )}
