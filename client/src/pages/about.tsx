@@ -32,7 +32,7 @@ export default function About() {
           <h1 className="font-display text-4xl md:text-5xl text-neutral leading-tight mb-6">
             Built <em className="not-italic font-normal text-primary">in</em> your city,{" "}
             <em className="not-italic font-normal text-primary">by</em> someone who cares,{" "}
-            <em className="not-italic font-normal text-primary">for</em> the way you live.
+            <em className="not-italic font-normal text-primary">for</em> you.
           </h1>
           <p className="text-sm text-gray-500 leading-relaxed max-w-lg mx-auto">
             Built In By For is a directory of skilled furniture builders — craftspeople in your area

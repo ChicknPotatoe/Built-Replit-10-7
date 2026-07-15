@@ -14,11 +14,22 @@ const CATEGORY_FILTERS = [
 ];
 const PRICE_FILTERS = [
   { label: "Any Price", min: 0, max: Infinity },
-  { label: "Under $500", min: 0, max: 500 },
-  { label: "$500–$2K", min: 500, max: 2000 },
-  { label: "$2K–$5K", min: 2000, max: 5000 },
-  { label: "$5K+", min: 5000, max: Infinity },
+  { label: "Under $300", min: 0, max: 300 },
+  { label: "$300–$700", min: 300, max: 700 },
+  { label: "$700–$1.5K", min: 700, max: 1500 },
+  { label: "$1.5K–$3K", min: 1500, max: 3000 },
+  { label: "$3K–$6K", min: 3000, max: 6000 },
+  { label: "$6K+", min: 6000, max: Infinity },
 ];
+
+function getPriceRange(price: number): string {
+  if (price < 300) return "Under $300";
+  if (price < 700) return "$300–$700";
+  if (price < 1500) return "$700–$1.5K";
+  if (price < 3000) return "$1.5K–$3K";
+  if (price < 6000) return "$3K–$6K";
+  return "$6K+";
+}
 
 // ── Detail bottom-sheet ─────────────────────────────────────────────────────
 function DetailSheet({ item, onClose }: { item: any; onClose: () => void }) {
@@ -106,7 +117,7 @@ function DetailSheet({ item, onClose }: { item: any; onClose: () => void }) {
             </div>
             {item.price && (
               <span className="text-primary font-semibold text-lg flex-shrink-0">
-                ${Number(item.price).toLocaleString()}
+                {getPriceRange(Number(item.price))}
               </span>
             )}
           </div>
@@ -188,12 +199,12 @@ function GridTile({ item, onClick }: { item: any; onClick: () => void }) {
             </span>
           )}
           {hasPrice && (
-            <span className="text-white/80 text-[10px]">· ${Number(item.price).toLocaleString()}</span>
+            <span className="text-white/80 text-[10px]">· {getPriceRange(Number(item.price))}</span>
           )}
         </div>
       </div>
 
-      {/* Always-visible badges for ZIP + price */}
+      {/* Always-visible badges for ZIP + price range */}
       <div className="absolute bottom-1.5 left-1.5 flex flex-wrap gap-1 pointer-events-none">
         {item.zipCode && (
           <span className="bg-black/55 text-white text-[9px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5 group-hover:opacity-0 transition-opacity">
@@ -202,7 +213,7 @@ function GridTile({ item, onClick }: { item: any; onClick: () => void }) {
         )}
         {hasPrice && (
           <span className="bg-black/55 text-white text-[9px] px-1.5 py-0.5 rounded-full group-hover:opacity-0 transition-opacity">
-            ${Number(item.price).toLocaleString()}
+            {getPriceRange(Number(item.price))}
           </span>
         )}
       </div>
