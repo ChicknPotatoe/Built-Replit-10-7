@@ -3139,7 +3139,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Unauthorized" });
       }
       
-      const updatedBuilder = await storage.updateBuilder(builderId, req.body);
+      const updates = { ...req.body };
+      // Auto-stamp disabledAt when builder self-disables
+      if (updates.isDisabled === true) {
+        updates.disabledAt = new Date();
+      } else if (updates.isDisabled === false) {
+        updates.disabledAt = null;
+        updates.disabledReason = null;
+      }
+
+      const updatedBuilder = await storage.updateBuilder(builderId, updates);
       res.json(updatedBuilder);
     } catch (error) {
       console.error("Error updating builder:", error);

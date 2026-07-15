@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -69,6 +69,7 @@ interface Builder {
   isActive: boolean;
   isDisabled?: boolean;
   disabledReason?: string;
+  disabledAt?: string;
   adminNotes?: string;
   businessAddress?: string;
   createdAt: string;
@@ -390,6 +391,7 @@ export default function AdminBuilders() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
+  const [disableDialog, setDisableDialog] = useState<{ builder: Builder | null; reason: string; notes: string }>({ builder: null, reason: '', notes: '' });
   const [newBuilderForm, setNewBuilderForm] = useState<NewBuilderForm>({
     businessName: '',
     location: '',
@@ -476,7 +478,25 @@ export default function AdminBuilders() {
   const handleToggleVerification = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { verified: !builder.verified } });
   const handleToggleActive = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { isActive: !builder.isActive } });
   const handleToggleListed = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { listed: !builder.listed } });
-  const handleToggleDisabled = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { isDisabled: !builder.isDisabled, disabledReason: !builder.isDisabled ? 'Disabled by admin' : null } });
+  const handleToggleDisabled = (builder: Builder) => {
+    if (builder.isDisabled) {
+      // Re-enabling: no reason needed, direct toggle
+      updateBuilderMutation.mutate({ builderId: builder.id, updates: { isDisabled: false, disabledReason: null } });
+    } else {
+      // Disabling: open reason dialog
+      setDisableDialog({ builder, reason: '', notes: '' });
+    }
+  };
+  const confirmDisable = () => {
+    if (!disableDialog.builder || !disableDialog.reason) return;
+    const reason = disableDialog.notes
+      ? `${disableDialog.reason}: ${disableDialog.notes}`
+      : disableDialog.reason;
+    updateBuilderMutation.mutate(
+      { builderId: disableDialog.builder.id, updates: { isDisabled: true, disabledReason: reason } },
+      { onSettled: () => setDisableDialog({ builder: null, reason: '', notes: '' }) }
+    );
+  };
   const handleDeleteBuilder = (builderId: number) => {
     if (confirm('Are you sure you want to delete this builder? This action cannot be undone.')) {
       deleteBuilderMutation.mutate(builderId);
@@ -799,6 +819,58 @@ export default function AdminBuilders() {
           open={selectedBuilderId !== null}
           onClose={() => setSelectedBuilderId(null)}
         />
+
+        {/* Disable reason dialog */}
+        <Dialog open={!!disableDialog.builder} onOpenChange={(v) => { if (!v) setDisableDialog({ builder: null, reason: '', notes: '' }); }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Disable Builder</DialogTitle>
+              <DialogDescription>
+                Select a reason for disabling <strong>{disableDialog.builder?.businessName}</strong>. This will be logged with a timestamp.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label>Reason *</Label>
+                <Select value={disableDialog.reason} onValueChange={(v) => setDisableDialog(d => ({ ...d, reason: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a reason…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Violation of terms of service">Violation of terms of service</SelectItem>
+                    <SelectItem value="Fraudulent or deceptive activity">Fraudulent or deceptive activity</SelectItem>
+                    <SelectItem value="Repeated customer complaints">Repeated customer complaints</SelectItem>
+                    <SelectItem value="Identity verification failed">Identity verification failed</SelectItem>
+                    <SelectItem value="Payment dispute unresolved">Payment dispute unresolved</SelectItem>
+                    <SelectItem value="Inactivity (90+ days)">Inactivity (90+ days)</SelectItem>
+                    <SelectItem value="Duplicate account detected">Duplicate account detected</SelectItem>
+                    <SelectItem value="Platform abuse or spam">Platform abuse or spam</SelectItem>
+                    <SelectItem value="Safety concern reported">Safety concern reported</SelectItem>
+                    <SelectItem value="Account under investigation">Account under investigation</SelectItem>
+                    <SelectItem value="Builder opt-out (requested removal)">Builder opt-out (requested removal)</SelectItem>
+                    <SelectItem value="Administrative hold">Administrative hold</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Additional notes <span className="text-gray-400 font-normal">(optional)</span></Label>
+                <Textarea
+                  placeholder="Any extra context for internal records…"
+                  value={disableDialog.notes}
+                  onChange={(e) => setDisableDialog(d => ({ ...d, notes: e.target.value }))}
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDisableDialog({ builder: null, reason: '', notes: '' })}>Cancel</Button>
+              <Button variant="destructive" onClick={confirmDisable} disabled={!disableDialog.reason || updateBuilderMutation.isPending}>
+                {updateBuilderMutation.isPending ? "Disabling…" : "Disable Builder"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </AdminRouteGuard>
   );

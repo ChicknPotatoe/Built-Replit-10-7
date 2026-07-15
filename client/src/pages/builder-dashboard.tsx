@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -1222,11 +1223,27 @@ export default function BuilderDashboard() {
   );
 }
 
+const BUILDER_OPT_OUT_REASONS = [
+  "Taking a break from new projects",
+  "Too busy at the moment",
+  "Moving or relocating",
+  "Temporarily closing my business",
+  "Permanently closing my business",
+  "Not satisfied with the platform",
+  "Privacy concerns",
+  "Prefer direct referrals only",
+  "Medical or personal leave",
+  "Seasonal pause",
+  "Other",
+];
+
 function ListingSettingsTab({ builder }: { builder: any }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [listed, setListed] = useState<boolean>(builder?.listed ?? false);
   const [aliasName, setAliasName] = useState<string>(builder?.aliasName ?? "");
+  const [optOutOpen, setOptOutOpen] = useState(false);
+  const [optOutReason, setOptOutReason] = useState("");
 
   useEffect(() => {
     if (builder) {
@@ -1236,21 +1253,104 @@ function ListingSettingsTab({ builder }: { builder: any }) {
   }, [builder]);
 
   const updateMutation = useMutation({
-    mutationFn: (data: { listed: boolean; aliasName: string }) =>
+    mutationFn: (data: Record<string, any>) =>
       apiRequest("PUT", `/api/builders/${builder?.id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/builder-profile"] });
-      toast({ title: "Listing settings saved" });
+      toast({ title: "Settings saved" });
     },
     onError: () => {
       toast({ title: "Failed to save", variant: "destructive" });
     },
   });
 
+  const optOutMutation = useMutation({
+    mutationFn: (reason: string) =>
+      apiRequest("PUT", `/api/builders/${builder?.id}`, {
+        isDisabled: true,
+        listed: false,
+        disabledReason: `Builder opt-out: ${reason}`,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder-profile"] });
+      setOptOutOpen(false);
+      setOptOutReason("");
+      toast({ title: "You have been opted out", description: "Your profile has been hidden from the marketplace." });
+    },
+    onError: () => {
+      toast({ title: "Failed to opt out", variant: "destructive" });
+    },
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: () =>
+      apiRequest("PUT", `/api/builders/${builder?.id}`, {
+        isDisabled: false,
+        listed: true,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder-profile"] });
+      toast({ title: "Profile reactivated", description: "You are now visible on the marketplace again." });
+    },
+    onError: () => {
+      toast({ title: "Failed to reactivate", variant: "destructive" });
+    },
+  });
+
   if (!builder) return null;
+
+  // If builder has been disabled (by admin or self), show opted-out state
+  if (builder.isDisabled) {
+    const isOptOut = builder.disabledReason?.startsWith("Builder opt-out:");
+    const reason = builder.disabledReason?.replace("Builder opt-out: ", "") ?? "No reason recorded";
+    const disabledDate = builder.disabledAt
+      ? new Date(builder.disabledAt).toLocaleString("en-US", { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
+      : null;
+
+    return (
+      <div className="max-w-xl space-y-6">
+        <Card className="border-red-200 bg-red-50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base text-red-800">
+              <EyeOff className="h-4 w-4" />
+              {isOptOut ? "You have opted out" : "Account disabled"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <p className="text-sm text-red-700 font-medium">Reason</p>
+              <p className="text-sm text-red-800">{reason}</p>
+            </div>
+            {disabledDate && (
+              <div>
+                <p className="text-sm text-red-700 font-medium">Date &amp; time</p>
+                <p className="text-sm text-red-800">{disabledDate}</p>
+              </div>
+            )}
+            {isOptOut && (
+              <Button
+                size="sm"
+                className="mt-2"
+                onClick={() => reactivateMutation.mutate()}
+                disabled={reactivateMutation.isPending}
+              >
+                {reactivateMutation.isPending ? "Reactivating…" : "Reactivate my profile"}
+              </Button>
+            )}
+            {!isOptOut && (
+              <p className="text-xs text-red-600">
+                Your account was disabled by an administrator. Please contact support to resolve this.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-xl space-y-6">
+      {/* Listing visibility */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -1266,10 +1366,7 @@ function ListingSettingsTab({ builder }: { builder: any }) {
                 When on, customers can find and contact you through Browse Builders.
               </p>
             </div>
-            <Switch
-              checked={listed}
-              onCheckedChange={setListed}
-            />
+            <Switch checked={listed} onCheckedChange={setListed} />
           </div>
 
           <div className="space-y-1.5">
@@ -1283,7 +1380,7 @@ function ListingSettingsTab({ builder }: { builder: any }) {
               onChange={(e) => setAliasName(e.target.value)}
             />
             <p className="text-xs text-gray-500">
-              Shown publicly instead of your real name until you are verified. Leave blank to use your business name.
+              Shown publicly instead of your real name until verified. Leave blank to use your business name.
             </p>
           </div>
 
@@ -1301,11 +1398,62 @@ function ListingSettingsTab({ builder }: { builder: any }) {
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="pt-5">
             <p className="text-sm text-amber-800">
-              <strong>Not yet verified.</strong> Your alias name (or business name) will be shown publicly until an admin verifies your profile. Verification unlocks your real name and contact details.
+              <strong>Not yet verified.</strong> Your alias or business name is shown publicly until an admin verifies your profile.
             </p>
           </CardContent>
         </Card>
       )}
+
+      {/* Opt-out section */}
+      <Card className="border-gray-200">
+        <CardHeader>
+          <CardTitle className="text-sm font-medium text-gray-700">Leave the marketplace</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-gray-500 mb-3">
+            You can opt out at any time. Your profile will be hidden immediately and you can reactivate whenever you're ready.
+          </p>
+          <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => setOptOutOpen(true)}>
+            Opt out of the marketplace
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Opt-out dialog */}
+      <Dialog open={optOutOpen} onOpenChange={setOptOutOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Opt out of the marketplace</DialogTitle>
+            <DialogDescription>
+              Your profile will be hidden from Browse Builders immediately. You can reactivate any time. Please tell us why you're leaving.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <Label className="text-sm font-medium">Reason *</Label>
+            <Select value={optOutReason} onValueChange={setOptOutReason}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a reason…" />
+              </SelectTrigger>
+              <SelectContent>
+                {BUILDER_OPT_OUT_REASONS.map((r) => (
+                  <SelectItem key={r} value={r}>{r}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setOptOutOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={!optOutReason || optOutMutation.isPending}
+              onClick={() => optOutMutation.mutate(optOutReason)}
+            >
+              {optOutMutation.isPending ? "Opting out…" : "Confirm opt-out"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
