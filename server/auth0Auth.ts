@@ -2,23 +2,33 @@ import { Express } from "express";
 import { auth, requiresAuth } from "express-openid-connect";
 import { storage } from "./storage";
 
+function getBaseURL(): string {
+  if (process.env.REPLIT_DOMAINS) {
+    const domain = process.env.REPLIT_DOMAINS.split(',')[0].trim();
+    return `https://${domain}`;
+  }
+  return process.env.AUTH0_BASE_URL || 'http://localhost:5000';
+}
+
 export function setupAuth0Auth(app: Express) {
   app.set("trust proxy", 1);
 
-  // Ensure issuer URL has protocol
   const issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL!;
   const formattedIssuerURL = issuerBaseURL.startsWith('http') 
     ? issuerBaseURL 
     : `https://${issuerBaseURL}`;
 
-  // Auth0 configuration
+  const baseURL = getBaseURL();
+  console.log(`[auth0] Using baseURL: ${baseURL}`);
+
   const config = {
     authRequired: false,
     auth0Logout: true,
     secret: process.env.AUTH0_SECRET!,
-    baseURL: process.env.AUTH0_BASE_URL!,
+    baseURL,
     clientID: process.env.AUTH0_CLIENT_ID!,
     issuerBaseURL: formattedIssuerURL,
+    legacySameSiteCookie: true,
     routes: {
       login: '/api/login',
       callback: '/api/callback',
@@ -26,10 +36,8 @@ export function setupAuth0Auth(app: Express) {
     }
   };
 
-  // Apply Auth0 middleware
   app.use(auth(config));
 
-  // Custom user endpoint that syncs with our database
   app.get('/api/auth/user', async (req: any, res) => {
     try {
       if (!req.oidc.isAuthenticated()) {
@@ -38,23 +46,20 @@ export function setupAuth0Auth(app: Express) {
 
       const auth0User = req.oidc.user;
       
-      // Check if user exists in our database
       let user = await storage.getUserByEmail(auth0User.email);
       
       if (!user) {
-        // Create new user
         user = await storage.createUser({
           email: auth0User.email,
           firstName: auth0User.given_name || null,
           lastName: auth0User.family_name || null,
           profileImageUrl: auth0User.picture || null,
           auth0Id: auth0User.sub,
-          userType: 'buyer', // default role
+          userType: 'buyer',
           stripeCustomerId: null,
           stripeSubscriptionId: null,
         });
       } else if (!user.auth0Id) {
-        // Update existing user with Auth0 ID
         user = await storage.updateUser(user.id, {
           auth0Id: auth0User.sub,
           firstName: auth0User.given_name || user.firstName,
@@ -70,7 +75,6 @@ export function setupAuth0Auth(app: Express) {
     }
   });
 
-  // Custom login route
   app.get('/api/login', (req, res) => {
     res.oidc.login({
       returnTo: req.query.returnTo as string || '/dashboard'
@@ -78,7 +82,6 @@ export function setupAuth0Auth(app: Express) {
   });
 }
 
-// Middleware to check if user is authenticated and get user data
 export async function isAuthenticated(req: any, res: any, next: any) {
   if (!req.oidc.isAuthenticated()) {
     return res.status(401).json({ message: "Unauthorized" });
@@ -92,7 +95,6 @@ export async function isAuthenticated(req: any, res: any, next: any) {
       return res.status(404).json({ message: "User not found" });
     }
     
-    // Attach user to request
     req.user = user;
     req.userId = user.id;
     next();
