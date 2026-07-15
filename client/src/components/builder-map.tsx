@@ -11,20 +11,28 @@ import { Wrapper, Status } from '@googlemaps/react-wrapper';
 import { useQuery } from '@tanstack/react-query';
 
 interface Builder {
-  id: string;
-  name: string;
-  image: string;
-  specialties: string;
+  id: string | number;
+  name?: string;
+  businessName?: string;
+  aliasName?: string;
+  image?: string;
+  profileImageUrl?: string;
+  specialties?: string;
+  bio?: string;
   location: string;
+  zipCode?: string;
   latitude: number;
   longitude: number;
-  rating: number;
-  reviewCount: number;
-  startingPrice: number;
-  distance: string;
-  verified: boolean;
-  maturity: 'Expert' | 'Professional' | 'Amateur' | 'Hobbyist';
-  recentWork: string[];
+  rating?: number;
+  reviewCount?: number;
+  startingPrice?: number;
+  distance?: string;
+  verified?: boolean;
+  listed?: boolean;
+  status?: string;
+  maturity: string;
+  recentWork?: string[];
+  foundedYear?: number;
 }
 
 interface BuilderMapProps {
@@ -206,14 +214,22 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         } else {
           // Close zoom - show individual builder markers
           filteredBuilders.forEach(builder => {
+            const displayName = builder.listed && builder.verified
+              ? (builder.businessName || builder.name || 'Builder')
+              : (builder.aliasName || `${builder.maturity} Furniture Maker`);
+            const pinColor = !builder.listed
+              ? '#9ca3af'
+              : !builder.verified
+                ? '#0d9488'
+                : getMaturityColor(builder.maturity);
             const marker = new window.google.maps.Marker({
               position: { lat: builder.latitude, lng: builder.longitude },
               map: map,
-              title: builder.name,
+              title: displayName,
               icon: {
                 url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="${getMaturityColor(builder.maturity)}"/>
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="${pinColor}"/>
                   </svg>
                 `),
                 scaledSize: new window.google.maps.Size(24, 24),
@@ -488,99 +504,124 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
             <CardContent className="p-0 h-full">
               {selectedBuilder ? (
                 <div className="p-6 h-full overflow-y-auto">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-12 w-12">
-                        <AvatarImage src={selectedBuilder.image} alt={selectedBuilder.name} />
-                        <AvatarFallback>{selectedBuilder.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1">
+                  {selectedBuilder.listed && (selectedBuilder.verified || selectedBuilder.status === 'verified') ? (
+                    /* Full card — opted-in and verified */
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-12 w-12">
+                          <AvatarImage src={selectedBuilder.profileImageUrl || selectedBuilder.image} alt={selectedBuilder.businessName || selectedBuilder.name} />
+                          <AvatarFallback>{(selectedBuilder.businessName || selectedBuilder.name || 'B').split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold">{selectedBuilder.businessName || selectedBuilder.name}</h3>
+                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Verified</Badge>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <p className="text-sm text-muted-foreground">{selectedBuilder.location}</p>
+                            {selectedBuilder.foundedYear && (
+                              <span className="text-xs bg-neutral-100 px-2 py-1 rounded">Est. {selectedBuilder.foundedYear}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {(selectedBuilder.rating !== undefined && selectedBuilder.rating !== null) && (
+                        <div className="flex items-center gap-4 text-sm">
+                          <div className="flex items-center gap-1">
+                            <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                            <span className="font-medium">{selectedBuilder.rating}</span>
+                            {selectedBuilder.reviewCount !== undefined && (
+                              <span className="text-muted-foreground">({selectedBuilder.reviewCount})</span>
+                            )}
+                          </div>
+                          {selectedBuilder.distance && (
+                            <div className="flex items-center gap-1">
+                              <MapPin className="h-4 w-4 text-muted-foreground" />
+                              <span className="text-muted-foreground">{selectedBuilder.distance}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {selectedBuilder.specialties && (
+                        <div>
+                          <h4 className="font-medium mb-1">Specialties</h4>
+                          <p className="text-sm text-muted-foreground">{selectedBuilder.specialties}</p>
+                        </div>
+                      )}
+
+                      {selectedBuilder.startingPrice !== undefined && selectedBuilder.startingPrice !== null && (
                         <div className="flex items-center gap-2">
-                          <h3 className="font-semibold">
-                            {/* Show business name only if verified/claimed, otherwise show attributes only */}
-                            {selectedBuilder.verified || selectedBuilder.status === "verified"
-                              ? selectedBuilder.businessName || selectedBuilder.name
-                              : `${selectedBuilder.maturity} Furniture Maker`
-                            }
-                          </h3>
-                          {(selectedBuilder.verified || selectedBuilder.status === "verified") && (
-                            <Badge variant="secondary" className="bg-green-100 text-green-800">
-                              Verified
-                            </Badge>
-                          )}
+                          <DollarSign className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">Starting from <span className="font-semibold">${selectedBuilder.startingPrice}</span></span>
                         </div>
-                        <div className="flex items-center justify-between">
-                          <p className="text-sm text-muted-foreground">{selectedBuilder.location}</p>
-                          {selectedBuilder.foundedYear && (
-                            <span className="text-xs bg-neutral-100 px-2 py-1 rounded">
-                              Est. {selectedBuilder.foundedYear}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                      )}
 
-                    <div className="flex items-center gap-4 text-sm">
-                      <div className="flex items-center gap-1">
-                        <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                        <span className="font-medium">{selectedBuilder.rating}</span>
-                        <span className="text-muted-foreground">({selectedBuilder.reviewCount})</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">{selectedBuilder.distance}</span>
-                      </div>
-                    </div>
+                      <Badge variant="outline" className={`${
+                        selectedBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
+                        selectedBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
+                        selectedBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
+                        'bg-gray-100 text-gray-800'
+                      }`}>
+                        {selectedBuilder.maturity}
+                      </Badge>
 
-                    <div>
-                      <h4 className="font-medium mb-2">Specialties</h4>
-                      <p className="text-sm text-muted-foreground">{selectedBuilder.specialties}</p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">Starting from <span className="font-semibold">${selectedBuilder.startingPrice}</span></span>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className={`${
-                          selectedBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
-                          selectedBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
-                          selectedBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
-                          'bg-gray-100 text-gray-800'
-                        }`}>
-                          {selectedBuilder.maturity}
-                        </Badge>
-                      </div>
-                      
                       {selectedBuilder.recentWork && selectedBuilder.recentWork.length > 0 && (
                         <div>
                           <h4 className="font-medium mb-2">Recent Work</h4>
                           <div className="grid grid-cols-2 gap-2">
                             {selectedBuilder.recentWork.slice(0, 4).map((image, idx) => (
                               <div key={idx} className="aspect-square rounded-lg overflow-hidden">
-                                <img 
-                                  src={image} 
-                                  alt={`Recent work ${idx + 1}`}
-                                  className="w-full h-full object-cover hover:scale-105 transition-transform"
-                                />
+                                <img src={image} alt={`Recent work ${idx + 1}`} className="w-full h-full object-cover hover:scale-105 transition-transform" />
                               </div>
                             ))}
                           </div>
                         </div>
                       )}
-                    </div>
 
-                    <div className="pt-4 space-y-2">
-                      <Button className="w-full" onClick={() => window.location.href = `/builder/${selectedBuilder.id}`}>
-                        View Profile
-                      </Button>
-                      <Button variant="outline" className="w-full" onClick={() => window.location.href = `/create-order?builder=${selectedBuilder.id}`}>
-                        Start Project
-                      </Button>
+                      <div className="pt-4 space-y-2">
+                        <Button className="w-full" onClick={() => window.location.href = `/builder/${selectedBuilder.id}`}>
+                          View Profile
+                        </Button>
+                        <Button variant="outline" className="w-full" onClick={() => window.location.href = `/create-order?builder=${selectedBuilder.id}`}>
+                          Start Project
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    /* Minimal card — not yet listed or not verified */
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-12 w-12 rounded-full bg-gray-100 flex items-center justify-center">
+                          <MapPin className="h-6 w-6 text-gray-400" />
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-gray-700">
+                            {selectedBuilder.aliasName || `${selectedBuilder.maturity} Furniture Maker`}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            {selectedBuilder.zipCode ? `ZIP ${selectedBuilder.zipCode}` : selectedBuilder.location}
+                          </p>
+                        </div>
+                      </div>
+
+                      <Badge variant="outline" className={`${
+                        selectedBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
+                        selectedBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
+                        selectedBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
+                        'bg-gray-100 text-gray-800'
+                      }`}>
+                        {selectedBuilder.maturity}
+                      </Badge>
+
+                      <div className="rounded-lg bg-gray-50 border border-dashed border-gray-200 p-4 text-center">
+                        <p className="text-sm text-muted-foreground">
+                          This builder hasn't listed on the marketplace yet.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-6 h-full flex items-center justify-center text-center">
@@ -620,84 +661,102 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         <div className="fixed inset-0 pointer-events-none z-50">
           <div className="absolute top-4 right-4 w-80 bg-white rounded-lg shadow-xl border pointer-events-auto">
             <div className="p-4">
-              <div className="flex items-center gap-3 mb-3">
-                <Avatar className="h-12 w-12">
-                  <AvatarImage src={hoveredBuilder.image} alt={hoveredBuilder.name} />
-                  <AvatarFallback>{hoveredBuilder.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold">
-                      {/* Show business name only if verified/claimed, otherwise show attributes only */}
-                      {hoveredBuilder.verified || hoveredBuilder.status === "verified"
-                        ? hoveredBuilder.businessName || hoveredBuilder.name
-                        : `${hoveredBuilder.maturity} Furniture Maker`
-                      }
-                    </h3>
-                    {(hoveredBuilder.verified || hoveredBuilder.status === "verified") && (
-                      <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
-                        Verified
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-muted-foreground">{hoveredBuilder.location}</p>
-                    {hoveredBuilder.foundedYear && (
-                      <span className="text-xs bg-neutral-100 px-1 py-0.5 rounded text-[10px]">
-                        Est. {hoveredBuilder.foundedYear}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 text-sm mb-3">
-                <div className="flex items-center gap-1">
-                  <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                  <span className="font-medium">{hoveredBuilder.rating}</span>
-                  <span className="text-muted-foreground">({hoveredBuilder.reviewCount})</span>
-                </div>
-                <Badge variant="outline" className={`text-xs ${
-                  hoveredBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
-                  hoveredBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
-                  hoveredBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
-                  'bg-gray-100 text-gray-800'
-                }`}>
-                  {hoveredBuilder.maturity}
-                </Badge>
-              </div>
-
-              <div className="text-sm mb-3">
-                <p className="text-muted-foreground">{hoveredBuilder.specialties}</p>
-              </div>
-
-              {hoveredBuilder.recentWork && hoveredBuilder.recentWork.length > 0 && (
-                <div className="mb-3">
-                  <h4 className="font-medium mb-2 text-sm">Recent Work</h4>
-                  <div className="grid grid-cols-3 gap-2">
-                    {hoveredBuilder.recentWork.slice(0, 3).map((image, idx) => (
-                      <div key={idx} className="aspect-square rounded-md overflow-hidden">
-                        <img 
-                          src={image} 
-                          alt={`Recent work ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
+              {hoveredBuilder.listed && (hoveredBuilder.verified || hoveredBuilder.status === 'verified') ? (
+                /* Full hover card — opted-in and verified */
+                <>
+                  <div className="flex items-center gap-3 mb-3">
+                    <Avatar className="h-12 w-12">
+                      <AvatarImage src={hoveredBuilder.profileImageUrl || hoveredBuilder.image} alt={hoveredBuilder.businessName || hoveredBuilder.name} />
+                      <AvatarFallback>{(hoveredBuilder.businessName || hoveredBuilder.name || 'B').split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold">{hoveredBuilder.businessName || hoveredBuilder.name}</h3>
+                        <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Verified</Badge>
                       </div>
-                    ))}
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground">{hoveredBuilder.location}</p>
+                        {hoveredBuilder.foundedYear && (
+                          <span className="text-xs bg-neutral-100 px-1 py-0.5 rounded text-[10px]">Est. {hoveredBuilder.foundedYear}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {hoveredBuilder.rating !== undefined && hoveredBuilder.rating !== null && (
+                    <div className="flex items-center gap-4 text-sm mb-3">
+                      <div className="flex items-center gap-1">
+                        <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                        <span className="font-medium">{hoveredBuilder.rating}</span>
+                        {hoveredBuilder.reviewCount !== undefined && (
+                          <span className="text-muted-foreground">({hoveredBuilder.reviewCount})</span>
+                        )}
+                      </div>
+                      <Badge variant="outline" className={`text-xs ${
+                        hoveredBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
+                        hoveredBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
+                        hoveredBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
+                        'bg-gray-100 text-gray-800'
+                      }`}>{hoveredBuilder.maturity}</Badge>
+                    </div>
+                  )}
+
+                  {hoveredBuilder.specialties && (
+                    <div className="text-sm mb-3">
+                      <p className="text-muted-foreground">{hoveredBuilder.specialties}</p>
+                    </div>
+                  )}
+
+                  {hoveredBuilder.recentWork && hoveredBuilder.recentWork.length > 0 && (
+                    <div className="mb-3">
+                      <h4 className="font-medium mb-2 text-sm">Recent Work</h4>
+                      <div className="grid grid-cols-3 gap-2">
+                        {hoveredBuilder.recentWork.slice(0, 3).map((image, idx) => (
+                          <div key={idx} className="aspect-square rounded-md overflow-hidden">
+                            <img src={image} alt={`Recent work ${idx + 1}`} className="w-full h-full object-cover" />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {hoveredBuilder.startingPrice !== undefined && hoveredBuilder.startingPrice !== null && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1">
+                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">From <span className="font-semibold">${hoveredBuilder.startingPrice}</span></span>
+                      </div>
+                      {hoveredBuilder.distance && (
+                        <div className="flex items-center gap-1">
+                          <MapPin className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm text-muted-foreground">{hoveredBuilder.distance}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : (
+                /* Minimal hover card — not yet listed */
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                    <MapPin className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-700 text-sm">
+                      {hoveredBuilder.aliasName || `${hoveredBuilder.maturity} Furniture Maker`}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {hoveredBuilder.zipCode ? `ZIP ${hoveredBuilder.zipCode}` : hoveredBuilder.location}
+                    </p>
+                    <Badge variant="outline" className={`text-xs mt-1 ${
+                      hoveredBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
+                      hoveredBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
+                      hoveredBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
+                      'bg-gray-100 text-gray-800'
+                    }`}>{hoveredBuilder.maturity}</Badge>
                   </div>
                 </div>
               )}
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1">
-                  <DollarSign className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">From <span className="font-semibold">${hoveredBuilder.startingPrice}</span></span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">{hoveredBuilder.distance}</span>
-                </div>
-              </div>
             </div>
           </div>
         </div>

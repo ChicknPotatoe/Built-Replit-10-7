@@ -187,7 +187,7 @@ export class DatabaseStorage {
   }
 
   async getBuilders(): Promise<Builder[]> {
-    return await db.select().from(builders).where(eq(builders.listed, true));
+    return await db.select().from(builders).where(eq(builders.isDisabled, false));
   }
 
   async getBuilderByUserId(userId: number): Promise<Builder | undefined> {
