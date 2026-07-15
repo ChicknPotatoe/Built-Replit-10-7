@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +50,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { AdminRouteGuard } from "@/components/admin/admin-route-guard";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Legend,
+} from "recharts";
 
 interface Builder {
   id: number;
@@ -642,6 +646,13 @@ export default function AdminBuilders() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [maturityFilter, setMaturityFilter] = useState<string>("all");
+  const [listedFilter, setListedFilter] = useState<string>("all");
+  const [optedInFilter, setOptedInFilter] = useState<string>("all");
+  const [contactedFilter, setContactedFilter] = useState<string>("all");
+  const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
+  const [cityFilter, setCityFilter] = useState<string>("all");
+  const [showCharts, setShowCharts] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -680,6 +691,16 @@ export default function AdminBuilders() {
     return acc;
   }, {});
 
+  // Unique cities for city filter
+  const uniqueCities = useMemo(() => {
+    const cities = new Set<string>();
+    builders.forEach(b => {
+      const city = (b.location || '').split(',')[0].trim();
+      if (city) cities.add(city);
+    });
+    return Array.from(cities).sort();
+  }, [builders]);
+
   const filteredBuilders = builders.filter(builder => {
     const term = searchTerm.toLowerCase();
     const matchesSearch = (
@@ -689,8 +710,63 @@ export default function AdminBuilders() {
       (Array.isArray(builder.specialties) ? builder.specialties : []).some(s => (s || '').toLowerCase().includes(term))
     );
     const matchesStatus = statusFilter === null || (builder.status || 'unknown') === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
+    const matchesListed = listedFilter === 'all' || (listedFilter === 'yes' ? builder.listed : !builder.listed);
+    const matchesOptedIn = optedInFilter === 'all' || (optedInFilter === 'yes' ? !!builder.optedIn : !builder.optedIn);
+    const matchesContacted = contactedFilter === 'all' || (contactedFilter === 'yes' ? !!builder.adminContactedAt : !builder.adminContactedAt);
+    const matchesVerified = verifiedFilter === 'all' || (verifiedFilter === 'yes' ? builder.verified : !builder.verified);
+    const matchesCity = cityFilter === 'all' || (builder.location || '').startsWith(cityFilter);
+    return matchesSearch && matchesStatus && matchesMaturity && matchesListed && matchesOptedIn && matchesContacted && matchesVerified && matchesCity;
   });
+
+  const activeFilterCount = [
+    statusFilter !== null, maturityFilter !== 'all', listedFilter !== 'all',
+    optedInFilter !== 'all', contactedFilter !== 'all', verifiedFilter !== 'all', cityFilter !== 'all',
+  ].filter(Boolean).length;
+
+  function clearAllFilters() {
+    setStatusFilter(null); setMaturityFilter('all'); setListedFilter('all');
+    setOptedInFilter('all'); setContactedFilter('all'); setVerifiedFilter('all');
+    setCityFilter('all'); setSearchTerm('');
+  }
+
+  // Chart data
+  const CHART_COLORS = ['#0d9488', '#6366f1', '#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#3b82f6', '#f97316'];
+
+  const pipelineData = [
+    { label: 'Total', value: builders.length },
+    { label: 'Verified', value: builders.filter(b => b.verified).length },
+    { label: 'Contacted', value: builders.filter(b => !!b.adminContactedAt).length },
+    { label: 'Opted In', value: builders.filter(b => !!b.optedIn).length },
+    { label: 'Listed', value: builders.filter(b => b.listed).length },
+  ];
+
+  const maturityData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    builders.forEach(b => { const m = b.maturity || 'Unknown'; counts[m] = (counts[m] || 0) + 1; });
+    return Object.entries(counts).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  }, [builders]);
+
+  const cityData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    builders.forEach(b => {
+      const city = (b.location || '').split(',')[0].trim() || 'Unknown';
+      counts[city] = (counts[city] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 10);
+  }, [builders]);
+
+  const socialData = [
+    { name: 'Instagram', value: builders.filter(b => !!b.instagramUrl).length },
+    { name: 'Facebook', value: builders.filter(b => !!b.facebookUrl).length },
+    { name: 'Pinterest', value: builders.filter(b => !!b.pinterestUrl).length },
+    { name: 'TikTok', value: builders.filter(b => !!b.tiktokUrl).length },
+    { name: 'Website', value: builders.filter(b => !!b.websiteUrl).length },
+  ];
+
+  const statusChartData = useMemo(() =>
+    Object.entries(statusCounts).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+  [statusCounts]);
 
   const addBuilderMutation = useMutation({
     mutationFn: async (builderData: any) => {
@@ -986,66 +1062,232 @@ export default function AdminBuilders() {
             </div>
           )}
 
-          {/* Status filter cards */}
+          {/* Charts toggle + panel */}
           <div className="mb-6">
-            <div className="flex items-center gap-2 mb-3">
-              <p className="text-sm font-medium text-gray-600 uppercase tracking-wide">Filter by Status</p>
-              {statusFilter && (
-                <button
-                  onClick={() => setStatusFilter(null)}
-                  className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-3">
-              {Object.entries(statusCounts)
-                .sort((a, b) => b[1] - a[1])
-                .map(([status, count]) => {
-                  const isActive = statusFilter === status;
-                  const colorMap: Record<string, string> = {
-                    identified:   "border-gray-300 bg-gray-50 text-gray-700 hover:bg-gray-100",
-                    submitted:    "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100",
-                    active:       "border-green-300 bg-green-50 text-green-700 hover:bg-green-100",
-                    verified:     "border-teal-300 bg-teal-50 text-teal-700 hover:bg-teal-100",
-                    claimed:      "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100",
-                    rejected:     "border-red-300 bg-red-50 text-red-700 hover:bg-red-100",
-                    pending:      "border-yellow-300 bg-yellow-50 text-yellow-700 hover:bg-yellow-100",
-                    unknown:      "border-stone-300 bg-stone-50 text-stone-600 hover:bg-stone-100",
-                  };
-                  const baseColor = colorMap[status] ?? "border-gray-300 bg-gray-50 text-gray-700 hover:bg-gray-100";
-                  return (
-                    <button
-                      key={status}
-                      onClick={() => setStatusFilter(isActive ? null : status)}
-                      className={`
-                        flex flex-col items-center px-5 py-3 rounded-lg border-2 transition-all cursor-pointer select-none
-                        ${isActive
-                          ? "ring-2 ring-offset-1 ring-gray-400 shadow-md scale-105 " + baseColor
-                          : baseColor + " opacity-80"
-                        }
-                      `}
-                    >
-                      <span className="text-2xl font-bold leading-none">{count}</span>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider mt-1 capitalize">{status}</span>
-                    </button>
-                  );
-                })}
-            </div>
+            <button
+              onClick={() => setShowCharts(v => !v)}
+              className="flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors mb-3 select-none"
+            >
+              <TrendingUp className="h-4 w-4" />
+              {showCharts ? "Hide Charts" : "Show Charts"}
+              <span className="text-gray-400">{showCharts ? "▲" : "▼"}</span>
+            </button>
+
+            {showCharts && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                {/* Pipeline funnel */}
+                <Card className="lg:col-span-2">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-gray-600">Builder Pipeline</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={160}>
+                      <BarChart data={pipelineData} layout="vertical" margin={{ left: 16, right: 24, top: 4, bottom: 4 }}>
+                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                        <YAxis type="category" dataKey="label" width={64} tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(v: any) => [v, 'Builders']} />
+                        <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                          {pipelineData.map((_, i) => (
+                            <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+
+                {/* Status breakdown */}
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-gray-600">By Status</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={160}>
+                      <PieChart>
+                        <Pie data={statusChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={58} label={({ name, value }) => `${name} ${value}`} labelLine={false} fontSize={10}>
+                          {statusChartData.map((_, i) => (
+                            <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+
+                {/* Maturity breakdown */}
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-gray-600">By Maturity</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={160}>
+                      <BarChart data={maturityData} margin={{ left: 0, right: 8, top: 4, bottom: 4 }}>
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v: any) => [v, 'Builders']} />
+                        <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                          {maturityData.map((_, i) => (
+                            <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+
+                {/* Top cities */}
+                <Card className="lg:col-span-2">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-gray-600">Top Cities</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={180}>
+                      <BarChart data={cityData} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                        <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v: any) => [v, 'Builders']} />
+                        <Bar dataKey="value" fill="#0d9488" radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+
+                {/* Social presence */}
+                <Card className="lg:col-span-2">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-gray-600">Social Presence</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={180}>
+                      <BarChart data={socialData} margin={{ left: 0, right: 8, top: 4, bottom: 4 }}>
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(v: any) => [v, 'Builders']} />
+                        <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                          {socialData.map((_, i) => (
+                            <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
           </div>
 
-          {/* Search */}
-          <Card className="mb-6">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
+          {/* Filters */}
+          <Card className="mb-4">
+            <CardContent className="pt-4 pb-4">
+              {/* Row 1: search + clear */}
+              <div className="flex items-center gap-3 mb-3">
                 <Input
-                  placeholder="Search builders by name, location, zip code, or specialties..."
+                  placeholder="Search name, location, zip, specialties…"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="flex-1"
+                  className="flex-1 h-8 text-sm"
                 />
-                <Badge variant="outline">{filteredBuilders.length} of {builders.length} builders</Badge>
+                {activeFilterCount > 0 && (
+                  <button onClick={clearAllFilters} className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2 whitespace-nowrap">
+                    Clear all ({activeFilterCount})
+                  </button>
+                )}
+                <Badge variant="outline" className="text-xs whitespace-nowrap">{filteredBuilders.length} / {builders.length}</Badge>
+              </div>
+
+              {/* Row 2: dimension dropdowns */}
+              <div className="flex flex-wrap gap-2">
+                {/* Status */}
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Status:</span>
+                  <div className="flex flex-wrap gap-1">
+                    {[null, ...Object.keys(statusCounts).sort()].map(s => {
+                      const isActive = statusFilter === s;
+                      const colorMap: Record<string, string> = {
+                        identified: "border-gray-400 bg-gray-100 text-gray-700", submitted: "border-blue-400 bg-blue-100 text-blue-700",
+                        active: "border-green-400 bg-green-100 text-green-700", verified: "border-teal-400 bg-teal-100 text-teal-700",
+                        claimed: "border-purple-400 bg-purple-100 text-purple-700", rejected: "border-red-400 bg-red-100 text-red-700",
+                        pending: "border-yellow-400 bg-yellow-100 text-yellow-700", unknown: "border-stone-400 bg-stone-100 text-stone-600",
+                      };
+                      const col = s ? (colorMap[s] ?? "border-gray-300 bg-gray-50 text-gray-700") : "border-gray-300 bg-white text-gray-600";
+                      return (
+                        <button key={String(s)} onClick={() => setStatusFilter(isActive ? null : s)}
+                          className={`text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${col} ${isActive ? 'ring-1 ring-offset-1 ring-gray-400 shadow-sm' : 'opacity-70 hover:opacity-100'}`}>
+                          {s ?? "All"}{s ? ` (${statusCounts[s] ?? 0})` : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3 mt-2">
+                {/* Maturity */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Maturity:</span>
+                  <select value={maturityFilter} onChange={e => setMaturityFilter(e.target.value)}
+                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
+                    <option value="all">All</option>
+                    {['Emerging','Professional','Established','Master'].map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Listed */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Listed:</span>
+                  <select value={listedFilter} onChange={e => setListedFilter(e.target.value)}
+                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="yes">Listed only</option>
+                    <option value="no">Not listed</option>
+                  </select>
+                </div>
+
+                {/* Opted In */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Opted In:</span>
+                  <select value={optedInFilter} onChange={e => setOptedInFilter(e.target.value)}
+                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="yes">Opted in</option>
+                    <option value="no">Not opted in</option>
+                  </select>
+                </div>
+
+                {/* Contacted */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Contacted:</span>
+                  <select value={contactedFilter} onChange={e => setContactedFilter(e.target.value)}
+                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="yes">Contacted</option>
+                    <option value="no">Not contacted</option>
+                  </select>
+                </div>
+
+                {/* Verified */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Verified:</span>
+                  <select value={verifiedFilter} onChange={e => setVerifiedFilter(e.target.value)}
+                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="yes">Verified</option>
+                    <option value="no">Unverified</option>
+                  </select>
+                </div>
+
+                {/* City */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">City:</span>
+                  <select value={cityFilter} onChange={e => setCityFilter(e.target.value)}
+                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
+                    <option value="all">All cities</option>
+                    {uniqueCities.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
               </div>
             </CardContent>
           </Card>
