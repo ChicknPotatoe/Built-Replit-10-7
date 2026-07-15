@@ -253,6 +253,16 @@ export function setupAdminRoutes(app: Express) {
         ),
       ]);
 
+      const recentAdminActivity = activityRes.rows.map((r: any) => ({
+        id: r.id,
+        action: r.action,
+        targetType: r.target_type,
+        targetId: r.target_id,
+        details: r.details,
+        ipAddress: r.ip_address,
+        createdAt: r.created_at,
+        adminName: r.admin_name,
+      }));
       res.json({
         stats: {
           userRegistrations: metrics.userRegistrations,
@@ -268,7 +278,7 @@ export function setupAdminRoutes(app: Express) {
         },
         recentActivity,
         pendingTasks,
-        recentAdminActivity: activityRes.rows,
+        recentAdminActivity,
       });
     } catch (error) {
       console.error("Dashboard error:", error);
@@ -305,7 +315,21 @@ export function setupAdminRoutes(app: Express) {
           [status, limit]
         ));
       }
-      res.json({ tasks: rows });
+      const tasks = rows.map((r: any) => ({
+        id: r.id,
+        taskType: r.task_type,
+        title: r.title,
+        description: r.description,
+        priority: r.priority,
+        status: r.status,
+        createdAt: r.created_at,
+        dueDate: r.due_date,
+        assignedTo: r.assigned_to,
+        userId: r.user_id,
+        builderId: r.builder_id,
+        orderId: r.order_id,
+      }));
+      res.json({ tasks });
     } catch (error) {
       console.error("Tasks error:", error);
       res.status(500).json({ error: "Failed to load tasks" });

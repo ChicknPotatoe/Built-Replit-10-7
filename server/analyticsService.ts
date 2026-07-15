@@ -139,7 +139,18 @@ export class AnalyticsService {
       `SELECT * FROM site_usage_log ORDER BY created_at DESC LIMIT $1`,
       [limit]
     );
-    return rows;
+    return rows.map((r: any) => ({
+      id: r.id,
+      eventType: r.event_type,
+      userId: r.user_id,
+      builderId: r.builder_id,
+      orderId: r.order_id,
+      sessionId: r.session_id,
+      metadata: r.metadata,
+      ipAddress: r.ip_address,
+      userAgent: r.user_agent,
+      createdAt: r.created_at,
+    }));
   }
 
   static async getPendingTasks(limit: number = 20): Promise<any[]> {
@@ -147,7 +158,20 @@ export class AnalyticsService {
       `SELECT * FROM admin_tasks WHERE status = 'pending' ORDER BY created_at DESC LIMIT $1`,
       [limit]
     );
-    return rows;
+    return rows.map((r: any) => ({
+      id: r.id,
+      taskType: r.task_type,
+      title: r.title,
+      description: r.description,
+      priority: r.priority,
+      status: r.status,
+      createdAt: r.created_at,
+      dueDate: r.due_date,
+      assignedTo: r.assigned_to,
+      userId: r.user_id,
+      builderId: r.builder_id,
+      orderId: r.order_id,
+    }));
   }
 
   static async completeTask(taskId: number, adminId: number, notes?: string): Promise<void> {

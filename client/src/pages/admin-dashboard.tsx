@@ -195,14 +195,6 @@ export default function AdminDashboard() {
   const recentActivity: ActivityLog[] = dashboardData?.recentActivity || [];
   const pendingTasks: AdminTask[] = dashboardData?.pendingTasks || [];
 
-  if (dashboardLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
-      </div>
-    );
-  }
-
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'urgent': return 'destructive';
@@ -214,12 +206,17 @@ export default function AdminDashboard() {
   };
 
   const formatEventType = (eventType: string) => {
-    return eventType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    return (eventType || '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   };
 
   return (
     <AdminRouteGuard>
-      <div className="min-h-screen bg-gray-50 p-6">
+      {dashboardLoading ? (
+        <div className="flex items-center justify-center h-screen">
+          <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
+        </div>
+      ) : null}
+      <div className="min-h-screen bg-gray-50 p-6" style={{ display: dashboardLoading ? 'none' : undefined }}>
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
@@ -435,7 +432,7 @@ export default function AdminDashboard() {
                               {task.priority}
                             </Badge>
                             <Badge variant="outline">
-                              {task.taskType.replace(/_/g, ' ')}
+                              {(task.taskType || '').replace(/_/g, ' ')}
                             </Badge>
                           </div>
                         </div>
@@ -634,7 +631,7 @@ export default function AdminDashboard() {
                   {selectedTask.priority}
                 </Badge>
                 <Badge variant="outline">
-                  {selectedTask.taskType.replace(/_/g, ' ')}
+                  {(selectedTask.taskType || '').replace(/_/g, ' ')}
                 </Badge>
               </div>
 
