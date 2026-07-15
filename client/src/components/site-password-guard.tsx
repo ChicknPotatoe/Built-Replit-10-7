@@ -5,23 +5,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Lock, Eye, EyeOff } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
-const SITE_PASSWORD = "preview123"; // Simple password for preview access
+const SITE_PASSWORD = "preview123";
 
-function PasswordGateInner({ children }: { children: React.ReactNode }) {
+export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
   const { data: featureFlags, isLoading: flagsLoading } = useQuery({
-    queryKey: ['/api/feature-flags'],
+    queryKey: ["/api/feature-flags"],
     queryFn: async () => {
       try {
-        const response = await fetch('/api/feature-flags');
-        if (!response.ok) throw new Error('Failed to fetch feature flags');
+        const response = await fetch("/api/feature-flags");
+        if (!response.ok) throw new Error("Failed to fetch feature flags");
         return response.json();
-      } catch (error) {
-        console.error('Error fetching feature flags:', error);
+      } catch (err) {
         return { flags: [] };
       }
     },
@@ -29,7 +28,9 @@ function PasswordGateInner({ children }: { children: React.ReactNode }) {
     gcTime: 10 * 60 * 1000,
   });
 
-  const passwordProtectionFlag = featureFlags?.flags?.find((flag: any) => flag.key === 'site_password_protection');
+  const passwordProtectionFlag = featureFlags?.flags?.find(
+    (flag: any) => flag.key === "site_password_protection"
+  );
   const isPasswordProtectionEnabled = passwordProtectionFlag?.enabled !== false;
 
   useEffect(() => {
@@ -54,6 +55,11 @@ function PasswordGateInner({ children }: { children: React.ReactNode }) {
       setPassword("");
     }
   };
+
+  // Admin routes manage their own auth — never show the site password gate.
+  // This check is AFTER all hooks to comply with React rules.
+  const isAdminPath = window.location.pathname.startsWith("/admin");
+  if (isAdminPath) return <>{children}</>;
 
   if (flagsLoading) {
     return (
@@ -81,13 +87,11 @@ function PasswordGateInner({ children }: { children: React.ReactNode }) {
             This site is currently password protected. Please enter the access code to continue.
           </CardDescription>
         </CardHeader>
-        
+
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
-              <label className="font-body font-medium text-neutral text-sm">
-                Access Code
-              </label>
+              <label className="font-body font-medium text-neutral text-sm">Access Code</label>
               <div className="relative">
                 <Input
                   type={showPassword ? "text" : "password"}
@@ -130,12 +134,4 @@ function PasswordGateInner({ children }: { children: React.ReactNode }) {
       </Card>
     </div>
   );
-}
-
-export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
-  // Admin routes manage their own auth — bypass the site gate entirely
-  if (window.location.pathname.startsWith("/admin")) {
-    return <>{children}</>;
-  }
-  return <PasswordGateInner>{children}</PasswordGateInner>;
 }
