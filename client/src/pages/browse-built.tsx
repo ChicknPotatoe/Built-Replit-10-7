@@ -260,11 +260,11 @@ export default function BrowseBuilt() {
   }, [items, activeCategory, activePriceIdx, zipFilter, priceRange]);
 
   return (
-    <div className="min-h-screen bg-black">
+    <div className="min-h-screen bg-white">
       <UnifiedHeader />
 
       {/* Sticky filter bar */}
-      <div className="sticky top-0 z-30 bg-black/95 backdrop-blur-md border-b border-white/10">
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100">
         {/* ZIP search */}
         <div className="flex items-center gap-2 px-3 pt-3 pb-2">
           <div className="relative flex-1 max-w-xs">
@@ -277,16 +277,16 @@ export default function BrowseBuilt() {
                 setSearchZip(v);
                 if (v.length === 0 || v.length === 5) setZipFilter(v);
               }}
-              className="w-full bg-white/10 text-white placeholder:text-gray-500 text-sm rounded-full pl-8 pr-8 py-1.5 outline-none focus:ring-1 focus:ring-white/30"
+              className="w-full bg-gray-50 text-neutral placeholder:text-gray-400 text-sm rounded-full pl-8 pr-8 py-1.5 outline-none border border-gray-200 focus:ring-1 focus:ring-primary/30 focus:border-primary/40"
             />
             {searchZip && (
               <button onClick={() => { setSearchZip(""); setZipFilter(""); }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white">
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-neutral">
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
-          <span className="text-gray-500 text-xs">{filtered.length} items</span>
+          <span className="text-gray-400 text-xs">{filtered.length} items</span>
         </div>
 
         {/* Category chips */}
@@ -297,8 +297,8 @@ export default function BrowseBuilt() {
               onClick={() => setActiveCategory(cat)}
               className={`flex-shrink-0 text-xs px-3 py-1 rounded-full border transition-colors ${
                 activeCategory === cat
-                  ? 'bg-white text-black border-white font-medium'
-                  : 'bg-transparent text-gray-300 border-white/20 hover:border-white/50'
+                  ? 'bg-neutral text-white border-neutral font-medium'
+                  : 'bg-transparent text-gray-500 border-gray-200 hover:border-gray-400'
               }`}
             >
               {cat}
@@ -315,7 +315,7 @@ export default function BrowseBuilt() {
               className={`flex-shrink-0 text-[11px] px-2.5 py-0.5 rounded-full border transition-colors ${
                 activePriceIdx === idx
                   ? 'bg-primary text-white border-primary'
-                  : 'bg-transparent text-gray-400 border-white/15 hover:border-white/40'
+                  : 'bg-transparent text-gray-400 border-gray-200 hover:border-gray-400'
               }`}
             >
               {pf.label}
@@ -330,14 +330,14 @@ export default function BrowseBuilt() {
           {[...Array(12)].map((_, i) => (
             <div
               key={i}
-              className="break-inside-avoid mb-0.5 bg-gray-800 animate-pulse"
+              className="break-inside-avoid mb-0.5 bg-gray-100 animate-pulse"
               style={{ height: `${[180, 240, 200, 160, 280, 220][i % 6]}px` }}
             />
           ))}
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 text-center px-6">
-          <Package className="h-10 w-10 text-gray-600 mb-3" />
+          <Package className="h-10 w-10 text-gray-300 mb-3" />
           <p className="text-gray-400 text-sm">No pieces match these filters.</p>
           <button
             onClick={() => { setActiveCategory("All"); setActivePriceIdx(0); setSearchZip(""); setZipFilter(""); }}

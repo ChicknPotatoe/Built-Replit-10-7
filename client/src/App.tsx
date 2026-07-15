@@ -49,6 +49,7 @@ import BrowseBuilt from "@/pages/browse-built";
 import Explore from "@/pages/explore";
 import BuilderPastWork from "@/pages/builder-past-work";
 import About from "@/pages/about";
+import FAQsPage from "@/pages/faqs";
 import BuilderFeed from "@/pages/builder-feed";
 import AdminInstagramQueue from "@/pages/admin-instagram-queue";
 
@@ -108,6 +109,7 @@ function Router() {
       <Route path="/enhanced-communication" component={EnhancedCommunication} />
       <Route path="/can-you-build-this" component={CanYouBuildThis} />
       <Route path="/about" component={About} />
+      <Route path="/faqs" component={FAQsPage} />
       <Route path="/builder-feed" component={BuilderFeed} />
 
       {/* Admin routes — inside the main switch but SitePasswordGuard bypasses them */}
