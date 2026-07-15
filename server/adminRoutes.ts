@@ -414,7 +414,33 @@ export function setupAdminRoutes(app: Express) {
       const { rows } = await pool.query(
         `SELECT * FROM builders ORDER BY business_name`
       );
-      res.json({ builders: rows });
+      const builders = rows.map((r: any) => ({
+        id: r.id,
+        businessName: r.business_name,
+        location: r.location,
+        zipCode: r.zip_code,
+        bio: r.bio,
+        specialties: Array.isArray(r.specialties)
+          ? r.specialties
+          : (typeof r.specialties === 'string' ? JSON.parse(r.specialties || '[]') : []),
+        websiteUrl: r.website_url,
+        instagramUrl: r.instagram_url,
+        facebookUrl: r.facebook_url,
+        pinterestUrl: r.pinterest_url,
+        tiktokUrl: r.tiktok_url,
+        foundedYear: r.founded_year,
+        maturity: r.maturity,
+        status: r.status,
+        verified: r.verified,
+        isActive: r.is_active,
+        isDisabled: r.is_disabled,
+        disabledReason: r.disabled_reason,
+        adminNotes: r.admin_notes,
+        businessAddress: r.business_address,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      }));
+      res.json({ builders });
     } catch (error) {
       console.error("Error fetching builders for admin:", error);
       res.status(500).json({ error: "Failed to fetch builders" });

@@ -107,12 +107,15 @@ export default function AdminBuilders() {
   const builders: Builder[] = buildersData?.builders || [];
 
   // Filter builders based on search
-  const filteredBuilders = builders.filter(builder =>
-    builder.businessName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    builder.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    builder.zipCode.includes(searchTerm) ||
-    builder.specialties.some(s => s.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredBuilders = builders.filter(builder => {
+    const term = searchTerm.toLowerCase();
+    return (
+      (builder.businessName || '').toLowerCase().includes(term) ||
+      (builder.location || '').toLowerCase().includes(term) ||
+      (builder.zipCode || '').includes(searchTerm) ||
+      (Array.isArray(builder.specialties) ? builder.specialties : []).some(s => (s || '').toLowerCase().includes(term))
+    );
+  });
 
   // Add new builder mutation
   const addBuilderMutation = useMutation({
