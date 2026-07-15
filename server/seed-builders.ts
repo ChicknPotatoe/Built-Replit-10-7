@@ -398,23 +398,6 @@ export async function seedBuilders(): Promise<{
       }
     }
 
-    // Update geocodable flag on both tables
-    await client.query(`
-      UPDATE builders SET geocodable = (
-        street_address IS NOT NULL AND street_address <> '' AND
-        city IS NOT NULL AND city <> '' AND
-        state IS NOT NULL AND state <> '' AND
-        zip_code IS NOT NULL AND zip_code <> ''
-      )
-    `);
-    await client.query(`
-      UPDATE building_locations SET geocodable = (
-        street_address IS NOT NULL AND street_address <> '' AND
-        city IS NOT NULL AND city <> '' AND
-        state IS NOT NULL AND state <> '' AND
-        zip IS NOT NULL AND zip <> ''
-      )
-    `);
 
     await client.query("COMMIT");
   } catch (err) {
