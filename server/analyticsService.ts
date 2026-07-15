@@ -1,22 +1,7 @@
-import { db } from "./db";
-import { 
-  siteUsageLog, 
-  adminTasks, 
-  usageAnalytics,
-  users,
-  builders,
-  orders,
-  marketplaceListings,
-  marketplaceTransactions,
-  type SiteUsageLog,
-  type AdminTask,
-  type UsageAnalytics
-} from "@shared/schema";
-import { eq, gte, lte, desc, sql, count, sum, and } from "drizzle-orm";
+import { pool } from "./db";
 import { Request } from "express";
 
 export class AnalyticsService {
-  // Track site usage events
   static async logEvent(
     eventType: string,
     data: {
@@ -30,22 +15,25 @@ export class AnalyticsService {
     }
   ): Promise<void> {
     try {
-      await db.insert(siteUsageLog).values({
-        eventType,
-        userId: data.userId,
-        builderId: data.builderId,
-        orderId: data.orderId,
-        sessionId: data.sessionId,
-        metadata: data.metadata,
-        ipAddress: data.ipAddress,
-        userAgent: data.userAgent,
-      });
+      await pool.query(
+        `INSERT INTO site_usage_log (event_type, user_id, builder_id, order_id, session_id, metadata, ip_address, user_agent)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          eventType,
+          data.userId ?? null,
+          data.builderId ?? null,
+          data.orderId ?? null,
+          data.sessionId ?? null,
+          data.metadata ? JSON.stringify(data.metadata) : null,
+          data.ipAddress ?? null,
+          data.userAgent ?? null,
+        ]
+      );
     } catch (error) {
       console.error("Failed to log event:", error);
     }
   }
 
-  // Helper to log events from request context
   static async logEventFromRequest(
     eventType: string,
     req: Request,
@@ -59,12 +47,11 @@ export class AnalyticsService {
     await this.logEvent(eventType, {
       ...data,
       sessionId: req.sessionID,
-      ipAddress: req.ip || req.headers['x-forwarded-for']?.toString() || 'unknown',
-      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip || (req.headers["x-forwarded-for"] as string) || "unknown",
+      userAgent: req.headers["user-agent"],
     });
   }
 
-  // Create admin tasks for manual review
   static async createTask(
     taskType: string,
     title: string,
@@ -73,31 +60,34 @@ export class AnalyticsService {
       userId?: string;
       builderId?: number;
       orderId?: string;
-      priority?: 'low' | 'medium' | 'high' | 'urgent';
+      priority?: "low" | "medium" | "high" | "urgent";
       assignedTo?: number;
       createdBy?: number;
       dueDate?: Date;
       metadata?: any;
     }
-  ): Promise<AdminTask> {
-    const [task] = await db.insert(adminTasks).values({
-      taskType,
-      title,
-      description,
-      priority: data.priority || 'medium',
-      userId: data.userId,
-      builderId: data.builderId,
-      orderId: data.orderId,
-      assignedTo: data.assignedTo,
-      createdBy: data.createdBy,
-      dueDate: data.dueDate,
-      metadata: data.metadata,
-    }).returning();
-
-    return task;
+  ): Promise<any> {
+    const { rows } = await pool.query(
+      `INSERT INTO admin_tasks (task_type, title, description, priority, user_id, builder_id, order_id, assigned_to, created_by, due_date, metadata)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING *`,
+      [
+        taskType,
+        title,
+        description,
+        data.priority ?? "medium",
+        data.userId ?? null,
+        data.builderId ?? null,
+        data.orderId ?? null,
+        data.assignedTo ?? null,
+        data.createdBy ?? null,
+        data.dueDate ?? null,
+        data.metadata ? JSON.stringify(data.metadata) : null,
+      ]
+    );
+    return rows[0];
   }
 
-  // Get basic site usage metrics for dashboard
   static async getDashboardMetrics(days: number = 30): Promise<{
     userRegistrations: number;
     builderRegistrations: number;
@@ -111,199 +101,162 @@ export class AnalyticsService {
     const since = new Date();
     since.setDate(since.getDate() - days);
 
-    // Get event counts from usage log
-    const eventCounts = await db
-      .select({
-        eventType: siteUsageLog.eventType,
-        count: sql<number>`count(*)`.mapWith(Number),
-      })
-      .from(siteUsageLog)
-      .where(gte(siteUsageLog.createdAt, since))
-      .groupBy(siteUsageLog.eventType);
+    const [eventRes, tasksRes, usersRes, buildersRes, ordersRes, completedOrdersRes, listingsRes, salesRes] =
+      await Promise.all([
+        pool.query(
+          `SELECT event_type, COUNT(*) AS count FROM site_usage_log
+           WHERE created_at >= $1 GROUP BY event_type`,
+          [since]
+        ),
+        pool.query(`SELECT COUNT(*) AS count FROM admin_tasks WHERE status = 'pending'`),
+        pool.query(`SELECT COUNT(*) AS count FROM users`),
+        pool.query(`SELECT COUNT(*) AS count FROM builders`),
+        pool.query(`SELECT COUNT(*) AS count FROM orders`),
+        pool.query(`SELECT COUNT(*) AS count FROM orders WHERE status = 'completed'`),
+        pool.query(`SELECT COUNT(*) AS count FROM marketplace_listings`),
+        pool.query(`SELECT COUNT(*) AS count FROM marketplace_transactions WHERE status = 'completed'`),
+      ]);
 
-    // Get pending tasks
-    const [pendingTasksResult] = await db
-      .select({ count: sql<number>`count(*)`.mapWith(Number) })
-      .from(adminTasks)
-      .where(eq(adminTasks.status, 'pending'));
-
-    // Get total counts from main tables
-    const [totalUsers] = await db.select({ count: count() }).from(users);
-    const [totalBuilders] = await db.select({ count: count() }).from(builders);
-    const [totalOrders] = await db.select({ count: count() }).from(orders);
-    const [completedOrders] = await db
-      .select({ count: count() })
-      .from(orders)
-      .where(eq(orders.status, 'completed'));
-    
-    const [totalMarketplaceListings] = await db.select({ count: count() }).from(marketplaceListings);
-    const [completedMarketplaceSales] = await db
-      .select({ count: count() })
-      .from(marketplaceTransactions)
-      .where(eq(marketplaceTransactions.status, 'completed'));
-
-    // Extract specific counts from events
-    const getEventCount = (eventType: string): number => {
-      const found = eventCounts.find(e => e.eventType === eventType);
-      return found?.count || 0;
-    };
+    const eventMap: Record<string, number> = {};
+    for (const row of eventRes.rows) {
+      eventMap[row.event_type] = parseInt(row.count);
+    }
 
     return {
-      userRegistrations: getEventCount('user_registered'),
-      builderRegistrations: getEventCount('builder_registered'),
-      ordersCreated: getEventCount('order_created'),
-      ordersCompleted: getEventCount('order_completed'),
-      activeUsers: getEventCount('user_login'), // Approximate active users by logins
-      pendingTasks: pendingTasksResult?.count || 0,
-      marketplaceListings: totalMarketplaceListings.count,
-      marketplaceSales: completedMarketplaceSales.count,
+      userRegistrations: eventMap["user_registered"] ?? 0,
+      builderRegistrations: eventMap["builder_registered"] ?? 0,
+      ordersCreated: eventMap["order_created"] ?? 0,
+      ordersCompleted: eventMap["order_completed"] ?? 0,
+      activeUsers: eventMap["user_login"] ?? 0,
+      pendingTasks: parseInt(tasksRes.rows[0]?.count ?? "0"),
+      marketplaceListings: parseInt(listingsRes.rows[0]?.count ?? "0"),
+      marketplaceSales: parseInt(salesRes.rows[0]?.count ?? "0"),
     };
   }
 
-  // Get recent activity for admin dashboard
-  static async getRecentActivity(limit: number = 50): Promise<SiteUsageLog[]> {
-    return await db
-      .select()
-      .from(siteUsageLog)
-      .orderBy(desc(siteUsageLog.createdAt))
-      .limit(limit);
+  static async getRecentActivity(limit: number = 50): Promise<any[]> {
+    const { rows } = await pool.query(
+      `SELECT * FROM site_usage_log ORDER BY created_at DESC LIMIT $1`,
+      [limit]
+    );
+    return rows;
   }
 
-  // Get pending admin tasks
-  static async getPendingTasks(limit: number = 20): Promise<AdminTask[]> {
-    return await db
-      .select()
-      .from(adminTasks)
-      .where(eq(adminTasks.status, 'pending'))
-      .orderBy(desc(adminTasks.createdAt))
-      .limit(limit);
+  static async getPendingTasks(limit: number = 20): Promise<any[]> {
+    const { rows } = await pool.query(
+      `SELECT * FROM admin_tasks WHERE status = 'pending' ORDER BY created_at DESC LIMIT $1`,
+      [limit]
+    );
+    return rows;
   }
 
-  // Mark admin task as completed
   static async completeTask(taskId: number, adminId: number, notes?: string): Promise<void> {
-    await db
-      .update(adminTasks)
-      .set({
-        status: 'completed',
-        completedBy: adminId,
-        completedAt: new Date(),
-        notes,
-        updatedAt: new Date(),
-      })
-      .where(eq(adminTasks.id, taskId));
+    await pool.query(
+      `UPDATE admin_tasks SET status = 'completed', completed_by = $1, completed_at = NOW(), notes = $2, updated_at = NOW()
+       WHERE id = $3`,
+      [adminId, notes ?? null, taskId]
+    );
   }
 
-  // Generate daily usage summary (run as cron job)
-  static async generateDailyAnalytics(date: Date): Promise<UsageAnalytics> {
+  static async generateDailyAnalytics(date: Date): Promise<any> {
     const startDate = new Date(date);
     startDate.setHours(0, 0, 0, 0);
-    
     const endDate = new Date(date);
     endDate.setHours(23, 59, 59, 999);
+    const dateStr = date.toISOString().split("T")[0];
 
-    // Get event counts for the day
-    const eventCounts = await db
-      .select({
-        eventType: siteUsageLog.eventType,
-        count: sql<number>`count(*)`.mapWith(Number),
-      })
-      .from(siteUsageLog)
-      .where(
-        and(
-          gte(siteUsageLog.createdAt, startDate),
-          lte(siteUsageLog.createdAt, endDate)
-        )
-      )
-      .groupBy(siteUsageLog.eventType);
+    const [eventRes, visitorsRes, orderValRes, mktRes] = await Promise.all([
+      pool.query(
+        `SELECT event_type, COUNT(*) AS count FROM site_usage_log
+         WHERE created_at >= $1 AND created_at <= $2 GROUP BY event_type`,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `SELECT COUNT(DISTINCT session_id) AS count FROM site_usage_log
+         WHERE created_at >= $1 AND created_at <= $2`,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(budget), 0) AS total FROM orders
+         WHERE created_at >= $1 AND created_at <= $2`,
+        [startDate, endDate]
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS count
+         FROM marketplace_transactions
+         WHERE created_at >= $1 AND created_at <= $2 AND status = 'completed'`,
+        [startDate, endDate]
+      ),
+    ]);
 
-    const getEventCount = (eventType: string): number => {
-      const found = eventCounts.find(e => e.eventType === eventType);
-      return found?.count || 0;
-    };
-
-    // Calculate unique visitors (unique session IDs)
-    const [uniqueVisitors] = await db
-      .select({ count: sql<number>`count(distinct session_id)`.mapWith(Number) })
-      .from(siteUsageLog)
-      .where(
-        and(
-          gte(siteUsageLog.createdAt, startDate),
-          lte(siteUsageLog.createdAt, endDate)
-        )
-      );
-
-    // Get order values for the day
-    const [orderValues] = await db
-      .select({ 
-        totalValue: sql<string>`coalesce(sum(budget), 0)`,
-      })
-      .from(orders)
-      .where(
-        and(
-          gte(orders.createdAt, startDate),
-          lte(orders.createdAt, endDate)
-        )
-      );
-
-    // Get marketplace sales values
-    const [marketplaceValues] = await db
-      .select({ 
-        totalValue: sql<string>`coalesce(sum(total_amount), 0)`,
-        count: count(),
-      })
-      .from(marketplaceTransactions)
-      .where(
-        and(
-          gte(marketplaceTransactions.createdAt, startDate),
-          lte(marketplaceTransactions.createdAt, endDate),
-          eq(marketplaceTransactions.status, 'completed')
-        )
-      );
+    const eventMap: Record<string, number> = {};
+    for (const row of eventRes.rows) {
+      eventMap[row.event_type] = parseInt(row.count);
+    }
 
     const analyticsData = {
-      date: date.toISOString().split('T')[0], // YYYY-MM-DD format
-      period: 'daily' as const,
-      newUserRegistrations: getEventCount('user_registered'),
-      newBuilderRegistrations: getEventCount('builder_registered'),
-      activeUsers: getEventCount('user_activity'), // Count of users with any activity
-      activeBuilders: getEventCount('builder_activity'),
-      ordersCreated: getEventCount('order_created'),
-      ordersCompleted: getEventCount('order_completed'),
-      ordersCancelled: getEventCount('order_cancelled'),
-      totalOrderValue: orderValues?.totalValue || '0.00',
-      buildersVerified: getEventCount('builder_verified'),
-      builderApplications: getEventCount('builder_application'),
-      marketplaceListings: getEventCount('marketplace_listing_created'),
-      marketplaceSales: marketplaceValues?.count || 0,
-      marketplaceSalesValue: marketplaceValues?.totalValue || '0.00',
-      pageViews: getEventCount('page_view'),
-      uniqueVisitors: uniqueVisitors?.count || 0,
+      date: dateStr,
+      period: "daily",
+      new_user_registrations: eventMap["user_registered"] ?? 0,
+      new_builder_registrations: eventMap["builder_registered"] ?? 0,
+      active_users: eventMap["user_activity"] ?? 0,
+      active_builders: eventMap["builder_activity"] ?? 0,
+      orders_created: eventMap["order_created"] ?? 0,
+      orders_completed: eventMap["order_completed"] ?? 0,
+      orders_cancelled: eventMap["order_cancelled"] ?? 0,
+      total_order_value: orderValRes.rows[0]?.total ?? "0",
+      builders_verified: eventMap["builder_verified"] ?? 0,
+      builder_applications: eventMap["builder_application"] ?? 0,
+      marketplace_listings: eventMap["marketplace_listing_created"] ?? 0,
+      marketplace_sales: parseInt(mktRes.rows[0]?.count ?? "0"),
+      marketplace_sales_value: mktRes.rows[0]?.total ?? "0",
+      page_views: eventMap["page_view"] ?? 0,
+      unique_visitors: parseInt(visitorsRes.rows[0]?.count ?? "0"),
     };
 
-    // Insert or update analytics record
-    const [existingRecord] = await db
-      .select()
-      .from(usageAnalytics)
-      .where(
-        and(
-          eq(usageAnalytics.date, analyticsData.date),
-          eq(usageAnalytics.period, 'daily')
-        )
-      );
+    const { rows: existing } = await pool.query(
+      `SELECT id FROM usage_analytics WHERE date = $1 AND period = 'daily'`,
+      [dateStr]
+    );
 
-    if (existingRecord) {
-      const [updated] = await db
-        .update(usageAnalytics)
-        .set(analyticsData)
-        .where(eq(usageAnalytics.id, existingRecord.id))
-        .returning();
-      return updated;
+    if (existing.length > 0) {
+      const { rows } = await pool.query(
+        `UPDATE usage_analytics SET
+           new_user_registrations = $1, new_builder_registrations = $2, active_users = $3,
+           active_builders = $4, orders_created = $5, orders_completed = $6, orders_cancelled = $7,
+           total_order_value = $8, builders_verified = $9, builder_applications = $10,
+           marketplace_listings = $11, marketplace_sales = $12, marketplace_sales_value = $13,
+           page_views = $14, unique_visitors = $15
+         WHERE id = $16 RETURNING *`,
+        [
+          analyticsData.new_user_registrations, analyticsData.new_builder_registrations,
+          analyticsData.active_users, analyticsData.active_builders,
+          analyticsData.orders_created, analyticsData.orders_completed, analyticsData.orders_cancelled,
+          analyticsData.total_order_value, analyticsData.builders_verified, analyticsData.builder_applications,
+          analyticsData.marketplace_listings, analyticsData.marketplace_sales, analyticsData.marketplace_sales_value,
+          analyticsData.page_views, analyticsData.unique_visitors, existing[0].id,
+        ]
+      );
+      return rows[0];
     } else {
-      const [created] = await db
-        .insert(usageAnalytics)
-        .values(analyticsData)
-        .returning();
-      return created;
+      const { rows } = await pool.query(
+        `INSERT INTO usage_analytics (date, period, new_user_registrations, new_builder_registrations, active_users,
+           active_builders, orders_created, orders_completed, orders_cancelled, total_order_value,
+           builders_verified, builder_applications, marketplace_listings, marketplace_sales,
+           marketplace_sales_value, page_views, unique_visitors)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         RETURNING *`,
+        [
+          dateStr, analyticsData.period,
+          analyticsData.new_user_registrations, analyticsData.new_builder_registrations,
+          analyticsData.active_users, analyticsData.active_builders,
+          analyticsData.orders_created, analyticsData.orders_completed, analyticsData.orders_cancelled,
+          analyticsData.total_order_value, analyticsData.builders_verified, analyticsData.builder_applications,
+          analyticsData.marketplace_listings, analyticsData.marketplace_sales, analyticsData.marketplace_sales_value,
+          analyticsData.page_views, analyticsData.unique_visitors,
+        ]
+      );
+      return rows[0];
     }
   }
 }

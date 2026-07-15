@@ -1,25 +1,10 @@
-import { Express, Request, Response, NextFunction } from "express";
-import { eq, desc } from "drizzle-orm";
+import { Express, Request, Response } from "express";
 import { z } from "zod";
-import { db } from "./db";
-import { 
-  adminAccounts, 
-  featureFlags, 
-  adminActivityLog,
-  adminSessions,
-  adminTasks,
-  siteUsageLog,
-  type AdminAccount,
-  type FeatureFlag,
-  type AdminTask,
-  type SiteUsageLog,
-  insertAdminAccountSchema,
-  insertFeatureFlagSchema
-} from "@shared/schema";
-import { 
-  AdminAuthService, 
-  requireAdminAuth, 
-  requireSuperAdmin
+import { pool } from "./db";
+import {
+  AdminAuthService,
+  requireAdminAuth,
+  requireSuperAdmin,
 } from "./adminAuth";
 import { AnalyticsService } from "./analyticsService";
 
@@ -29,8 +14,11 @@ const adminLoginSchema = z.object({
   password: z.string().min(1),
 });
 
-const createAdminSchema = insertAdminAccountSchema.extend({
+const createAdminSchema = z.object({
+  email: z.string().email(),
   password: z.string().min(8, "Password must be at least 8 characters"),
+  name: z.string().min(1),
+  role: z.enum(["admin", "super_admin"]).optional().default("admin"),
 });
 
 const updateFeatureFlagSchema = z.object({
@@ -39,39 +27,24 @@ const updateFeatureFlagSchema = z.object({
 });
 
 export function setupAdminRoutes(app: Express) {
-  
+
   // Admin login
   app.post("/api/admin/login", async (req: Request, res: Response) => {
     try {
       const { email, password } = adminLoginSchema.parse(req.body);
-      
       const admin = await AdminAuthService.authenticateAdmin(email, password);
       if (!admin) {
-        // Don't log failed login attempts to avoid foreign key issues
         return res.status(401).json({ error: "Invalid credentials" });
       }
-
       const sessionId = await AdminAuthService.createSession(admin.id);
-      
-      // Set secure session cookie
-      res.cookie('adminSession', sessionId, {
+      res.cookie("adminSession", sessionId, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 24 * 60 * 60 * 1000, // 24 hours
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        maxAge: 24 * 60 * 60 * 1000,
       });
-
       await AdminAuthService.logActivity(admin.id, "login", "admin_account", admin.id.toString(), null, req);
-
-      res.json({ 
-        success: true, 
-        admin: { 
-          id: admin.id, 
-          email: admin.email, 
-          name: admin.name, 
-          role: admin.role 
-        } 
-      });
+      res.json({ success: true, admin: { id: admin.id, email: admin.email, name: admin.name, role: admin.role } });
     } catch (error) {
       console.error("Admin login error:", error);
       res.status(400).json({ error: "Invalid request" });
@@ -82,10 +55,8 @@ export function setupAdminRoutes(app: Express) {
   app.post("/api/admin/logout", requireAdminAuth, async (req: Request, res: Response) => {
     try {
       await AdminAuthService.destroySession(req.adminSession!);
-      res.clearCookie('adminSession');
-      
+      res.clearCookie("adminSession");
       await AdminAuthService.logActivity(req.adminUser!.id, "logout", "admin_account", req.adminUser!.id.toString(), null, req);
-      
       res.json({ success: true });
     } catch (error) {
       console.error("Admin logout error:", error);
@@ -103,47 +74,33 @@ export function setupAdminRoutes(app: Express) {
     });
   });
 
+  // ── Admin accounts ───────────────────────────────────────────────────────
+
   // Create new admin (super admin only)
   app.post("/api/admin/accounts", requireAdminAuth, requireSuperAdmin, async (req: Request, res: Response) => {
     try {
       const data = createAdminSchema.parse(req.body);
-      
-      // Check if email already exists
-      const existingAdmin = await db.select()
-        .from(adminAccounts)
-        .where(eq(adminAccounts.email, data.email))
-        .limit(1);
-
-      if (existingAdmin.length > 0) {
+      const { rows: existing } = await pool.query(
+        `SELECT id FROM admin_accounts WHERE email = $1 LIMIT 1`,
+        [data.email]
+      );
+      if (existing.length > 0) {
         return res.status(409).json({ error: "Email already exists" });
       }
-
       const passwordHash = await AdminAuthService.hashPassword(data.password);
-      
-      const [newAdmin] = await db.insert(adminAccounts).values({
-        email: data.email,
-        passwordHash,
-        name: data.name,
-        role: data.role || 'admin',
-        createdBy: req.adminUser!.id,
-      }).returning();
-
-      await AdminAuthService.logActivity(
-        req.adminUser!.id, 
-        "create_admin", 
-        "admin_account", 
-        newAdmin.id.toString(),
-        { email: data.email, name: data.name, role: data.role },
-        req
+      const { rows } = await pool.query(
+        `INSERT INTO admin_accounts (email, password_hash, name, role, created_by)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [data.email, passwordHash, data.name, data.role, req.adminUser!.id]
       );
-
+      const newAdmin = rows[0];
+      await AdminAuthService.logActivity(
+        req.adminUser!.id, "create_admin", "admin_account", newAdmin.id.toString(),
+        { email: data.email, name: data.name, role: data.role }, req
+      );
       res.status(201).json({
-        id: newAdmin.id,
-        email: newAdmin.email,
-        name: newAdmin.name,
-        role: newAdmin.role,
-        isActive: newAdmin.isActive,
-        createdAt: newAdmin.createdAt,
+        id: newAdmin.id, email: newAdmin.email, name: newAdmin.name,
+        role: newAdmin.role, isActive: newAdmin.is_active, createdAt: newAdmin.created_at,
       });
     } catch (error) {
       console.error("Create admin error:", error);
@@ -158,17 +115,11 @@ export function setupAdminRoutes(app: Express) {
   // List all admin accounts (super admin only)
   app.get("/api/admin/accounts", requireAdminAuth, requireSuperAdmin, async (req: Request, res: Response) => {
     try {
-      const admins = await db.select({
-        id: adminAccounts.id,
-        email: adminAccounts.email,
-        name: adminAccounts.name,
-        role: adminAccounts.role,
-        isActive: adminAccounts.isActive,
-        lastLoginAt: adminAccounts.lastLoginAt,
-        createdAt: adminAccounts.createdAt,
-      }).from(adminAccounts).orderBy(desc(adminAccounts.createdAt));
-
-      res.json(admins);
+      const { rows } = await pool.query(
+        `SELECT id, email, name, role, is_active, last_login_at, created_at
+         FROM admin_accounts ORDER BY created_at DESC`
+      );
+      res.json(rows);
     } catch (error) {
       console.error("List admins error:", error);
       res.status(500).json({ error: "Failed to fetch admin accounts" });
@@ -179,36 +130,22 @@ export function setupAdminRoutes(app: Express) {
   app.delete("/api/admin/accounts/:id", requireAdminAuth, requireSuperAdmin, async (req: Request, res: Response) => {
     try {
       const adminId = parseInt(req.params.id);
-      
       if (adminId === req.adminUser!.id) {
         return res.status(400).json({ error: "Cannot delete your own account" });
       }
-
-      // Check if admin exists
-      const targetAdmin = await db.select()
-        .from(adminAccounts)
-        .where(eq(adminAccounts.id, adminId))
-        .limit(1);
-
-      if (!targetAdmin.length) {
+      const { rows: target } = await pool.query(
+        `SELECT id, email, name FROM admin_accounts WHERE id = $1 LIMIT 1`,
+        [adminId]
+      );
+      if (!target.length) {
         return res.status(404).json({ error: "Admin account not found" });
       }
-
-      // Delete all sessions for this admin
-      await db.delete(adminSessions).where(eq(adminSessions.adminId, adminId));
-      
-      // Delete the admin account
-      await db.delete(adminAccounts).where(eq(adminAccounts.id, adminId));
-
+      await pool.query(`DELETE FROM admin_sessions WHERE admin_id = $1`, [adminId]);
+      await pool.query(`DELETE FROM admin_accounts WHERE id = $1`, [adminId]);
       await AdminAuthService.logActivity(
-        req.adminUser!.id,
-        "delete_admin",
-        "admin_account",
-        adminId.toString(),
-        { email: targetAdmin[0].email, name: targetAdmin[0].name },
-        req
+        req.adminUser!.id, "delete_admin", "admin_account", adminId.toString(),
+        { email: target[0].email, name: target[0].name }, req
       );
-
       res.json({ success: true });
     } catch (error) {
       console.error("Delete admin error:", error);
@@ -216,56 +153,39 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // Get all feature flags
+  // ── Feature flags ────────────────────────────────────────────────────────
+
   app.get("/api/admin/feature-flags", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const flags = await db.select().from(featureFlags).orderBy(featureFlags.name);
-      res.json(flags);
+      const { rows } = await pool.query(`SELECT * FROM feature_flags ORDER BY name`);
+      res.json(rows);
     } catch (error) {
       console.error("Get feature flags error:", error);
       res.status(500).json({ error: "Failed to fetch feature flags" });
     }
   });
 
-  // Update feature flag
   app.patch("/api/admin/feature-flags/:id", requireAdminAuth, async (req: Request, res: Response) => {
     try {
       const flagId = parseInt(req.params.id);
       const data = updateFeatureFlagSchema.parse(req.body);
-
-      const existingFlag = await db.select()
-        .from(featureFlags)
-        .where(eq(featureFlags.id, flagId))
-        .limit(1);
-
-      if (!existingFlag.length) {
+      const { rows: existing } = await pool.query(
+        `SELECT * FROM feature_flags WHERE id = $1 LIMIT 1`,
+        [flagId]
+      );
+      if (!existing.length) {
         return res.status(404).json({ error: "Feature flag not found" });
       }
-
-      const [updatedFlag] = await db.update(featureFlags)
-        .set({
-          enabled: data.enabled,
-          configData: data.configData,
-          updatedBy: req.adminUser!.id,
-          updatedAt: new Date(),
-        })
-        .where(eq(featureFlags.id, flagId))
-        .returning();
-
-      await AdminAuthService.logActivity(
-        req.adminUser!.id,
-        "update_feature_flag",
-        "feature_flag",
-        flagId.toString(),
-        { 
-          key: existingFlag[0].key,
-          enabled: data.enabled,
-          previousEnabled: existingFlag[0].enabled 
-        },
-        req
+      const { rows } = await pool.query(
+        `UPDATE feature_flags SET enabled = $1, config_data = $2, updated_by = $3, updated_at = NOW()
+         WHERE id = $4 RETURNING *`,
+        [data.enabled, data.configData ? JSON.stringify(data.configData) : null, req.adminUser!.id, flagId]
       );
-
-      res.json(updatedFlag);
+      await AdminAuthService.logActivity(
+        req.adminUser!.id, "update_feature_flag", "feature_flag", flagId.toString(),
+        { key: existing[0].key, enabled: data.enabled, previousEnabled: existing[0].enabled }, req
+      );
+      res.json(rows[0]);
     } catch (error) {
       console.error("Update feature flag error:", error);
       if (error instanceof z.ZodError) {
@@ -276,102 +196,79 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // Get admin activity log
-  app.get("/api/admin/activity", requireAdminAuth, async (req: Request, res: Response) => {
-    try {
-      const page = parseInt(req.query.page as string) || 1;
-      const limit = parseInt(req.query.limit as string) || 50;
-      const offset = (page - 1) * limit;
-
-      const activities = await db.select({
-        id: adminActivityLog.id,
-        action: adminActivityLog.action,
-        targetType: adminActivityLog.targetType,
-        targetId: adminActivityLog.targetId,
-        details: adminActivityLog.details,
-        ipAddress: adminActivityLog.ipAddress,
-        createdAt: adminActivityLog.createdAt,
-        adminName: adminAccounts.name,
-        adminEmail: adminAccounts.email,
-      })
-        .from(adminActivityLog)
-        .innerJoin(adminAccounts, eq(adminActivityLog.adminId, adminAccounts.id))
-        .orderBy(desc(adminActivityLog.createdAt))
-        .limit(limit)
-        .offset(offset);
-
-      res.json(activities);
-    } catch (error) {
-      console.error("Get activity log error:", error);
-      res.status(500).json({ error: "Failed to fetch activity log" });
-    }
-  });
-
-  // Get public feature flag status (for middleware checks)
+  // Public feature flag lookup
   app.get("/api/feature-flags/:key", async (req: Request, res: Response) => {
     try {
-      const { key } = req.params;
-      
-      const flag = await db.select()
-        .from(featureFlags)
-        .where(eq(featureFlags.key, key))
-        .limit(1);
-
-      if (!flag.length) {
+      const { rows } = await pool.query(
+        `SELECT key, enabled, config_data FROM feature_flags WHERE key = $1 LIMIT 1`,
+        [req.params.key]
+      );
+      if (!rows.length) {
         return res.status(404).json({ error: "Feature flag not found" });
       }
-
-      res.json({
-        key: flag[0].key,
-        enabled: flag[0].enabled,
-        configData: flag[0].configData,
-      });
+      res.json(rows[0]);
     } catch (error) {
       console.error("Get feature flag error:", error);
       res.status(500).json({ error: "Failed to fetch feature flag" });
     }
   });
 
-  // Analytics and Tracking Endpoints
+  // ── Activity log ─────────────────────────────────────────────────────────
 
-  // Get comprehensive dashboard data
+  app.get("/api/admin/activity", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = (page - 1) * limit;
+      const { rows } = await pool.query(
+        `SELECT l.id, l.action, l.target_type, l.target_id, l.details, l.ip_address, l.created_at,
+                a.name AS admin_name, a.email AS admin_email
+         FROM admin_activity_log l
+         JOIN admin_accounts a ON a.id = l.admin_id
+         ORDER BY l.created_at DESC LIMIT $1 OFFSET $2`,
+        [limit, offset]
+      );
+      res.json(rows);
+    } catch (error) {
+      console.error("Get activity log error:", error);
+      res.status(500).json({ error: "Failed to fetch activity log" });
+    }
+  });
+
+  // ── Dashboard ────────────────────────────────────────────────────────────
+
   app.get("/api/admin/dashboard", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      // Get comprehensive metrics from analytics service
       const metrics = await AnalyticsService.getDashboardMetrics(30);
       const recentActivity = await AnalyticsService.getRecentActivity(25);
       const pendingTasks = await AnalyticsService.getPendingTasks(15);
-      
-      // Basic admin counts
-      const totalAdmins = await db.select().from(adminAccounts);
-      const totalFlags = await db.select().from(featureFlags);
-      
-      const recentAdminActivity = await db
-        .select()
-        .from(adminActivityLog)
-        .orderBy(desc(adminActivityLog.createdAt))
-        .limit(10);
+
+      const [adminsRes, flagsRes, activityRes] = await Promise.all([
+        pool.query(`SELECT COUNT(*) AS count FROM admin_accounts`),
+        pool.query(`SELECT COUNT(*) AS count FROM feature_flags`),
+        pool.query(
+          `SELECT l.*, a.name AS admin_name FROM admin_activity_log l
+           JOIN admin_accounts a ON a.id = l.admin_id
+           ORDER BY l.created_at DESC LIMIT 10`
+        ),
+      ]);
 
       res.json({
         stats: {
-          // User metrics
           userRegistrations: metrics.userRegistrations,
           builderRegistrations: metrics.builderRegistrations,
           activeUsers: metrics.activeUsers,
-          // Order metrics
           ordersCreated: metrics.ordersCreated,
           ordersCompleted: metrics.ordersCompleted,
-          // Admin metrics
-          totalAdmins: totalAdmins.length,
-          totalFlags: totalFlags.length,
+          totalAdmins: parseInt(adminsRes.rows[0]?.count ?? "0"),
+          totalFlags: parseInt(flagsRes.rows[0]?.count ?? "0"),
           pendingTasks: metrics.pendingTasks,
-          // Marketplace metrics
           marketplaceListings: metrics.marketplaceListings,
           marketplaceSales: metrics.marketplaceSales,
         },
         recentActivity,
         pendingTasks,
-        recentAdminActivity
+        recentAdminActivity: activityRes.rows,
       });
     } catch (error) {
       console.error("Dashboard error:", error);
@@ -379,68 +276,50 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // Get detailed usage analytics
+  // Analytics
   app.get("/api/admin/analytics", requireAdminAuth, async (req: Request, res: Response) => {
     try {
       const days = parseInt(req.query.days as string) || 30;
       const metrics = await AnalyticsService.getDashboardMetrics(days);
-      
-      res.json({
-        period: `${days} days`,
-        metrics
-      });
+      res.json({ period: `${days} days`, metrics });
     } catch (error) {
       console.error("Analytics error:", error);
       res.status(500).json({ error: "Failed to load analytics" });
     }
   });
 
-  // Get task management endpoints
+  // ── Tasks ────────────────────────────────────────────────────────────────
+
   app.get("/api/admin/tasks", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const status = req.query.status as string || 'pending';
+      const status = (req.query.status as string) || "pending";
       const limit = parseInt(req.query.limit as string) || 50;
-      
-      let tasks;
-      if (status === 'all') {
-        tasks = await db
-          .select()
-          .from(adminTasks)
-          .orderBy(desc(adminTasks.createdAt))
-          .limit(limit);
+      let rows;
+      if (status === "all") {
+        ({ rows } = await pool.query(
+          `SELECT * FROM admin_tasks ORDER BY created_at DESC LIMIT $1`, [limit]
+        ));
       } else {
-        tasks = await db
-          .select()
-          .from(adminTasks)
-          .where(eq(adminTasks.status, status))
-          .orderBy(desc(adminTasks.createdAt))
-          .limit(limit);
+        ({ rows } = await pool.query(
+          `SELECT * FROM admin_tasks WHERE status = $1 ORDER BY created_at DESC LIMIT $2`,
+          [status, limit]
+        ));
       }
-
-      res.json({ tasks });
+      res.json({ tasks: rows });
     } catch (error) {
       console.error("Tasks error:", error);
       res.status(500).json({ error: "Failed to load tasks" });
     }
   });
 
-  // Complete a task
   app.post("/api/admin/tasks/:id/complete", requireAdminAuth, async (req: Request, res: Response) => {
     try {
       const taskId = parseInt(req.params.id);
       const { notes } = req.body;
-      const admin = req.adminUser as AdminAccount;
-
-      await AnalyticsService.completeTask(taskId, admin.id, notes);
+      await AnalyticsService.completeTask(taskId, req.adminUser!.id, notes);
       await AdminAuthService.logActivity(
-        admin.id, 
-        "complete_task", 
-        "admin_task", 
-        taskId.toString(), 
-        { taskId, notes }, 
-        req
+        req.adminUser!.id, "complete_task", "admin_task", taskId.toString(), { taskId, notes }, req
       );
-
       res.json({ success: true });
     } catch (error) {
       console.error("Complete task error:", error);
@@ -448,31 +327,17 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // Create a new task
   app.post("/api/admin/tasks", requireAdminAuth, async (req: Request, res: Response) => {
     try {
       const { taskType, title, description, priority, userId, builderId, orderId, assignedTo, dueDate } = req.body;
-      const admin = req.adminUser as AdminAccount;
-
       const task = await AnalyticsService.createTask(taskType, title, description, {
-        priority,
-        userId,
-        builderId,
-        orderId,
-        assignedTo,
-        createdBy: admin.id,
+        priority, userId, builderId, orderId, assignedTo,
+        createdBy: req.adminUser!.id,
         dueDate: dueDate ? new Date(dueDate) : undefined,
       });
-
       await AdminAuthService.logActivity(
-        admin.id,
-        "create_task",
-        "admin_task",
-        task.id.toString(),
-        { taskType, title },
-        req
+        req.adminUser!.id, "create_task", "admin_task", task.id.toString(), { taskType, title }, req
       );
-
       res.status(201).json({ task });
     } catch (error) {
       console.error("Create task error:", error);
@@ -480,24 +345,15 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // Generate daily analytics (can be called manually or via cron)
-  app.post("/api/admin/analytics/generate", requireSuperAdmin, async (req: Request, res: Response) => {
+  app.post("/api/admin/analytics/generate", requireAdminAuth, requireSuperAdmin, async (req: Request, res: Response) => {
     try {
       const { date } = req.body;
       const targetDate = date ? new Date(date) : new Date();
-      
       const analytics = await AnalyticsService.generateDailyAnalytics(targetDate);
-      const admin = req.adminUser as AdminAccount;
-
       await AdminAuthService.logActivity(
-        admin.id,
-        "generate_analytics",
-        "usage_analytics",
-        analytics.id.toString(),
-        { date: targetDate.toISOString().split('T')[0] },
-        req
+        req.adminUser!.id, "generate_analytics", "usage_analytics", analytics.id?.toString() ?? "0",
+        { date: targetDate.toISOString().split("T")[0] }, req
       );
-
       res.json({ analytics });
     } catch (error) {
       console.error("Generate analytics error:", error);
@@ -505,204 +361,175 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // Get site usage activity log
+  // ── Site activity ────────────────────────────────────────────────────────
+
   app.get("/api/admin/site-activity", requireAdminAuth, async (req: Request, res: Response) => {
     try {
       const eventType = req.query.eventType as string;
       const limit = parseInt(req.query.limit as string) || 50;
-      
-      let activities;
-      if (eventType && eventType !== 'all') {
-        activities = await db
-          .select()
-          .from(siteUsageLog)
-          .where(eq(siteUsageLog.eventType, eventType))
-          .orderBy(desc(siteUsageLog.createdAt))
-          .limit(limit);
+      let rows;
+      if (eventType && eventType !== "all") {
+        ({ rows } = await pool.query(
+          `SELECT * FROM site_usage_log WHERE event_type = $1 ORDER BY created_at DESC LIMIT $2`,
+          [eventType, limit]
+        ));
       } else {
-        activities = await AnalyticsService.getRecentActivity(limit);
+        rows = await AnalyticsService.getRecentActivity(limit);
       }
-
-      res.json({ activities });
+      res.json({ activities: rows });
     } catch (error) {
       console.error("Site activity error:", error);
       res.status(500).json({ error: "Failed to load site activity" });
     }
   });
 
-  // Builder Management Routes
-  
-  // Get all builders for admin management
-  app.get('/api/admin/builders', requireAdminAuth, async (req: Request, res: Response) => {
+  // ── Builder management ───────────────────────────────────────────────────
+
+  app.get("/api/admin/builders", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const allBuilders = await db.select().from(builders).orderBy(builders.businessName);
-      res.json({ builders: allBuilders });
+      const { rows } = await pool.query(
+        `SELECT * FROM builders ORDER BY business_name`
+      );
+      res.json({ builders: rows });
     } catch (error) {
-      console.error('Error fetching builders for admin:', error);
-      res.status(500).json({ error: 'Failed to fetch builders' });
+      console.error("Error fetching builders for admin:", error);
+      res.status(500).json({ error: "Failed to fetch builders" });
     }
   });
 
-  // Add new unverified builder
-  app.post('/api/admin/builders', requireAdminAuth, async (req: Request, res: Response) => {
+  app.post("/api/admin/builders", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const adminUser = req.adminUser!;
-      
-      // Create a temporary user ID for this builder
       const tempUserId = `temp_builder_${Date.now()}`;
-      
-      const builderData = {
-        userId: tempUserId,
-        businessName: req.body.businessName,
-        location: req.body.location,
-        zipCode: req.body.zipCode,
-        bio: req.body.bio,
-        specialties: req.body.specialties || [],
-        websiteUrl: req.body.websiteUrl,
-        instagramUrl: req.body.instagramUrl,
-        tiktokUrl: req.body.tiktokUrl,
-        foundedYear: req.body.foundedYear,
-        maturity: req.body.maturity || 'Professional',
-        verified: false,
-        isActive: true,
-        status: 'identified',
-        adminNotes: `Added by admin ${adminUser.email}. ${req.body.adminNotes || ''}`,
-      };
-
-      const [newBuilder] = await db.insert(builders).values(builderData).returning();
-      
-      // Log admin activity
-      await AdminAuthService.logActivity(
-        adminUser.id,
-        "create_builder",
-        "builder",
-        newBuilder.id.toString(),
-        { builderName: builderData.businessName },
-        req
+      const b = req.body;
+      const { rows } = await pool.query(
+        `INSERT INTO builders (user_id, business_name, location, zip_code, bio, specialties,
+           website_url, instagram_url, tiktok_url, founded_year, maturity, verified, is_active,
+           status, admin_notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,false,true,$12,$13)
+         RETURNING *`,
+        [
+          tempUserId, b.businessName, b.location, b.zipCode, b.bio,
+          b.specialties ? JSON.stringify(b.specialties) : "[]",
+          b.websiteUrl ?? null, b.instagramUrl ?? null, b.tiktokUrl ?? null,
+          b.foundedYear ?? null, b.maturity ?? "Professional",
+          b.status ?? "identified",
+          `Added by admin ${req.adminUser!.email}. ${b.adminNotes ?? ""}`,
+        ]
       );
-
+      const newBuilder = rows[0];
+      await AdminAuthService.logActivity(
+        req.adminUser!.id, "create_builder", "builder", newBuilder.id.toString(),
+        { builderName: b.businessName }, req
+      );
       res.status(201).json({ builder: newBuilder });
     } catch (error) {
-      console.error('Error adding builder:', error);
-      res.status(500).json({ error: 'Failed to add builder' });
+      console.error("Error adding builder:", error);
+      res.status(500).json({ error: "Failed to add builder" });
     }
   });
 
-  // Update builder status and properties
-  app.put('/api/admin/builders/:builderId', requireAdminAuth, async (req: Request, res: Response) => {
+  app.put("/api/admin/builders/:builderId", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const adminUser = req.adminUser!;
       const builderId = parseInt(req.params.builderId);
-      const updates = req.body;
+      const updates = { ...req.body };
 
-      // Add admin tracking information
-      if (updates.isDisabled) {
-        updates.disabledAt = new Date();
-        updates.disabledBy = adminUser.id;
+      // Build dynamic SET clause
+      const setClauses: string[] = [];
+      const values: any[] = [];
+      let paramIdx = 1;
+
+      const fieldMap: Record<string, string> = {
+        businessName: "business_name", location: "location", bio: "bio",
+        verified: "verified", isActive: "is_active", isDisabled: "is_disabled",
+        disabledReason: "disabled_reason", disabledAt: "disabled_at",
+        disabledBy: "disabled_by", status: "status", adminNotes: "admin_notes",
+        maturity: "maturity", zipCode: "zip_code",
+      };
+
+      if (updates.isDisabled === true) {
+        updates.disabledAt = new Date().toISOString();
+        updates.disabledBy = req.adminUser!.id;
       } else if (updates.isDisabled === false) {
         updates.disabledAt = null;
         updates.disabledBy = null;
         updates.disabledReason = null;
       }
 
-      const [updatedBuilder] = await db.update(builders)
-        .set({
-          ...updates,
-          updatedAt: new Date(),
-        })
-        .where(eq(builders.id, builderId))
-        .returning();
-      
-      if (!updatedBuilder) {
-        return res.status(404).json({ error: 'Builder not found' });
+      for (const [jsKey, dbCol] of Object.entries(fieldMap)) {
+        if (jsKey in updates) {
+          setClauses.push(`${dbCol} = $${paramIdx++}`);
+          values.push(updates[jsKey]);
+        }
+      }
+      setClauses.push(`updated_at = NOW()`);
+      values.push(builderId);
+
+      if (setClauses.length === 1) {
+        return res.status(400).json({ error: "No valid fields to update" });
       }
 
-      // Log admin activity
-      let action = 'update_builder';
-      if (updates.verified !== undefined) {
-        action = updates.verified ? 'verify_builder' : 'unverify_builder';
-      } else if (updates.isDisabled !== undefined) {
-        action = updates.isDisabled ? 'disable_builder' : 'enable_builder';
-      } else if (updates.isActive !== undefined) {
-        action = updates.isActive ? 'activate_builder' : 'deactivate_builder';
+      const { rows } = await pool.query(
+        `UPDATE builders SET ${setClauses.join(", ")} WHERE id = $${paramIdx} RETURNING *`,
+        values
+      );
+      if (!rows.length) {
+        return res.status(404).json({ error: "Builder not found" });
       }
+
+      let action = "update_builder";
+      if ("verified" in updates) action = updates.verified ? "verify_builder" : "unverify_builder";
+      else if ("isDisabled" in updates) action = updates.isDisabled ? "disable_builder" : "enable_builder";
+      else if ("isActive" in updates) action = updates.isActive ? "activate_builder" : "deactivate_builder";
 
       await AdminAuthService.logActivity(
-        adminUser.id,
-        action,
-        "builder",
-        builderId.toString(),
-        { updates },
-        req
+        req.adminUser!.id, action, "builder", builderId.toString(), { updates }, req
       );
-
-      res.json({ builder: updatedBuilder });
+      res.json({ builder: rows[0] });
     } catch (error) {
-      console.error('Error updating builder:', error);
-      res.status(500).json({ error: 'Failed to update builder' });
+      console.error("Error updating builder:", error);
+      res.status(500).json({ error: "Failed to update builder" });
     }
   });
 
-  // Get builder details for admin
-  app.get('/api/admin/builders/:builderId', requireAdminAuth, async (req: Request, res: Response) => {
+  app.get("/api/admin/builders/:builderId", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const builderId = parseInt(req.params.builderId);
-      const [builder] = await db.select()
-        .from(builders)
-        .where(eq(builders.id, builderId))
-        .limit(1);
-      
-      if (!builder) {
-        return res.status(404).json({ error: 'Builder not found' });
+      const { rows } = await pool.query(
+        `SELECT * FROM builders WHERE id = $1 LIMIT 1`,
+        [parseInt(req.params.builderId)]
+      );
+      if (!rows.length) {
+        return res.status(404).json({ error: "Builder not found" });
       }
-
-      res.json({ builder });
+      res.json({ builder: rows[0] });
     } catch (error) {
-      console.error('Error fetching builder details:', error);
-      res.status(500).json({ error: 'Failed to fetch builder details' });
+      console.error("Error fetching builder details:", error);
+      res.status(500).json({ error: "Failed to fetch builder details" });
     }
   });
 
-  // Delete builder (soft delete - set as inactive and disabled)
-  app.delete('/api/admin/builders/:builderId', requireAdminAuth, async (req: Request, res: Response) => {
+  app.delete("/api/admin/builders/:builderId", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const adminUser = req.adminUser!;
       const builderId = parseInt(req.params.builderId);
-      
-      await db.update(builders)
-        .set({
-          isActive: false,
-          isDisabled: true,
-          disabledReason: `Deleted by admin ${adminUser.email}`,
-          disabledAt: new Date(),
-          disabledBy: adminUser.id,
-          updatedAt: new Date(),
-        })
-        .where(eq(builders.id, builderId));
-      
-      // Log admin activity
-      await AdminAuthService.logActivity(
-        adminUser.id,
-        "delete_builder",
-        "builder",
-        builderId.toString(),
-        {},
-        req
+      await pool.query(
+        `UPDATE builders SET is_active = false, is_disabled = true,
+           disabled_reason = $1, disabled_at = NOW(), disabled_by = $2, updated_at = NOW()
+         WHERE id = $3`,
+        [`Deleted by admin ${req.adminUser!.email}`, req.adminUser!.id, builderId]
       );
-
+      await AdminAuthService.logActivity(
+        req.adminUser!.id, "delete_builder", "builder", builderId.toString(), {}, req
+      );
       res.json({ success: true });
     } catch (error) {
-      console.error('Error deleting builder:', error);
-      res.status(500).json({ error: 'Failed to delete builder' });
+      console.error("Error deleting builder:", error);
+      res.status(500).json({ error: "Failed to delete builder" });
     }
   });
 
   // ── Instagram approval queue ─────────────────────────────────────────────
 
-  // GET all posts by status (default: pending)
   app.get("/api/admin/instagram-queue", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const { pool } = await import("./db");
       const status = (req.query.status as string) ?? "pending";
       const { rows } = await pool.query(
         `SELECT p.*, b.business_name, b.location, b.instagram_url, b.id AS builder_id
@@ -719,10 +546,8 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // GET stats (counts per status)
   app.get("/api/admin/instagram-queue/stats", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const { pool } = await import("./db");
       const { rows } = await pool.query(
         `SELECT status, COUNT(*) AS count FROM instagram_feed_posts GROUP BY status`
       );
@@ -734,16 +559,13 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // POST approve
   app.post("/api/admin/instagram-queue/:id/approve", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const { pool } = await import("./db");
-      const adminUser = (req as any).adminUser;
       const { rows } = await pool.query(
         `UPDATE instagram_feed_posts
          SET status = 'approved', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2
          WHERE id = $3 RETURNING *`,
-        [adminUser?.email ?? "admin", req.body.notes ?? null, parseInt(req.params.id)]
+        [req.adminUser?.email ?? "admin", req.body.notes ?? null, parseInt(req.params.id)]
       );
       if (!rows.length) return res.status(404).json({ error: "Post not found" });
       res.json({ success: true, post: rows[0] });
@@ -752,16 +574,13 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // POST reject
   app.post("/api/admin/instagram-queue/:id/reject", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const { pool } = await import("./db");
-      const adminUser = (req as any).adminUser;
       const { rows } = await pool.query(
         `UPDATE instagram_feed_posts
          SET status = 'rejected', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2
          WHERE id = $3 RETURNING *`,
-        [adminUser?.email ?? "admin", req.body.notes ?? null, parseInt(req.params.id)]
+        [req.adminUser?.email ?? "admin", req.body.notes ?? null, parseInt(req.params.id)]
       );
       if (!rows.length) return res.status(404).json({ error: "Post not found" });
       res.json({ success: true, post: rows[0] });
@@ -770,14 +589,55 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
-  // DELETE a post entirely
   app.delete("/api/admin/instagram-queue/:id", requireAdminAuth, async (req: Request, res: Response) => {
     try {
-      const { pool } = await import("./db");
       await pool.query(`DELETE FROM instagram_feed_posts WHERE id = $1`, [parseInt(req.params.id)]);
       res.json({ success: true });
     } catch (e) {
       res.status(500).json({ error: "Failed to delete post" });
+    }
+  });
+
+  // ── Orders management ────────────────────────────────────────────────────
+
+  app.get("/api/admin/orders", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = (page - 1) * limit;
+      const { rows } = await pool.query(
+        `SELECT o.*, u.email AS buyer_email, b.business_name AS builder_name
+         FROM orders o
+         LEFT JOIN users u ON u.id = o.buyer_id
+         LEFT JOIN builders b ON b.id = o.builder_id
+         ORDER BY o.created_at DESC LIMIT $1 OFFSET $2`,
+        [limit, offset]
+      );
+      const { rows: countRows } = await pool.query(`SELECT COUNT(*) AS count FROM orders`);
+      res.json({ orders: rows, total: parseInt(countRows[0]?.count ?? "0") });
+    } catch (error) {
+      console.error("Error fetching orders for admin:", error);
+      res.status(500).json({ error: "Failed to fetch orders" });
+    }
+  });
+
+  // ── Users management ─────────────────────────────────────────────────────
+
+  app.get("/api/admin/users", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = (page - 1) * limit;
+      const { rows } = await pool.query(
+        `SELECT id, email, first_name, last_name, user_type, created_at
+         FROM users ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+        [limit, offset]
+      );
+      const { rows: countRows } = await pool.query(`SELECT COUNT(*) AS count FROM users`);
+      res.json({ users: rows, total: parseInt(countRows[0]?.count ?? "0") });
+    } catch (error) {
+      console.error("Error fetching users for admin:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
     }
   });
 }
