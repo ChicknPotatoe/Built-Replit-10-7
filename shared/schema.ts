@@ -1369,3 +1369,61 @@ export const instagramFeedPosts = pgTable("instagram_feed_posts", {
 export const insertInstagramFeedPostSchema = createInsertSchema(instagramFeedPosts).omit({ id: true, fetchedAt: true });
 export type InstagramFeedPost = typeof instagramFeedPosts.$inferSelect;
 export type InsertInstagramFeedPost = z.infer<typeof insertInstagramFeedPostSchema>;
+
+// ─── Pieces ───────────────────────────────────────────────────────────────────
+// A Piece is a first-class furniture entity. It may be born from a platform
+// Order, imported from a builder's pre-platform history, or created standalone.
+// Pieces form the Catalog and can be listed for resale in the Marketplace.
+export const pieces = pgTable("pieces", {
+  id: serial("id").primaryKey(),
+
+  // Core identity
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  category: varchar("category", { length: 100 }),        // tables | seating | storage | beds | outdoor | kitchen | office | other
+  materials: text("materials").array(),
+  dimensions: text("dimensions"),                         // e.g. "72\" W × 36\" D × 30\" H"
+  finish: varchar("finish", { length: 100 }),
+  primaryImageUrl: text("primary_image_url"),
+  imageUrls: text("image_urls").array(),
+
+  // Provenance — where did this piece come from?
+  source: varchar("source", { length: 50 }).notNull().default("standalone"),
+  // platform_order — created as part of a platform Order
+  // pre_platform    — built before the platform (imported from portfolio/history)
+  // standalone      — added to catalog directly (no order)
+
+  // Optional links
+  orderId: uuid("order_id").references(() => orders.id),            // set when born from an Order
+  builderId: integer("builder_id").references(() => builders.id),   // who built it
+  portfolioItemId: integer("portfolio_item_id").references(() => portfolioItems.id), // migrated portfolio item
+
+  // Ownership
+  ownerId: varchar("owner_id", { length: 255 }).references(() => users.id),         // current owner (buyer or builder)
+  originalPosterId: varchar("original_poster_id", { length: 255 }).references(() => users.id), // who added to catalog
+
+  // Catalog visibility
+  inCatalog: boolean("in_catalog").default(false),
+  catalogApproved: boolean("catalog_approved").default(false),
+
+  // Resale / marketplace
+  forSale: boolean("for_sale").default(false),
+  askingPrice: decimal("asking_price", { precision: 12, scale: 2 }),
+  condition: varchar("condition", { length: 50 }),                  // new | excellent | good | fair
+  marketplaceListingId: integer("marketplace_listing_id"),           // linked listing when actively for sale
+
+  // Location & build metadata
+  yearBuilt: integer("year_built"),
+  zipCode: varchar("zip_code", { length: 20 }),
+  location: varchar("location", { length: 255 }),
+  buildNotes: text("build_notes"),
+
+  // Lifecycle
+  status: varchar("status", { length: 50 }).default("active").notNull(), // active | sold | archived
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPieceSchema = createInsertSchema(pieces).omit({ id: true, createdAt: true, updatedAt: true });
+export type Piece = typeof pieces.$inferSelect;
+export type InsertPiece = z.infer<typeof insertPieceSchema>;

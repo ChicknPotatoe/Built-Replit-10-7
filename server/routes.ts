@@ -57,6 +57,16 @@ const upload = multer({
   }
 });
 
+// snake_case → camelCase for raw pool query rows
+function toCamel(row: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(row)) {
+    const camel = k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+    out[camel] = v;
+  }
+  return out;
+}
+
 // Configure multer for audio uploads
 const audioUpload = multer({
   storage: multer.memoryStorage(),
@@ -6416,6 +6426,338 @@ Only include items with similarity scores above 50. Sort by similarity descendin
 
   // Instagram feed routes (builder opt-in, OAuth, sync, public feed)
   setupInstagramRoutes(app);
+
+  // ─── Pieces API ────────────────────────────────────────────────────────────
+
+  // List pieces — public catalog or filtered by owner/builder
+  app.get("/api/pieces", async (req: any, res) => {
+    try {
+      const { category, source, forSale, builderId, ownerId, catalogOnly, limit = "50", offset = "0" } = req.query;
+      let query = `
+        SELECT p.*,
+               b.business_name AS builder_name,
+               b.profile_image_url AS builder_image,
+               u.name AS owner_name,
+               o.title AS order_title
+        FROM pieces p
+        LEFT JOIN builders b ON b.id = p.builder_id
+        LEFT JOIN users u ON u.id = p.owner_id
+        LEFT JOIN orders o ON o.id = p.order_id
+        WHERE p.status != 'archived'
+      `;
+      const params: any[] = [];
+      let idx = 1;
+
+      if (category) { query += ` AND p.category = $${idx++}`; params.push(category); }
+      if (source)   { query += ` AND p.source = $${idx++}`;   params.push(source); }
+      if (forSale === "true") { query += ` AND p.for_sale = true`; }
+      if (builderId) { query += ` AND p.builder_id = $${idx++}`; params.push(parseInt(builderId as string)); }
+      if (ownerId)   { query += ` AND p.owner_id = $${idx++}`;   params.push(ownerId); }
+      if (catalogOnly === "true") { query += ` AND p.in_catalog = true AND p.catalog_approved = true`; }
+
+      query += ` ORDER BY p.created_at DESC LIMIT $${idx++} OFFSET $${idx++}`;
+      params.push(parseInt(limit as string), parseInt(offset as string));
+
+      const { rows } = await pool.query(query, params);
+      res.json(rows.map(r => toCamel(r)));
+    } catch (err) {
+      console.error("GET /api/pieces error:", err);
+      res.status(500).json({ error: "Failed to fetch pieces" });
+    }
+  });
+
+  // Get single piece
+  app.get("/api/pieces/:id", async (req, res) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT p.*,
+               b.business_name AS builder_name, b.profile_image_url AS builder_image,
+               b.city AS builder_city, b.state AS builder_state,
+               u.name AS owner_name,
+               o.title AS order_title, o.status AS order_status
+        FROM pieces p
+        LEFT JOIN builders b ON b.id = p.builder_id
+        LEFT JOIN users u ON u.id = p.owner_id
+        LEFT JOIN orders o ON o.id = p.order_id
+        WHERE p.id = $1
+      `, [req.params.id]);
+      if (!rows.length) return res.status(404).json({ error: "Piece not found" });
+      res.json(toCamel(rows[0]));
+    } catch (err) {
+      console.error("GET /api/pieces/:id error:", err);
+      res.status(500).json({ error: "Failed to fetch piece" });
+    }
+  });
+
+  // Create a piece (authenticated)
+  app.post("/api/pieces", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.userId;
+      const {
+        title, description, category, materials, dimensions, finish,
+        primaryImageUrl, imageUrls, source = "standalone",
+        orderId, builderId, portfolioItemId,
+        ownerId, inCatalog, yearBuilt, zipCode, location, buildNotes,
+        condition, askingPrice, forSale
+      } = req.body;
+
+      if (!title) return res.status(400).json({ error: "title is required" });
+
+      const { rows } = await pool.query(`
+        INSERT INTO pieces (
+          title, description, category, materials, dimensions, finish,
+          primary_image_url, image_urls, source,
+          order_id, builder_id, portfolio_item_id,
+          owner_id, original_poster_id,
+          in_catalog, for_sale, asking_price, condition,
+          year_built, zip_code, location, build_notes,
+          status, created_at, updated_at
+        ) VALUES (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,
+          'active', NOW(), NOW()
+        ) RETURNING *
+      `, [
+        title, description || null, category || null,
+        materials ? `{${(materials as string[]).join(",")}}` : null,
+        dimensions || null, finish || null,
+        primaryImageUrl || null,
+        imageUrls ? `{${(imageUrls as string[]).join(",")}}` : null,
+        source,
+        orderId || null, builderId ? parseInt(builderId) : null,
+        portfolioItemId ? parseInt(portfolioItemId) : null,
+        ownerId || userId, userId,
+        inCatalog === true || inCatalog === "true",
+        forSale === true || forSale === "true",
+        askingPrice ? parseFloat(askingPrice) : null,
+        condition || null,
+        yearBuilt ? parseInt(yearBuilt) : null,
+        zipCode || null, location || null, buildNotes || null
+      ]);
+      res.status(201).json(toCamel(rows[0]));
+    } catch (err) {
+      console.error("POST /api/pieces error:", err);
+      res.status(500).json({ error: "Failed to create piece" });
+    }
+  });
+
+  // Update a piece
+  app.put("/api/pieces/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.userId;
+      const pieceId = parseInt(req.params.id);
+      // Verify ownership or admin
+      const { rows: existing } = await pool.query(
+        "SELECT owner_id, original_poster_id FROM pieces WHERE id = $1", [pieceId]
+      );
+      if (!existing.length) return res.status(404).json({ error: "Piece not found" });
+      const piece = existing[0];
+      if (piece.owner_id !== userId && piece.original_poster_id !== userId) {
+        return res.status(403).json({ error: "Not authorized to edit this piece" });
+      }
+
+      const fields = [
+        "title","description","category","dimensions","finish",
+        "primary_image_url","source","builder_id","in_catalog",
+        "catalog_approved","for_sale","asking_price","condition",
+        "year_built","zip_code","location","build_notes","status"
+      ];
+      const body = req.body;
+      const setClauses: string[] = [];
+      const params: any[] = [];
+      let idx = 1;
+
+      const colMap: Record<string,string> = {
+        primaryImageUrl: "primary_image_url", builderId: "builder_id",
+        inCatalog: "in_catalog", catalogApproved: "catalog_approved",
+        forSale: "for_sale", askingPrice: "asking_price",
+        yearBuilt: "year_built", zipCode: "zip_code", buildNotes: "build_notes"
+      };
+
+      for (const key of Object.keys(body)) {
+        const col = colMap[key] || key;
+        setClauses.push(`${col} = $${idx++}`);
+        params.push(body[key]);
+      }
+      if (!setClauses.length) return res.status(400).json({ error: "No fields to update" });
+      setClauses.push(`updated_at = NOW()`);
+      params.push(pieceId);
+
+      const { rows } = await pool.query(
+        `UPDATE pieces SET ${setClauses.join(", ")} WHERE id = $${idx} RETURNING *`,
+        params
+      );
+      res.json(toCamel(rows[0]));
+    } catch (err) {
+      console.error("PUT /api/pieces/:id error:", err);
+      res.status(500).json({ error: "Failed to update piece" });
+    }
+  });
+
+  // List a piece for sale — creates/links a marketplace listing
+  app.post("/api/pieces/:id/list-for-sale", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.userId;
+      const pieceId = parseInt(req.params.id);
+      const { askingPrice, condition, zipCode, deliveryMethod = "pickup", description } = req.body;
+
+      const { rows: existing } = await pool.query(
+        "SELECT * FROM pieces WHERE id = $1", [pieceId]
+      );
+      if (!existing.length) return res.status(404).json({ error: "Piece not found" });
+      const piece = existing[0];
+      if (piece.owner_id !== userId && piece.original_poster_id !== userId) {
+        return res.status(403).json({ error: "Only the owner can list this piece for sale" });
+      }
+
+      // Create marketplace listing linked to this piece
+      const { rows: listing } = await pool.query(`
+        INSERT INTO marketplace_listings (
+          seller_id, builder_id, order_id, piece_id,
+          title, description, category,
+          asking_price, condition, dimensions, materials,
+          zip_code, delivery_method, images, status,
+          created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'active',NOW(),NOW())
+        RETURNING *
+      `, [
+        userId,
+        piece.builder_id,
+        piece.order_id,
+        pieceId,
+        piece.title,
+        description || piece.description,
+        piece.category || "other",
+        parseFloat(askingPrice),
+        condition || piece.condition || "good",
+        piece.dimensions,
+        piece.materials ? piece.materials.join(", ") : null,
+        zipCode || piece.zip_code,
+        deliveryMethod,
+        piece.image_urls || (piece.primary_image_url ? [piece.primary_image_url] : [])
+      ]);
+
+      // Update piece to reflect it's for sale
+      await pool.query(`
+        UPDATE pieces SET for_sale = true, asking_price = $1, condition = $2,
+        marketplace_listing_id = $3, updated_at = NOW() WHERE id = $4
+      `, [parseFloat(askingPrice), condition || "good", listing[0].id, pieceId]);
+
+      res.status(201).json({
+        piece: toCamel(existing[0]),
+        listing: toCamel(listing[0])
+      });
+    } catch (err) {
+      console.error("POST /api/pieces/:id/list-for-sale error:", err);
+      res.status(500).json({ error: "Failed to list piece for sale" });
+    }
+  });
+
+  // Promote a completed order to a Piece
+  app.post("/api/orders/:orderId/promote-to-piece", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.userId;
+      const { orderId } = req.params;
+      const { inCatalog = false, buildNotes } = req.body;
+
+      const { rows: orderRows } = await pool.query(`
+        SELECT o.*, b.id AS builder_id_int FROM orders o
+        LEFT JOIN builders b ON b.id = o.builder_id
+        WHERE o.id = $1
+      `, [orderId]);
+      if (!orderRows.length) return res.status(404).json({ error: "Order not found" });
+      const order = orderRows[0];
+      if (order.buyer_id !== userId) {
+        return res.status(403).json({ error: "Only the buyer can promote this order" });
+      }
+
+      // Check if piece already exists for this order
+      const { rows: dup } = await pool.query("SELECT id FROM pieces WHERE order_id = $1", [orderId]);
+      if (dup.length) return res.status(409).json({ error: "A piece already exists for this order", pieceId: dup[0].id });
+
+      const { rows } = await pool.query(`
+        INSERT INTO pieces (
+          title, description, category, materials, dimensions,
+          primary_image_url, image_urls,
+          source, order_id, builder_id, owner_id, original_poster_id,
+          in_catalog, year_built, build_notes, status, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,'platform_order',$8,$9,$10,$10,$11,
+                  EXTRACT(YEAR FROM NOW()),$12,'active',NOW(),NOW())
+        RETURNING *
+      `, [
+        order.title, order.description, order.category,
+        order.materials,
+        order.dimensions,
+        order.image_urls?.[0] || null,
+        order.image_urls || null,
+        orderId,
+        order.builder_id,
+        userId,
+        inCatalog === true || inCatalog === "true",
+        buildNotes || null
+      ]);
+      res.status(201).json(toCamel(rows[0]));
+    } catch (err) {
+      console.error("POST /api/orders/:orderId/promote-to-piece error:", err);
+      res.status(500).json({ error: "Failed to promote order to piece" });
+    }
+  });
+
+  // Get pieces for the logged-in user (my pieces)
+  app.get("/api/my/pieces", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.userId;
+      const { rows } = await pool.query(`
+        SELECT p.*,
+               b.business_name AS builder_name,
+               b.profile_image_url AS builder_image
+        FROM pieces p
+        LEFT JOIN builders b ON b.id = p.builder_id
+        WHERE (p.owner_id = $1 OR p.original_poster_id = $1) AND p.status != 'archived'
+        ORDER BY p.created_at DESC
+      `, [userId]);
+      res.json(rows.map(r => toCamel(r)));
+    } catch (err) {
+      console.error("GET /api/my/pieces error:", err);
+      res.status(500).json({ error: "Failed to fetch your pieces" });
+    }
+  });
+
+  // Admin: get all pieces
+  app.get("/api/admin/pieces", async (req: any, res) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT p.*,
+               b.business_name AS builder_name,
+               u.name AS owner_name,
+               u.email AS owner_email
+        FROM pieces p
+        LEFT JOIN builders b ON b.id = p.builder_id
+        LEFT JOIN users u ON u.id = p.owner_id
+        ORDER BY p.created_at DESC
+        LIMIT 200
+      `);
+      res.json(rows.map(r => toCamel(r)));
+    } catch (err) {
+      console.error("GET /api/admin/pieces error:", err);
+      res.status(500).json({ error: "Failed to fetch pieces" });
+    }
+  });
+
+  // Admin: approve/reject catalog entry
+  app.put("/api/admin/pieces/:id/catalog", async (req: any, res) => {
+    try {
+      const { approved } = req.body;
+      const { rows } = await pool.query(`
+        UPDATE pieces SET catalog_approved = $1, in_catalog = $2, updated_at = NOW()
+        WHERE id = $3 RETURNING *
+      `, [approved, approved, req.params.id]);
+      if (!rows.length) return res.status(404).json({ error: "Piece not found" });
+      res.json(toCamel(rows[0]));
+    } catch (err) {
+      console.error("PUT /api/admin/pieces/:id/catalog error:", err);
+      res.status(500).json({ error: "Failed to update catalog status" });
+    }
+  });
 
   const httpServer = createServer(app);
   
