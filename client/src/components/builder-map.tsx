@@ -650,14 +650,15 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
             return withinRadius && matchesMaturity && matchesCity;
           });
           const listedCount = inArea.filter(b => b.listed && (b.verified || b.status === 'verified')).length;
-          const previewCount = inArea.length - listedCount;
+          const verifiedNotListed = inArea.filter(b => (b.verified || b.status === 'verified') && !b.listed).length;
+          const previewCount = verifiedNotListed;
           return (
             <span className="text-muted-foreground">
               {listedCount > 0
                 ? <><span className="font-medium text-primary">{listedCount} available</span> · </>
                 : null}
               {previewCount > 0
-                ? <span>{previewCount} on map (not yet listed)</span>
+                ? <span>{previewCount} verified (not yet listed)</span>
                 : null}
               {listedCount === 0 && previewCount === 0
                 ? 'No builders in this area'

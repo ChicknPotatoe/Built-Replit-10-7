@@ -42,6 +42,9 @@ import {
   Globe,
   FileText,
   Star,
+  Phone,
+  UserCheck,
+  AlertCircle,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -74,6 +77,11 @@ interface Builder {
   businessAddress?: string;
   createdAt: string;
   updatedAt?: string;
+  adminContactedAt?: string;
+  optedIn?: boolean;
+  optedInAt?: string;
+  builderMessagedAt?: string;
+  sourceStatus?: string;
 }
 
 interface BuilderDetail {
@@ -105,6 +113,24 @@ interface BuilderDetail {
     activeOrders: number;
     totalRevenue: number;
   };
+  changeLog?: {
+    id: number;
+    changedAt: string;
+    changedByType: string;
+    changedById: string;
+    fieldName: string;
+    oldValue: string | null;
+    newValue: string | null;
+  }[];
+  pendingChanges?: {
+    id: number;
+    fieldName: string;
+    currentValue: string | null;
+    proposedValue: string | null;
+    submittedAt: string;
+    status: string;
+    reviewNotes?: string;
+  }[];
 }
 
 interface NewBuilderForm {
@@ -145,16 +171,106 @@ function fmtDate(d: string | null | undefined) {
   return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+interface PendingChange {
+  id: number;
+  fieldName: string;
+  currentValue: string | null;
+  proposedValue: string | null;
+  submittedAt: string;
+  status: string;
+  reviewNotes?: string;
+}
+
+interface GlobalPendingChange extends PendingChange {
+  builderId: number;
+  businessName: string;
+  location: string;
+}
+
+function PendingChangeCard({ change, builderId, detailQueryKey }: { change: PendingChange; builderId: number; detailQueryKey?: any[] }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const approveMutation = useMutation({
+    mutationFn: () => apiRequest('POST', `/api/admin/builder-pending-changes/${change.id}/approve`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builder-pending-changes'] });
+      if (detailQueryKey) queryClient.invalidateQueries({ queryKey: detailQueryKey });
+      toast({ title: "Change approved and applied" });
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: () => apiRequest('POST', `/api/admin/builder-pending-changes/${change.id}/reject`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builder-pending-changes'] });
+      if (detailQueryKey) queryClient.invalidateQueries({ queryKey: detailQueryKey });
+      toast({ title: "Change rejected" });
+    },
+  });
+
+  return (
+    <div className="border rounded-lg p-4 bg-white text-sm space-y-2">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <span className="font-medium text-gray-800 capitalize">{change.fieldName.replace(/_/g, " ")}</span>
+          <span className="ml-2 text-[10px] text-gray-400">{fmtDate(change.submittedAt)}</span>
+        </div>
+        <div className="flex gap-1.5 flex-shrink-0">
+          <Button size="sm" variant="outline" className="h-7 text-xs border-green-300 text-green-700 hover:bg-green-50"
+            onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending || rejectMutation.isPending}>
+            <CheckCircle className="h-3 w-3 mr-1" />Approve
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs border-red-300 text-red-700 hover:bg-red-50"
+            onClick={() => rejectMutation.mutate()} disabled={approveMutation.isPending || rejectMutation.isPending}>
+            <XCircle className="h-3 w-3 mr-1" />Reject
+          </Button>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        <span className="text-gray-500">Current:</span>
+        <span className="bg-gray-100 px-2 py-0.5 rounded text-gray-700 max-w-[200px] truncate">{change.currentValue ?? "—"}</span>
+        <span className="text-gray-400">→</span>
+        <span className="text-gray-500">Proposed:</span>
+        <span className="bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-amber-800 max-w-[200px] truncate">{change.proposedValue ?? "—"}</span>
+      </div>
+    </div>
+  );
+}
+
 function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number | null; open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
   const { data, isLoading } = useQuery<BuilderDetail>({
     queryKey: ['/api/admin/builders', builderId],
     enabled: open && builderId !== null,
+  });
+
+  const contactMutation = useMutation({
+    mutationFn: () => apiRequest('POST', `/api/admin/builders/${builderId}/mark-contacted`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders', builderId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+      toast({ title: "Marked as contacted" });
+    },
+  });
+
+  const optInMutation = useMutation({
+    mutationFn: (optedIn: boolean) => apiRequest('POST', `/api/admin/builders/${builderId}/mark-opted-in`, { optedIn }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders', builderId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+      toast({ title: "Opt-in status updated" });
+    },
   });
 
   const b = data?.builder;
   const stats = data?.stats;
   const orders = data?.orders ?? [];
   const quotes = data?.quotes ?? [];
+  const changeLog = data?.changeLog ?? [];
+  const pendingChanges = data?.pendingChanges ?? [];
 
   return (
     <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
@@ -179,16 +295,38 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
                       {b.verified ? <><CheckCircle className="h-3 w-3 mr-1" />Verified</> : <><XCircle className="h-3 w-3 mr-1" />Unverified</>}
                     </Badge>
                     <Badge className="bg-gray-700 text-white">{b.maturity}</Badge>
+                    {b.optedIn && <Badge className="bg-teal-600 text-white">Opted In</Badge>}
+                    {b.adminContactedAt && <Badge className="bg-blue-600 text-white">Contacted</Badge>}
                     {b.isDisabled && <Badge className="bg-red-600 text-white">Disabled</Badge>}
                     {!b.isActive && <Badge className="bg-orange-600 text-white">Inactive</Badge>}
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 items-end">
                   <a href={`/builder/${b.id}`} target="_blank" rel="noopener noreferrer">
                     <Button variant="outline" size="sm" className="text-white border-gray-600 hover:bg-gray-700 bg-transparent">
                       <ExternalLink className="h-3.5 w-3.5 mr-1" />Profile
                     </Button>
                   </a>
+                  <div className="flex gap-1.5">
+                    <Button
+                      variant="outline" size="sm"
+                      className={`text-xs border-gray-600 hover:bg-gray-700 bg-transparent ${b.adminContactedAt ? "text-blue-300" : "text-white"}`}
+                      onClick={() => contactMutation.mutate()}
+                      disabled={contactMutation.isPending}
+                    >
+                      <Phone className="h-3 w-3 mr-1" />
+                      {b.adminContactedAt ? "Re-contact" : "Mark Contacted"}
+                    </Button>
+                    <Button
+                      variant="outline" size="sm"
+                      className={`text-xs border-gray-600 hover:bg-gray-700 bg-transparent ${b.optedIn ? "text-teal-300" : "text-white"}`}
+                      onClick={() => optInMutation.mutate(!b.optedIn)}
+                      disabled={optInMutation.isPending}
+                    >
+                      <UserCheck className="h-3 w-3 mr-1" />
+                      {b.optedIn ? "Remove Opt-in" : "Mark Opted In"}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -214,10 +352,18 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
             </div>
 
             <Tabs defaultValue="overview" className="flex flex-col">
-              <TabsList className="mx-6 mt-4 w-auto justify-start">
+              <TabsList className="mx-6 mt-4 w-auto justify-start flex-wrap gap-y-1">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="tracking">Tracking</TabsTrigger>
                 <TabsTrigger value="orders">Orders ({orders.length})</TabsTrigger>
                 <TabsTrigger value="quotes">Quotes ({quotes.length})</TabsTrigger>
+                <TabsTrigger value="activity">Activity ({changeLog.length})</TabsTrigger>
+                {pendingChanges.length > 0 && (
+                  <TabsTrigger value="pending" className="relative">
+                    Pending
+                    <span className="ml-1.5 inline-flex items-center justify-center w-4 h-4 text-[10px] font-bold bg-amber-500 text-white rounded-full">{pendingChanges.length}</span>
+                  </TabsTrigger>
+                )}
               </TabsList>
 
               {/* Overview tab */}
@@ -313,6 +459,72 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
                 )}
               </TabsContent>
 
+              {/* Tracking tab */}
+              <TabsContent value="tracking" className="px-6 pb-8 space-y-4 mt-4">
+                <div className="bg-gray-50 rounded-xl border divide-y text-sm">
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <span className="text-gray-500 font-medium">Record added</span>
+                    <span className="text-gray-900">{fmtDate(b.createdAt)}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <span className="text-gray-500 font-medium">Source status</span>
+                    <span className="text-gray-900">{b.sourceStatus ?? "—"}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <span className="text-gray-500 font-medium">Admin contacted</span>
+                    <span className={b.adminContactedAt ? "text-blue-700 font-medium" : "text-gray-400"}>
+                      {b.adminContactedAt ? fmtDate(b.adminContactedAt) : "Not yet"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <span className="text-gray-500 font-medium">Opted in</span>
+                    <span className={b.optedIn ? "text-teal-700 font-medium" : "text-gray-400"}>
+                      {b.optedIn ? `Yes${b.optedInAt ? ` · ${fmtDate(b.optedInAt)}` : ""}` : "No"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <span className="text-gray-500 font-medium">Builder messaged</span>
+                    <span className={b.builderMessagedAt ? "text-purple-700 font-medium" : "text-gray-400"}>
+                      {b.builderMessagedAt ? fmtDate(b.builderMessagedAt) : "Not yet"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <span className="text-gray-500 font-medium">Listed on platform</span>
+                    <span className={b.listed ? "text-green-700 font-medium" : "text-gray-400"}>
+                      {b.listed ? "Yes" : "No"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+                  <p className="font-semibold mb-1">About "Verified" builders</p>
+                  <p className="text-xs leading-relaxed">
+                    The 84 builders with "Verified" source status came from imported records where <code className="bg-amber-100 px-1 rounded">source_status</code> was <em>Verified</em> or <em>Confirmed</em>. This means they were pre-qualified in the original dataset, not admin-verified through this platform. They show on the map as "not yet listed" until they opt in and are promoted to listed status.
+                  </p>
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline" size="sm"
+                    className={`text-xs ${b.adminContactedAt ? "border-blue-300 text-blue-700" : ""}`}
+                    onClick={() => contactMutation.mutate()}
+                    disabled={contactMutation.isPending}
+                  >
+                    <Phone className="h-3 w-3 mr-1" />
+                    {b.adminContactedAt ? "Update Contact Date" : "Mark Contacted"}
+                  </Button>
+                  <Button
+                    variant="outline" size="sm"
+                    className={`text-xs ${b.optedIn ? "border-teal-300 text-teal-700" : ""}`}
+                    onClick={() => optInMutation.mutate(!b.optedIn)}
+                    disabled={optInMutation.isPending}
+                  >
+                    <UserCheck className="h-3 w-3 mr-1" />
+                    {b.optedIn ? "Remove Opt-in" : "Mark Opted In"}
+                  </Button>
+                </div>
+              </TabsContent>
+
               {/* Orders tab */}
               <TabsContent value="orders" className="px-6 pb-8 mt-4">
                 {orders.length === 0 ? (
@@ -376,6 +588,47 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
                   </div>
                 )}
               </TabsContent>
+
+              {/* Activity / change log tab */}
+              <TabsContent value="activity" className="px-6 pb-8 mt-4">
+                {changeLog.length === 0 ? (
+                  <div className="text-center py-12 text-gray-400">
+                    <Clock className="h-10 w-10 mx-auto mb-3 opacity-40" />
+                    <p className="text-sm">No changes recorded yet.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {changeLog.map((entry) => (
+                      <div key={entry.id} className="border rounded-lg px-4 py-3 bg-white text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1">
+                            <span className="font-medium text-gray-800">{entry.fieldName.replace(/_/g, " ")}</span>
+                            <span className="text-gray-400 mx-1.5">·</span>
+                            <span className="text-gray-500">by {entry.changedByType === 'admin' ? `admin (${entry.changedById})` : 'builder'}</span>
+                          </div>
+                          <span className="text-[11px] text-gray-400 flex-shrink-0">{fmtDate(entry.changedAt)}</span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1.5 text-xs">
+                          {entry.oldValue !== null && (
+                            <span className="bg-red-50 text-red-700 px-2 py-0.5 rounded line-through">{entry.oldValue}</span>
+                          )}
+                          {entry.oldValue !== null && <span className="text-gray-400">→</span>}
+                          <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded">{entry.newValue ?? "—"}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* Pending changes tab */}
+              {pendingChanges.length > 0 && (
+                <TabsContent value="pending" className="px-6 pb-8 mt-4 space-y-3">
+                  {pendingChanges.map((pc) => (
+                    <PendingChangeCard key={pc.id} change={pc} builderId={builderId!} detailQueryKey={['/api/admin/builders', builderId]} />
+                  ))}
+                </TabsContent>
+              )}
             </Tabs>
           </>
         )}
@@ -412,7 +665,13 @@ export default function AdminBuilders() {
     refetchInterval: 30000,
   });
 
+  const { data: pendingChangesData } = useQuery({
+    queryKey: ['/api/admin/builder-pending-changes'],
+    refetchInterval: 60000,
+  });
+
   const builders: Builder[] = (buildersData as any)?.builders || [];
+  const globalPendingChanges: GlobalPendingChange[] = (pendingChangesData as any)?.changes || [];
 
   // Derive status counts from live data
   const statusCounts = builders.reduce<Record<string, number>>((acc, b) => {
@@ -617,7 +876,7 @@ export default function AdminBuilders() {
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total</CardTitle>
@@ -637,16 +896,39 @@ export default function AdminBuilders() {
                 <CardTitle className="text-sm font-medium">Verified</CardTitle>
                 <CheckCircle className="h-4 w-4 text-green-600" />
               </CardHeader>
-              <CardContent><div className="text-2xl font-bold text-green-600">{builders.filter(b => b.verified).length}</div></CardContent>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600">{builders.filter(b => b.verified).length}</div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">from seed data</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Opted In</CardTitle>
+                <UserCheck className="h-4 w-4 text-indigo-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-indigo-600">{builders.filter(b => b.optedIn).length}</div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">confirmed active</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Contacted</CardTitle>
+                <Phone className="h-4 w-4 text-blue-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-blue-600">{builders.filter(b => b.adminContactedAt).length}</div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">admin reached out</p>
+              </CardContent>
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Accepting</CardTitle>
-                <Eye className="h-4 w-4 text-blue-600" />
+                <Eye className="h-4 w-4 text-emerald-600" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-blue-600">{builders.filter(b => b.listed && !b.isDisabled).length}</div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">listed &amp; not disabled</p>
+                <div className="text-2xl font-bold text-emerald-600">{builders.filter(b => b.listed && !b.isDisabled).length}</div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">listed &amp; active</p>
               </CardContent>
             </Card>
             <Card>
@@ -657,6 +939,52 @@ export default function AdminBuilders() {
               <CardContent><div className="text-2xl font-bold text-red-600">{builders.filter(b => b.isDisabled).length}</div></CardContent>
             </Card>
           </div>
+
+          {/* Pending builder changes alert */}
+          {globalPendingChanges.length > 0 && (
+            <div className="mb-6 border border-amber-300 bg-amber-50 rounded-xl p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <AlertCircle className="h-4 w-4 text-amber-600" />
+                <h3 className="text-sm font-semibold text-amber-800">
+                  {globalPendingChanges.length} Pending Builder Change{globalPendingChanges.length !== 1 ? "s" : ""}
+                </h3>
+                <span className="text-xs text-amber-600">— builder-submitted profile edits awaiting review</span>
+              </div>
+              <div className="space-y-2">
+                {globalPendingChanges.map((pc) => (
+                  <div key={pc.id} className="flex items-center gap-3 text-sm bg-white border border-amber-200 rounded-lg px-4 py-2.5">
+                    <div className="flex-1 min-w-0">
+                      <span className="font-medium text-gray-800">{pc.businessName}</span>
+                      <span className="text-gray-400 mx-1.5">·</span>
+                      <span className="text-gray-500 capitalize">{pc.fieldName.replace(/_/g, " ")}</span>
+                      <span className="text-gray-400 mx-1.5">→</span>
+                      <span className="text-amber-800 truncate max-w-[200px] inline-block align-bottom">{pc.proposedValue}</span>
+                    </div>
+                    <div className="flex gap-1.5 flex-shrink-0">
+                      <Button size="sm" variant="outline" className="h-7 text-xs border-green-300 text-green-700 hover:bg-green-50"
+                        onClick={() => {
+                          apiRequest('POST', `/api/admin/builder-pending-changes/${pc.id}/approve`, {}).then(() => {
+                            queryClient.invalidateQueries({ queryKey: ['/api/admin/builder-pending-changes'] });
+                            toast({ title: "Change approved" });
+                          });
+                        }}>
+                        <CheckCircle className="h-3 w-3 mr-1" />Approve
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-xs border-red-300 text-red-700 hover:bg-red-50"
+                        onClick={() => {
+                          apiRequest('POST', `/api/admin/builder-pending-changes/${pc.id}/reject`, {}).then(() => {
+                            queryClient.invalidateQueries({ queryKey: ['/api/admin/builder-pending-changes'] });
+                            toast({ title: "Change rejected" });
+                          });
+                        }}>
+                        <XCircle className="h-3 w-3 mr-1" />Reject
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Status filter cards */}
           <div className="mb-6">

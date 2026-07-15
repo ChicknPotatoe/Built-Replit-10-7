@@ -441,6 +441,10 @@ export function setupAdminRoutes(app: Express) {
         businessAddress: r.business_address,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
+        adminContactedAt: r.admin_contacted_at,
+        optedIn: r.opted_in,
+        optedInAt: r.opted_in_at,
+        builderMessagedAt: r.builder_messaged_at,
       }));
       res.json({ builders });
     } catch (error) {
@@ -497,6 +501,9 @@ export function setupAdminRoutes(app: Express) {
         disabledReason: "disabled_reason", disabledAt: "disabled_at",
         disabledBy: "disabled_by", status: "status", adminNotes: "admin_notes",
         maturity: "maturity", zipCode: "zip_code",
+        adminContactedAt: "admin_contacted_at",
+        optedIn: "opted_in", optedInAt: "opted_in_at",
+        builderMessagedAt: "builder_messaged_at",
       };
 
       if (updates.isDisabled === true) {
@@ -578,6 +585,11 @@ export function setupAdminRoutes(app: Express) {
         businessAddress: r.business_address,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
+        adminContactedAt: r.admin_contacted_at,
+        optedIn: r.opted_in,
+        optedInAt: r.opted_in_at,
+        builderMessagedAt: r.builder_messaged_at,
+        sourceStatus: r.source_status,
       };
 
       // Orders associated with this builder
@@ -632,7 +644,40 @@ export function setupAdminRoutes(app: Express) {
         ['in_progress', 'deposit_pending', 'quoted', 'ready_to_ship'].includes(o.status)
       ).length;
 
-      res.json({ builder, orders, quotes, stats: { totalOrders, completedOrders, activeOrders, totalRevenue } });
+      // Change log for this builder
+      const { rows: logRows } = await pool.query(
+        `SELECT id, changed_at, changed_by_type, changed_by_id, field_name, old_value, new_value
+         FROM builder_change_log WHERE builder_id = $1 ORDER BY changed_at DESC LIMIT 100`,
+        [builderId]
+      );
+      const changeLog = logRows.map((l: any) => ({
+        id: l.id,
+        changedAt: l.changed_at,
+        changedByType: l.changed_by_type,
+        changedById: l.changed_by_id,
+        fieldName: l.field_name,
+        oldValue: l.old_value,
+        newValue: l.new_value,
+      }));
+
+      // Pending changes for this builder
+      const { rows: pendingRows } = await pool.query(
+        `SELECT * FROM builder_pending_changes WHERE builder_id = $1 ORDER BY submitted_at DESC`,
+        [builderId]
+      );
+      const pendingChanges = pendingRows.map((p: any) => ({
+        id: p.id,
+        fieldName: p.field_name,
+        currentValue: p.current_value,
+        proposedValue: p.proposed_value,
+        submittedAt: p.submitted_at,
+        reviewedAt: p.reviewed_at,
+        reviewedBy: p.reviewed_by,
+        status: p.status,
+        reviewNotes: p.review_notes,
+      }));
+
+      res.json({ builder, orders, quotes, stats: { totalOrders, completedOrders, activeOrders, totalRevenue }, changeLog, pendingChanges });
     } catch (error) {
       console.error("Error fetching builder details:", error);
       res.status(500).json({ error: "Failed to fetch builder details" });
@@ -655,6 +700,127 @@ export function setupAdminRoutes(app: Express) {
     } catch (error) {
       console.error("Error deleting builder:", error);
       res.status(500).json({ error: "Failed to delete builder" });
+    }
+  });
+
+  // ── Builder contact / opt-in tracking ────────────────────────────────────
+
+  app.post("/api/admin/builders/:builderId/mark-contacted", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      const { rows } = await pool.query(
+        `UPDATE builders SET admin_contacted_at = NOW(), updated_at = NOW()
+         WHERE id = $1 RETURNING admin_contacted_at`,
+        [builderId]
+      );
+      if (!rows.length) return res.status(404).json({ error: "Builder not found" });
+      await pool.query(
+        `INSERT INTO builder_change_log (builder_id, changed_by_type, changed_by_id, field_name, old_value, new_value)
+         VALUES ($1, 'admin', $2, 'admin_contacted_at', NULL, $3)`,
+        [builderId, req.adminUser!.email, rows[0].admin_contacted_at]
+      );
+      res.json({ success: true, adminContactedAt: rows[0].admin_contacted_at });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark contacted" });
+    }
+  });
+
+  app.post("/api/admin/builders/:builderId/mark-opted-in", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      const { optedIn } = req.body;
+      const now = optedIn ? 'NOW()' : 'NULL';
+      const { rows } = await pool.query(
+        `UPDATE builders SET opted_in = $1, opted_in_at = ${now}, updated_at = NOW()
+         WHERE id = $2 RETURNING opted_in, opted_in_at`,
+        [!!optedIn, builderId]
+      );
+      if (!rows.length) return res.status(404).json({ error: "Builder not found" });
+      await pool.query(
+        `INSERT INTO builder_change_log (builder_id, changed_by_type, changed_by_id, field_name, old_value, new_value)
+         VALUES ($1, 'admin', $2, 'opted_in', NULL, $3)`,
+        [builderId, req.adminUser!.email, String(!!optedIn)]
+      );
+      res.json({ success: true, optedIn: rows[0].opted_in, optedInAt: rows[0].opted_in_at });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update opt-in" });
+    }
+  });
+
+  // ── Pending builder changes ───────────────────────────────────────────────
+
+  app.get("/api/admin/builder-pending-changes", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT pc.*, b.business_name, b.location
+         FROM builder_pending_changes pc
+         JOIN builders b ON b.id = pc.builder_id
+         WHERE pc.status = 'pending'
+         ORDER BY pc.submitted_at ASC`
+      );
+      const changes = rows.map((p: any) => ({
+        id: p.id,
+        builderId: p.builder_id,
+        businessName: p.business_name,
+        location: p.location,
+        fieldName: p.field_name,
+        currentValue: p.current_value,
+        proposedValue: p.proposed_value,
+        submittedAt: p.submitted_at,
+        status: p.status,
+      }));
+      res.json({ changes });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending changes" });
+    }
+  });
+
+  app.post("/api/admin/builder-pending-changes/:id/approve", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const changeId = parseInt(req.params.id);
+      const { rows } = await pool.query(
+        `UPDATE builder_pending_changes SET status = 'approved', reviewed_at = NOW(), reviewed_by = $1, review_notes = $2
+         WHERE id = $3 AND status = 'pending' RETURNING *`,
+        [req.adminUser!.email, req.body.notes ?? null, changeId]
+      );
+      if (!rows.length) return res.status(404).json({ error: "Change not found or already reviewed" });
+      const change = rows[0];
+      // Apply the change to the builder
+      const fieldMap: Record<string, string> = {
+        bio: "bio", businessName: "business_name", websiteUrl: "website_url",
+        instagramUrl: "instagram_url", tiktokUrl: "tiktok_url", facebookUrl: "facebook_url",
+        pinterestUrl: "pinterest_url", location: "location",
+      };
+      const dbCol = fieldMap[change.field_name];
+      if (dbCol) {
+        await pool.query(
+          `UPDATE builders SET ${dbCol} = $1, updated_at = NOW() WHERE id = $2`,
+          [change.proposed_value, change.builder_id]
+        );
+        await pool.query(
+          `INSERT INTO builder_change_log (builder_id, changed_by_type, changed_by_id, field_name, old_value, new_value)
+           VALUES ($1, 'admin', $2, $3, $4, $5)`,
+          [change.builder_id, req.adminUser!.email, change.field_name, change.current_value, change.proposed_value]
+        );
+      }
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to approve change" });
+    }
+  });
+
+  app.post("/api/admin/builder-pending-changes/:id/reject", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const changeId = parseInt(req.params.id);
+      const { rows } = await pool.query(
+        `UPDATE builder_pending_changes SET status = 'rejected', reviewed_at = NOW(), reviewed_by = $1, review_notes = $2
+         WHERE id = $3 AND status = 'pending' RETURNING *`,
+        [req.adminUser!.email, req.body.notes ?? null, changeId]
+      );
+      if (!rows.length) return res.status(404).json({ error: "Change not found or already reviewed" });
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to reject change" });
     }
   });
 
