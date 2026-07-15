@@ -79,14 +79,14 @@ const sampleFurniture = [
   },
   {
     id: 4,
-    type: "sofas",
+    type: "tables",
     style: "mid-century",
     priceRange: "2500-5000",
-    title: "Mid-Century Modern Sectional",
-    image: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
+    title: "Mid-Century Walnut Coffee Table",
+    image: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
     builder: "Retro Furniture Co.",
     location: "Los Angeles, CA",
-    price: "$4,200"
+    price: "$2,800"
   },
   {
     id: 5,
