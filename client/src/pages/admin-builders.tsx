@@ -51,6 +51,8 @@ import { AdminRouteGuard } from "@/components/admin/admin-route-guard";
 interface Builder {
   id: number;
   businessName: string;
+  aliasName?: string;
+  listed: boolean;
   location: string;
   zipCode: string;
   bio?: string;
@@ -473,6 +475,7 @@ export default function AdminBuilders() {
 
   const handleToggleVerification = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { verified: !builder.verified } });
   const handleToggleActive = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { isActive: !builder.isActive } });
+  const handleToggleListed = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { listed: !builder.listed } });
   const handleToggleDisabled = (builder: Builder) => updateBuilderMutation.mutate({ builderId: builder.id, updates: { isDisabled: !builder.isDisabled, disabledReason: !builder.isDisabled ? 'Disabled by admin' : null } });
   const handleDeleteBuilder = (builderId: number) => {
     if (confirm('Are you sure you want to delete this builder? This action cannot be undone.')) {
@@ -584,13 +587,20 @@ export default function AdminBuilders() {
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Builders</CardTitle>
+                <CardTitle className="text-sm font-medium">Total</CardTitle>
                 <Users className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent><div className="text-2xl font-bold">{builders.length}</div></CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Listed</CardTitle>
+                <Eye className="h-4 w-4 text-teal-600" />
+              </CardHeader>
+              <CardContent><div className="text-2xl font-bold text-teal-600">{builders.filter(b => b.listed).length}</div></CardContent>
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -673,11 +683,16 @@ export default function AdminBuilders() {
                             <div className="font-medium text-primary underline-offset-2 group-hover:underline cursor-pointer">
                               {builder.businessName}
                             </div>
+                            {builder.aliasName && (
+                              <div className="text-xs text-muted-foreground mt-0.5 italic">
+                                Public: "{builder.aliasName}"
+                              </div>
+                            )}
                             {builder.businessAddress && (
                               <div className="text-xs text-muted-foreground mt-0.5">{builder.businessAddress}</div>
                             )}
-                            {builder.status && builder.status !== 'verified' && (
-                              <Badge variant="outline" className="text-[10px] mt-1 capitalize">{builder.status}</Badge>
+                            {!builder.listed && (
+                              <Badge variant="outline" className="text-[10px] mt-1 text-stone-400">Not Listed</Badge>
                             )}
                           </button>
                         </TableCell>
@@ -725,6 +740,10 @@ export default function AdminBuilders() {
 
                         <TableCell>
                           <div className="flex flex-col gap-2">
+                            <div className="flex items-center space-x-2">
+                              <Switch checked={!!builder.listed} onCheckedChange={() => handleToggleListed(builder)} disabled={updateBuilderMutation.isPending} />
+                              <Label className="text-xs">Listed</Label>
+                            </div>
                             <div className="flex items-center space-x-2">
                               <Switch checked={builder.verified} onCheckedChange={() => handleToggleVerification(builder)} disabled={updateBuilderMutation.isPending} />
                               <Label className="text-xs">Verified</Label>

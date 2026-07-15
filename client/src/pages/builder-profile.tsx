@@ -185,7 +185,10 @@ export default function BuilderProfile() {
                 <div className="flex-1">
                   <div className="flex items-start gap-2 mb-2 flex-wrap">
                     <h1 className="text-3xl font-bold text-neutral">
-                      {builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`}
+                      {builder.verified
+                        ? (builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`)
+                        : ((builder as any).aliasName || builder.businessName || `${builder.maturity || "Custom"} Furniture Maker`)
+                      }
                     </h1>
                     {/* Trust level badge */}
                     <TooltipProvider>

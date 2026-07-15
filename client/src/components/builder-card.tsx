@@ -86,9 +86,9 @@ export function BuilderCard({ builder }: BuilderCardProps) {
         <div className="flex items-start justify-between gap-2 mb-2">
           <Link href={`/builder/${builder.id}`}>
             <h3 className="text-base font-semibold text-neutral leading-snug hover:text-primary transition-colors">
-              {builder.status === "verified" || builder.verified
+              {builder.verified
                 ? (builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`)
-                : `${builder.maturity} Furniture Maker`
+                : ((builder as any).aliasName || `${builder.maturity || "Custom"} Furniture Maker`)
               }
             </h3>
           </Link>

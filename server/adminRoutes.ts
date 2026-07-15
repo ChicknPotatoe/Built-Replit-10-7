@@ -417,6 +417,8 @@ export function setupAdminRoutes(app: Express) {
       const builders = rows.map((r: any) => ({
         id: r.id,
         businessName: r.business_name,
+        aliasName: r.alias_name,
+        listed: r.listed,
         location: r.location,
         zipCode: r.zip_code,
         bio: r.bio,
@@ -489,7 +491,8 @@ export function setupAdminRoutes(app: Express) {
       let paramIdx = 1;
 
       const fieldMap: Record<string, string> = {
-        businessName: "business_name", location: "location", bio: "bio",
+        businessName: "business_name", aliasName: "alias_name", listed: "listed",
+        location: "location", bio: "bio",
         verified: "verified", isActive: "is_active", isDisabled: "is_disabled",
         disabledReason: "disabled_reason", disabledAt: "disabled_at",
         disabledBy: "disabled_by", status: "status", adminNotes: "admin_notes",
@@ -553,6 +556,8 @@ export function setupAdminRoutes(app: Express) {
       const builder = {
         id: r.id,
         businessName: r.business_name,
+        aliasName: r.alias_name,
+        listed: r.listed,
         location: r.location,
         zipCode: r.zip_code,
         bio: r.bio,

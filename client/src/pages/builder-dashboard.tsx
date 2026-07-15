@@ -1,12 +1,13 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { X, ArrowRight } from "lucide-react";
+import { X, ArrowRight, Settings, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -465,7 +466,7 @@ export default function BuilderDashboard() {
         </div>
 
         <Tabs defaultValue="queue" className="space-y-6">
-          <TabsList className={`grid w-full ${hasEarnedAdvanced ? 'grid-cols-6' : 'grid-cols-5'}`}>
+          <TabsList className={`grid w-full ${hasEarnedAdvanced ? 'grid-cols-7' : 'grid-cols-6'}`}>
             <TabsTrigger value="queue">My Queue</TabsTrigger>
             <TabsTrigger value="requests">New Requests</TabsTrigger>
             <TabsTrigger value="orders">My Orders</TabsTrigger>
@@ -474,6 +475,9 @@ export default function BuilderDashboard() {
               <Instagram className="h-3.5 w-3.5" /> Feed
             </TabsTrigger>
             {hasEarnedAdvanced && <TabsTrigger value="analytics">Analytics</TabsTrigger>}
+            <TabsTrigger value="listing" className="flex items-center gap-1">
+              <Settings className="h-3.5 w-3.5" /> Listing
+            </TabsTrigger>
           </TabsList>
 
           {/* Queue Management */}
@@ -1207,8 +1211,101 @@ export default function BuilderDashboard() {
               </Card>
             </div>
           </TabsContent>
+
+          {/* Listing Settings */}
+          <TabsContent value="listing" className="space-y-6">
+            <ListingSettingsTab builder={builder} />
+          </TabsContent>
         </Tabs>
       </div>
     </BuilderShell>
+  );
+}
+
+function ListingSettingsTab({ builder }: { builder: any }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [listed, setListed] = useState<boolean>(builder?.listed ?? false);
+  const [aliasName, setAliasName] = useState<string>(builder?.aliasName ?? "");
+
+  useEffect(() => {
+    if (builder) {
+      setListed(builder.listed ?? false);
+      setAliasName(builder.aliasName ?? "");
+    }
+  }, [builder]);
+
+  const updateMutation = useMutation({
+    mutationFn: (data: { listed: boolean; aliasName: string }) =>
+      apiRequest("PUT", `/api/builders/${builder?.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder-profile"] });
+      toast({ title: "Listing settings saved" });
+    },
+    onError: () => {
+      toast({ title: "Failed to save", variant: "destructive" });
+    },
+  });
+
+  if (!builder) return null;
+
+  return (
+    <div className="max-w-xl space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            {listed ? <Eye className="h-4 w-4 text-teal-600" /> : <EyeOff className="h-4 w-4 text-gray-400" />}
+            Public Listing
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Show me on the marketplace</p>
+              <p className="text-xs text-gray-500 mt-0.5">
+                When on, customers can find and contact you through Browse Builders.
+              </p>
+            </div>
+            <Switch
+              checked={listed}
+              onCheckedChange={setListed}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="aliasName" className="text-sm font-medium">
+              Public alias <span className="text-gray-400 font-normal">(optional)</span>
+            </Label>
+            <Input
+              id="aliasName"
+              placeholder="e.g. Oak & Iron Studio"
+              value={aliasName}
+              onChange={(e) => setAliasName(e.target.value)}
+            />
+            <p className="text-xs text-gray-500">
+              Shown publicly instead of your real name until you are verified. Leave blank to use your business name.
+            </p>
+          </div>
+
+          <Button
+            onClick={() => updateMutation.mutate({ listed, aliasName })}
+            disabled={updateMutation.isPending}
+            size="sm"
+          >
+            {updateMutation.isPending ? "Saving…" : "Save settings"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {!builder.verified && (
+        <Card className="border-amber-200 bg-amber-50">
+          <CardContent className="pt-5">
+            <p className="text-sm text-amber-800">
+              <strong>Not yet verified.</strong> Your alias name (or business name) will be shown publicly until an admin verifies your profile. Verification unlocks your real name and contact details.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }

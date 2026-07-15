@@ -59,6 +59,8 @@ export const builders = pgTable("builders", {
   rating: decimal("rating", { precision: 3, scale: 2 }).default("0"),
   reviewCount: integer("review_count").default(0),
   maturity: varchar("maturity", { length: 50 }).notNull().default("Professional"), // Expert, Professional, Amateur, Hobbyist
+  aliasName: varchar("alias_name", { length: 255 }),                   // Public name shown when builder is unverified
+  listed: boolean("listed").notNull().default(false),                   // Builder opted-in to being listed on site
   verified: boolean("verified").default(false),
   isActive: boolean("is_active").default(true),
   status: varchar("status", { length: 50 }).notNull().default("identified"), // "identified" (pre-built), "verified" (approved), "pending_claim" (claim submitted), "pending_new" (new application)
