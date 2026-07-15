@@ -21,7 +21,7 @@ export function AuthGateModal({ open, onClose, action = "save" }: AuthGateModalP
             )}
           </div>
           <DialogTitle className="font-display text-xl text-neutral">
-            {action === "save" ? "Save to your wishlist" : "Share this piece"}
+            {action === "save" ? "Save to your inspiration" : "Share this piece"}
           </DialogTitle>
           <DialogDescription className="text-sm text-neutral-light leading-relaxed">
             {action === "save"

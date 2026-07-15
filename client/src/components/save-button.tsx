@@ -60,7 +60,7 @@ export function SaveButton({ itemType, itemId, className, size = "md" }: SaveBut
           "rounded-full bg-white/90 backdrop-blur-sm shadow-sm flex items-center justify-center transition-all hover:scale-110 active:scale-95",
           className
         )}
-        aria-label={saved ? "Remove from wishlist" : "Save to wishlist"}
+        aria-label={saved ? "Remove from inspiration" : "Save to inspiration"}
       >
         <Heart
           className={cn(
