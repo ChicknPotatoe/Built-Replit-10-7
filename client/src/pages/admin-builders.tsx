@@ -388,6 +388,7 @@ export default function AdminBuilders() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -413,14 +414,23 @@ export default function AdminBuilders() {
 
   const builders: Builder[] = (buildersData as any)?.builders || [];
 
+  // Derive status counts from live data
+  const statusCounts = builders.reduce<Record<string, number>>((acc, b) => {
+    const s = b.status || 'unknown';
+    acc[s] = (acc[s] || 0) + 1;
+    return acc;
+  }, {});
+
   const filteredBuilders = builders.filter(builder => {
     const term = searchTerm.toLowerCase();
-    return (
+    const matchesSearch = (
       (builder.businessName || '').toLowerCase().includes(term) ||
       (builder.location || '').toLowerCase().includes(term) ||
       (builder.zipCode || '').includes(searchTerm) ||
       (Array.isArray(builder.specialties) ? builder.specialties : []).some(s => (s || '').toLowerCase().includes(term))
     );
+    const matchesStatus = statusFilter === null || (builder.status || 'unknown') === statusFilter;
+    return matchesSearch && matchesStatus;
   });
 
   const addBuilderMutation = useMutation({
@@ -646,6 +656,55 @@ export default function AdminBuilders() {
               </CardHeader>
               <CardContent><div className="text-2xl font-bold text-red-600">{builders.filter(b => b.isDisabled).length}</div></CardContent>
             </Card>
+          </div>
+
+          {/* Status filter cards */}
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-3">
+              <p className="text-sm font-medium text-gray-600 uppercase tracking-wide">Filter by Status</p>
+              {statusFilter && (
+                <button
+                  onClick={() => setStatusFilter(null)}
+                  className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {Object.entries(statusCounts)
+                .sort((a, b) => b[1] - a[1])
+                .map(([status, count]) => {
+                  const isActive = statusFilter === status;
+                  const colorMap: Record<string, string> = {
+                    identified:   "border-gray-300 bg-gray-50 text-gray-700 hover:bg-gray-100",
+                    submitted:    "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100",
+                    active:       "border-green-300 bg-green-50 text-green-700 hover:bg-green-100",
+                    verified:     "border-teal-300 bg-teal-50 text-teal-700 hover:bg-teal-100",
+                    claimed:      "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100",
+                    rejected:     "border-red-300 bg-red-50 text-red-700 hover:bg-red-100",
+                    pending:      "border-yellow-300 bg-yellow-50 text-yellow-700 hover:bg-yellow-100",
+                    unknown:      "border-stone-300 bg-stone-50 text-stone-600 hover:bg-stone-100",
+                  };
+                  const baseColor = colorMap[status] ?? "border-gray-300 bg-gray-50 text-gray-700 hover:bg-gray-100";
+                  return (
+                    <button
+                      key={status}
+                      onClick={() => setStatusFilter(isActive ? null : status)}
+                      className={`
+                        flex flex-col items-center px-5 py-3 rounded-lg border-2 transition-all cursor-pointer select-none
+                        ${isActive
+                          ? "ring-2 ring-offset-1 ring-gray-400 shadow-md scale-105 " + baseColor
+                          : baseColor + " opacity-80"
+                        }
+                      `}
+                    >
+                      <span className="text-2xl font-bold leading-none">{count}</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider mt-1 capitalize">{status}</span>
+                    </button>
+                  );
+                })}
+            </div>
           </div>
 
           {/* Search */}
