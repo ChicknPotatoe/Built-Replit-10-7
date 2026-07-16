@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -48,6 +49,12 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  Settings2,
+  Save,
+  X,
+  Check,
+  Columns3,
+  Link,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -644,6 +651,46 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
   );
 }
 
+// ── Column definitions ────────────────────────────────────────────────────────
+interface ColDef {
+  key: string;
+  label: string;
+  defaultOn: boolean;
+  type: 'text' | 'url' | 'number' | 'textarea' | 'select' | 'boolean' | 'computed' | 'date' | 'specialties';
+  sortable?: boolean;
+  options?: string[];
+}
+
+const COL_DEFS: ColDef[] = [
+  { key: 'businessName', label: 'Business Name', defaultOn: true,  type: 'text',       sortable: true },
+  { key: 'aliasName',    label: 'Alias Name',    defaultOn: true,  type: 'text' },
+  { key: 'location',     label: 'City / State',  defaultOn: true,  type: 'text',       sortable: true },
+  { key: 'zipCode',      label: 'ZIP',           defaultOn: true,  type: 'text' },
+  { key: 'status',       label: 'Status',        defaultOn: true,  type: 'select',
+    options: ['identified','submitted','active','verified','claimed','rejected','pending'] },
+  { key: 'maturity',     label: 'Maturity',      defaultOn: true,  type: 'select',
+    options: ['Hobbyist','Emerging','Professional','Established','Master'] },
+  { key: 'verified',     label: 'Verified',      defaultOn: true,  type: 'boolean' },
+  { key: 'listed',       label: 'Listed',        defaultOn: true,  type: 'boolean' },
+  { key: 'isActive',     label: 'Active',        defaultOn: false, type: 'boolean' },
+  { key: 'optedIn',      label: 'Opted In',      defaultOn: false, type: 'boolean' },
+  { key: 'websiteUrl',   label: 'Website',       defaultOn: true,  type: 'url' },
+  { key: 'instagramUrl', label: 'Instagram',     defaultOn: true,  type: 'url' },
+  { key: 'facebookUrl',  label: 'Facebook',      defaultOn: false, type: 'url' },
+  { key: 'pinterestUrl', label: 'Pinterest',     defaultOn: false, type: 'url' },
+  { key: 'tiktokUrl',    label: 'TikTok',        defaultOn: false, type: 'url' },
+  { key: 'specialties',  label: 'Specialties',   defaultOn: false, type: 'specialties' },
+  { key: 'bio',          label: 'Bio',           defaultOn: false, type: 'textarea' },
+  { key: 'foundedYear',  label: 'Founded',       defaultOn: false, type: 'number' },
+  { key: 'businessAddress', label: 'Address',    defaultOn: false, type: 'text' },
+  { key: 'sourceStatus', label: 'Source Status', defaultOn: false, type: 'text' },
+  { key: 'adminNotes',   label: 'Admin Notes',   defaultOn: false, type: 'textarea' },
+  { key: 'quality',      label: 'Quality',       defaultOn: true,  type: 'computed',   sortable: true },
+  { key: 'createdAt',    label: 'Added',         defaultOn: false, type: 'date' },
+];
+
+const DEFAULT_VISIBLE = new Set(COL_DEFS.filter(c => c.defaultOn).map(c => c.key));
+
 export default function AdminBuilders() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -658,6 +705,9 @@ export default function AdminBuilders() {
   const [showCharts, setShowCharts] = useState(false);
   const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location'>('quality');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [visibleCols, setVisibleCols] = useState<Set<string>>(DEFAULT_VISIBLE);
+  const [pendingEdits, setPendingEdits] = useState<Record<number, Partial<Builder>>>({});
+  const [editingCell, setEditingCell] = useState<{ rowId: number; field: string } | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -896,6 +946,36 @@ export default function AdminBuilders() {
       deleteBuilderMutation.mutate(builderId);
     }
   };
+
+  // Inline-edit helpers
+  function commitEdit(rowId: number, field: string, value: unknown) {
+    setPendingEdits(prev => ({
+      ...prev,
+      [rowId]: { ...(prev[rowId] || {}), [field]: value },
+    }));
+  }
+
+  function saveRow(builder: Builder) {
+    const edits = pendingEdits[builder.id];
+    if (!edits || Object.keys(edits).length === 0) return;
+    updateBuilderMutation.mutate(
+      { builderId: builder.id, updates: edits },
+      { onSuccess: () => setPendingEdits(prev => { const n = { ...prev }; delete n[builder.id]; return n; }) }
+    );
+  }
+
+  function discardRow(builderId: number) {
+    setPendingEdits(prev => { const n = { ...prev }; delete n[builderId]; return n; });
+    setEditingCell(null);
+  }
+
+  function toggleCol(key: string) {
+    setVisibleCols(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }
 
   if (isLoading) {
     return (
@@ -1361,171 +1441,248 @@ export default function AdminBuilders() {
 
           {/* Table */}
           <Card>
-            <CardHeader>
-              <CardTitle>All Builders</CardTitle>
-              <CardDescription>Click a builder's name to view full details, orders, and sales records.</CardDescription>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <CardTitle>All Builders</CardTitle>
+                  <CardDescription>Click any cell to edit inline. Switches save instantly. Text changes appear in the row until you hit Save.</CardDescription>
+                </div>
+                {/* Column visibility popover */}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="flex items-center gap-1.5 shrink-0">
+                      <Columns3 className="h-3.5 w-3.5" />
+                      Columns
+                      <Badge variant="secondary" className="text-[10px] px-1 py-0 ml-1">{visibleCols.size}</Badge>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-56 p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-2">Show / Hide Columns</p>
+                    <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                      {COL_DEFS.map(col => (
+                        <label key={col.key} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 rounded px-1 py-0.5">
+                          <input type="checkbox" checked={visibleCols.has(col.key)} onChange={() => toggleCol(col.key)}
+                            className="accent-primary h-3 w-3" />
+                          <span className="text-xs text-gray-700">{col.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-2 pt-2 border-t flex gap-1.5">
+                      <button onClick={() => setVisibleCols(new Set(COL_DEFS.map(c => c.key)))}
+                        className="text-[10px] text-gray-500 hover:text-gray-800 underline">All</button>
+                      <button onClick={() => setVisibleCols(DEFAULT_VISIBLE)}
+                        className="text-[10px] text-gray-500 hover:text-gray-800 underline">Reset</button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>
-                        <button onClick={() => toggleSort('location')} className="flex items-center hover:text-foreground">
-                          ZIP / Location<SortIcon field="location" />
-                        </button>
-                      </TableHead>
-                      <TableHead>
-                        <button onClick={() => toggleSort('businessName')} className="flex items-center hover:text-foreground">
-                          Name<SortIcon field="businessName" />
-                        </button>
-                      </TableHead>
-                      <TableHead>Instagram</TableHead>
-                      <TableHead>Facebook</TableHead>
-                      <TableHead>Pinterest</TableHead>
-                      <TableHead>TikTok</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>
-                        <button onClick={() => toggleSort('quality')} className="flex items-center hover:text-foreground">
-                          Quality<SortIcon field="quality" />
-                        </button>
-                      </TableHead>
-                      <TableHead>Controls</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                    <TableRow className="bg-gray-50">
+                      {COL_DEFS.filter(c => visibleCols.has(c.key)).map(col => (
+                        <TableHead key={col.key} className="text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap py-2 px-3">
+                          {col.sortable ? (
+                            <button onClick={() => toggleSort(col.key as any)} className="flex items-center gap-0.5 hover:text-foreground">
+                              {col.label}<SortIcon field={col.key as any} />
+                            </button>
+                          ) : col.label}
+                        </TableHead>
+                      ))}
+                      <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-right py-2 px-3">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {sortedBuilders.map((builder) => (
-                      <TableRow key={builder.id} className={builder.isDisabled ? 'opacity-50' : ''}>
-                        <TableCell className="font-medium">
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="h-3 w-3 text-muted-foreground flex-shrink-0" />
-                            <div>
-                              <div>{builder.zipCode}</div>
-                              <div className="text-xs text-muted-foreground">{builder.location}</div>
-                            </div>
-                          </div>
-                        </TableCell>
+                    {sortedBuilders.map((builder) => {
+                      const rowPending = pendingEdits[builder.id] || {};
+                      const hasPending = Object.keys(rowPending).length > 0;
 
-                        <TableCell>
-                          <button
-                            className="text-left group"
-                            onClick={() => setSelectedBuilderId(builder.id)}
-                          >
-                            <div className="font-medium text-primary underline-offset-2 group-hover:underline cursor-pointer">
-                              {builder.businessName}
-                            </div>
-                            {builder.aliasName && (
-                              <div className="text-xs text-muted-foreground mt-0.5 italic">
-                                Public: "{builder.aliasName}"
-                              </div>
-                            )}
-                            {builder.businessAddress && (
-                              <div className="text-xs text-muted-foreground mt-0.5">{builder.businessAddress}</div>
-                            )}
-                            {!builder.listed && (
-                              <Badge variant="outline" className="text-[10px] mt-1 text-stone-400">Not Listed</Badge>
-                            )}
-                          </button>
-                        </TableCell>
+                      function getCellVal(key: string): unknown {
+                        return (key in rowPending) ? rowPending[key as keyof Builder] : builder[key as keyof Builder];
+                      }
 
-                        <TableCell>
-                          {builder.instagramUrl ? (
-                            <a href={builder.instagramUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-pink-600 hover:text-pink-800 text-xs">
-                              <Instagram className="h-3 w-3" />IG<ExternalLink className="h-2.5 w-2.5" />
-                            </a>
-                          ) : <span className="text-muted-foreground text-xs">—</span>}
-                        </TableCell>
+                      function EditableText({ col, multiline = false }: { col: ColDef; multiline?: boolean }) {
+                        const isActive = editingCell?.rowId === builder.id && editingCell?.field === col.key;
+                        const val = getCellVal(col.key);
+                        const displayStr = col.type === 'specialties'
+                          ? (Array.isArray(val) ? (val as string[]).join(', ') : (val as string) || '')
+                          : ((val as string) || '');
 
-                        <TableCell>
-                          {builder.facebookUrl ? (
-                            <a href={builder.facebookUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs">
-                              <Chrome className="h-3 w-3" />FB<ExternalLink className="h-2.5 w-2.5" />
-                            </a>
-                          ) : <span className="text-muted-foreground text-xs">—</span>}
-                        </TableCell>
-
-                        <TableCell>
-                          {builder.pinterestUrl ? (
-                            <a href={builder.pinterestUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-red-500 hover:text-red-700 text-xs">
-                              <ExternalLink className="h-3 w-3" />Pin<ExternalLink className="h-2.5 w-2.5" />
-                            </a>
-                          ) : <span className="text-muted-foreground text-xs">—</span>}
-                        </TableCell>
-
-                        <TableCell>
-                          {builder.tiktokUrl ? (
-                            <a href={builder.tiktokUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-gray-700 hover:text-gray-900 text-xs">
-                              <Zap className="h-3 w-3" />TT<ExternalLink className="h-2.5 w-2.5" />
-                            </a>
-                          ) : <span className="text-muted-foreground text-xs">—</span>}
-                        </TableCell>
-
-                        <TableCell>
-                          <div className="flex flex-col gap-1">
-                            <Badge variant={builder.verified ? "default" : "secondary"}>
-                              {builder.verified ? <><CheckCircle className="h-3 w-3 mr-1" />Verified</> : <><XCircle className="h-3 w-3 mr-1" />Unverified</>}
-                            </Badge>
-                            <Badge variant={builder.maturity === 'Master' ? 'default' : 'outline'} className="text-xs">{builder.maturity}</Badge>
-                          </div>
-                        </TableCell>
-
-                        {/* Quality score cell */}
-                        <TableCell>
-                          {(() => {
-                            const q = computeQuality(builder);
-                            const pct = Math.round((q / MAX_QUALITY) * 100);
-                            const color = pct >= 75 ? 'bg-green-500' : pct >= 45 ? 'bg-yellow-400' : 'bg-red-400';
-                            const textColor = pct >= 75 ? 'text-green-700' : pct >= 45 ? 'text-yellow-700' : 'text-red-600';
+                        if (isActive) {
+                          const onDone = (v: string) => {
+                            const finalVal = col.type === 'specialties'
+                              ? v.split(',').map(s => s.trim()).filter(Boolean)
+                              : col.type === 'number'
+                                ? (v ? parseInt(v) || null : null)
+                                : (v || null);
+                            commitEdit(builder.id, col.key, finalVal);
+                            setEditingCell(null);
+                          };
+                          if (multiline) {
                             return (
-                              <div className="flex flex-col items-center gap-1 min-w-[52px]">
-                                <span className={`text-sm font-bold ${textColor}`}>{q}<span className="text-[10px] font-normal text-gray-400">/{MAX_QUALITY}</span></span>
-                                <div className="w-full h-1.5 rounded-full bg-gray-200">
-                                  <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${pct}%` }} />
-                                </div>
-                              </div>
+                              <textarea autoFocus defaultValue={displayStr} rows={3}
+                                className="text-xs border border-primary rounded px-1.5 py-1 w-full min-w-[140px] resize-y focus:outline-none focus:ring-1 focus:ring-primary"
+                                onBlur={e => onDone(e.target.value)}
+                                onKeyDown={e => { if (e.key === 'Escape') setEditingCell(null); }}
+                              />
                             );
-                          })()}
-                        </TableCell>
+                          }
+                          return (
+                            <input autoFocus type={col.type === 'number' ? 'number' : 'text'} defaultValue={displayStr}
+                              className="text-xs border border-primary rounded px-1.5 py-0.5 w-full min-w-[80px] focus:outline-none focus:ring-1 focus:ring-primary"
+                              onBlur={e => onDone(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                                if (e.key === 'Escape') setEditingCell(null);
+                              }}
+                            />
+                          );
+                        }
 
-                        <TableCell>
-                          <div className="flex flex-col gap-2">
-                            <div className="flex items-center space-x-2">
-                              <Switch checked={!!builder.listed} onCheckedChange={() => handleToggleListed(builder)} disabled={updateBuilderMutation.isPending} />
-                              <Label className="text-xs">Listed</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <Switch checked={builder.verified} onCheckedChange={() => handleToggleVerification(builder)} disabled={updateBuilderMutation.isPending} />
-                              <Label className="text-xs">Verified</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <Switch checked={builder.isActive} onCheckedChange={() => handleToggleActive(builder)} disabled={updateBuilderMutation.isPending} />
-                              <Label className="text-xs">Active</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <Switch checked={!builder.isDisabled} onCheckedChange={() => handleToggleDisabled(builder)} disabled={updateBuilderMutation.isPending} />
-                              <Label className="text-xs">Enabled</Label>
+                        const isEmpty = !displayStr;
+                        return (
+                          <div
+                            title="Click to edit"
+                            onClick={() => setEditingCell({ rowId: builder.id, field: col.key })}
+                            className={`cursor-pointer rounded px-1 py-0.5 min-h-[22px] text-xs hover:bg-blue-50 hover:outline hover:outline-1 hover:outline-blue-200 transition-all ${isEmpty ? 'text-gray-300 italic' : 'text-gray-800'} ${col.key in rowPending ? 'bg-amber-50 font-medium' : ''}`}
+                          >
+                            {col.type === 'url' && displayStr ? (
+                              <div className="flex items-center gap-0.5">
+                                <a href={displayStr} target="_blank" rel="noopener noreferrer"
+                                  onClick={e => e.stopPropagation()}
+                                  className="text-blue-600 hover:underline truncate max-w-[120px]">
+                                  {displayStr.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
+                                </a>
+                                <ExternalLink className="h-2.5 w-2.5 text-blue-400 flex-shrink-0" />
+                              </div>
+                            ) : isEmpty ? 'empty' : (
+                              <span className={`${multiline ? 'line-clamp-2' : 'truncate max-w-[140px] block'}`}>{displayStr}</span>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      function EditableSelect({ col }: { col: ColDef }) {
+                        const isActive = editingCell?.rowId === builder.id && editingCell?.field === col.key;
+                        const val = getCellVal(col.key) as string;
+                        if (isActive) {
+                          return (
+                            <select autoFocus value={val || ''} className="text-xs border border-primary rounded px-1 py-0.5 bg-white focus:outline-none"
+                              onChange={e => { commitEdit(builder.id, col.key, e.target.value); setEditingCell(null); }}
+                              onBlur={() => setEditingCell(null)}>
+                              {col.options!.map(o => <option key={o} value={o}>{o}</option>)}
+                            </select>
+                          );
+                        }
+                        const statusColors: Record<string, string> = {
+                          identified: 'bg-gray-100 text-gray-700', submitted: 'bg-blue-100 text-blue-700',
+                          active: 'bg-green-100 text-green-700', verified: 'bg-teal-100 text-teal-700',
+                          claimed: 'bg-purple-100 text-purple-700', rejected: 'bg-red-100 text-red-700',
+                          pending: 'bg-yellow-100 text-yellow-700',
+                          Master: 'bg-amber-100 text-amber-800', Established: 'bg-teal-50 text-teal-700',
+                          Professional: 'bg-blue-50 text-blue-700', Emerging: 'bg-gray-100 text-gray-600',
+                          Hobbyist: 'bg-stone-100 text-stone-600',
+                        };
+                        return (
+                          <div onClick={() => setEditingCell({ rowId: builder.id, field: col.key })}
+                            className={`cursor-pointer inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium hover:ring-1 hover:ring-blue-300 transition-all ${statusColors[val] || 'bg-gray-100 text-gray-600'} ${col.key in rowPending ? 'ring-1 ring-amber-400' : ''}`}>
+                            {val || '—'}
+                          </div>
+                        );
+                      }
+
+                      function BooleanCell({ col }: { col: ColDef }) {
+                        const val = getCellVal(col.key);
+                        return (
+                          <Switch checked={!!val} disabled={updateBuilderMutation.isPending}
+                            onCheckedChange={v => updateBuilderMutation.mutate({ builderId: builder.id, updates: { [col.key]: v } })}
+                          />
+                        );
+                      }
+
+                      function QualityCell() {
+                        const q = computeQuality(builder);
+                        const pct = Math.round((q / MAX_QUALITY) * 100);
+                        const color = pct >= 75 ? 'bg-green-500' : pct >= 45 ? 'bg-yellow-400' : 'bg-red-400';
+                        const textColor = pct >= 75 ? 'text-green-700' : pct >= 45 ? 'text-yellow-700' : 'text-red-600';
+                        return (
+                          <div className="flex flex-col items-center gap-1 min-w-[48px]">
+                            <span className={`text-sm font-bold ${textColor}`}>{q}<span className="text-[10px] font-normal text-gray-400">/{MAX_QUALITY}</span></span>
+                            <div className="w-full h-1.5 rounded-full bg-gray-200">
+                              <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${pct}%` }} />
                             </div>
                           </div>
-                        </TableCell>
+                        );
+                      }
 
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button variant="outline" size="sm" onClick={() => setEditingBuilder(builder)}>
-                              <Edit className="h-3 w-3" />
-                            </Button>
-                            <Button variant="outline" size="sm" onClick={() => handleDeleteBuilder(builder.id)} disabled={deleteBuilderMutation.isPending}>
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                      function renderCol(col: ColDef) {
+                        if (col.type === 'computed') return QualityCell();
+                        if (col.type === 'date') return <span className="text-xs text-muted-foreground whitespace-nowrap">{fmtDate(getCellVal(col.key) as string)}</span>;
+                        if (col.type === 'boolean') return BooleanCell({ col });
+                        if (col.type === 'select') return EditableSelect({ col });
+                        if (col.type === 'textarea') return EditableText({ col, multiline: true });
+                        return EditableText({ col });
+                      }
+
+                      return (
+                        <TableRow key={builder.id} className={`${builder.isDisabled ? 'opacity-50' : ''} ${hasPending ? 'bg-amber-50/40' : 'hover:bg-gray-50/60'} transition-colors`}>
+                          {COL_DEFS.filter(c => visibleCols.has(c.key)).map(col => (
+                            <TableCell key={col.key} className="py-1.5 px-3 align-top">
+                              {renderCol(col)}
+                            </TableCell>
+                          ))}
+
+                          {/* Actions column */}
+                          <TableCell className="py-1.5 px-3 text-right align-top">
+                            <div className="flex items-center justify-end gap-1 flex-wrap">
+                              {hasPending && (
+                                <>
+                                  <Button size="sm" variant="default" className="h-6 px-2 text-[11px] gap-1 bg-green-600 hover:bg-green-700"
+                                    onClick={() => saveRow(builder)} disabled={updateBuilderMutation.isPending}>
+                                    <Save className="h-3 w-3" />Save
+                                  </Button>
+                                  <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px] gap-1 text-gray-500"
+                                    onClick={() => discardRow(builder.id)}>
+                                    <X className="h-3 w-3" />Discard
+                                  </Button>
+                                </>
+                              )}
+                              <Button variant="outline" size="sm" className="h-6 w-6 p-0" title="View details"
+                                onClick={() => setSelectedBuilderId(builder.id)}>
+                                <Eye className="h-3 w-3" />
+                              </Button>
+                              <Button variant="outline" size="sm" className="h-6 w-6 p-0" title="Edit (full form)"
+                                onClick={() => setEditingBuilder(builder)}>
+                                <Edit className="h-3 w-3" />
+                              </Button>
+                              <Button variant="outline" size="sm" className="h-6 w-6 p-0 text-destructive hover:bg-destructive/10"
+                                title="Delete" onClick={() => handleDeleteBuilder(builder.id)} disabled={deleteBuilderMutation.isPending}>
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                              {!builder.isDisabled && (
+                                <Button variant="outline" size="sm" className="h-6 w-6 p-0 text-orange-600 hover:bg-orange-50"
+                                  title="Disable builder" onClick={() => handleToggleDisabled(builder)}>
+                                  <EyeOff className="h-3 w-3" />
+                                </Button>
+                              )}
+                              {builder.isDisabled && (
+                                <Button variant="outline" size="sm" className="h-6 w-6 p-0 text-green-600 hover:bg-green-50"
+                                  title="Re-enable builder" onClick={() => handleToggleDisabled(builder)}>
+                                  <Check className="h-3 w-3" />
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>
 
-              {filteredBuilders.length === 0 && (
+              {sortedBuilders.length === 0 && (
                 <div className="text-center py-8">
                   <Hammer className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
                   <h3 className="text-lg font-medium mb-2">No builders found</h3>
