@@ -1177,11 +1177,21 @@ export default function AdminBuilders() {
       let cur = '', inQ = false;
       for (let i = 0; i < line.length; i++) {
         const ch = line[i];
-        if (ch === '"') { inQ = !inQ; }
-        else if (ch === ',' && !inQ) { vals.push(cur.replace(/^"|"$/g, '')); cur = ''; }
-        else { cur += ch; }
+        if (inQ) {
+          if (ch === '"') {
+            // "" inside a quoted field = escaped literal quote
+            if (line[i + 1] === '"') { cur += '"'; i++; }
+            else { inQ = false; } // closing quote
+          } else {
+            cur += ch;
+          }
+        } else {
+          if (ch === '"') { inQ = true; }
+          else if (ch === ',') { vals.push(cur); cur = ''; }
+          else { cur += ch; }
+        }
       }
-      vals.push(cur.replace(/^"|"$/g, ''));
+      vals.push(cur);
       const row: Record<string, string> = {};
       // Map by header name — column order in the file doesn't matter
       headers.forEach((h, i) => { row[h] = (vals[i] ?? '').trim(); });
