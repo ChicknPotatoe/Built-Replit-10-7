@@ -807,6 +807,7 @@ export default function AdminBuilders() {
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importParsed, setImportParsed] = useState<Record<string, string>[]>([]);
+  const [importDiff, setImportDiff] = useState<{ builderId: number; builderName: string; field: string; label: string; currentVal: string; newVal: string }[]>([]);
   const [importRunning, setImportRunning] = useState(false);
   const [importResult, setImportResult] = useState<{ updated: number; failed: number; errors: string[] } | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -1120,23 +1121,29 @@ export default function AdminBuilders() {
     }
   }
 
-  // ── Export ────────────────────────────────────────────────────────────────
-  const EXPORT_FIELDS: (keyof Builder)[] = [
-    'id','businessName','aliasName','location','zipCode','region','status','maturity',
-    'bio','websiteUrl','instagramUrl','facebookUrl','tiktokUrl','pinterestUrl','etsyUrl',
-    'specialties','isListed','isActive','optedIn','verified','contacted',
-    'adminNotes','lastReviewDate','lastReviewComments','lastAgentReview','agentNotes',
-  ];
-
+  // ── Export (uses currently visible columns) ───────────────────────────────
   function exportBuilders() {
     const src = selectedRows.size > 0 ? sortedBuilders.filter(b => selectedRows.has(b.id)) : sortedBuilders;
-    const escape = (v: unknown) => {
+    // Always start with id, then every visible non-computed column
+    const exportCols = [
+      { key: 'id', label: 'id' },
+      ...COL_DEFS.filter(c => visibleCols.has(c.key) && c.type !== 'computed').map(c => ({ key: c.key, label: c.key })),
+    ];
+    // Also include important hidden columns if not already present
+    const alwaysInclude: (keyof Builder)[] = ['adminNotes', 'lastReviewComments', 'agentNotes'];
+    alwaysInclude.forEach(k => {
+      if (!exportCols.some(c => c.key === k)) exportCols.push({ key: k, label: k });
+    });
+
+    const escape = (v: unknown): string => {
       if (v == null) return '';
       if (Array.isArray(v)) return (v as string[]).join(';');
       return String(v).replace(/"/g, '""');
     };
-    const header = EXPORT_FIELDS.join(',');
-    const rows = src.map(b => EXPORT_FIELDS.map(f => `"${escape(b[f])}"`).join(','));
+    const header = exportCols.map(c => c.label).join(',');
+    const rows = src.map(b =>
+      exportCols.map(({ key }) => `"${escape(b[key as keyof Builder])}"`).join(',')
+    );
     const csv = [header, ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1154,7 +1161,6 @@ export default function AdminBuilders() {
     if (lines.length < 2) return [];
     const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
     return lines.slice(1).map(line => {
-      // Simple CSV parse — handles quoted fields with commas
       const vals: string[] = [];
       let cur = '', inQ = false;
       for (let i = 0; i < line.length; i++) {
@@ -1170,6 +1176,32 @@ export default function AdminBuilders() {
     }).filter(r => r.id);
   }
 
+  function computeDiff(parsed: Record<string, string>[]) {
+    const colLabel = Object.fromEntries(COL_DEFS.map(c => [c.key, c.label]));
+    const diff: typeof importDiff = [];
+    for (const row of parsed) {
+      const id = parseInt(row.id);
+      const builder = builders.find(b => b.id === id);
+      if (!builder) continue;
+      for (const [field, newVal] of Object.entries(row)) {
+        if (field === 'id' || newVal === '') continue;
+        const raw = builder[field as keyof Builder];
+        const currentVal = Array.isArray(raw) ? (raw as string[]).join(';') : String(raw ?? '');
+        if (currentVal !== newVal) {
+          diff.push({
+            builderId: id,
+            builderName: builder.businessName,
+            field,
+            label: colLabel[field] || field,
+            currentVal: currentVal.length > 80 ? currentVal.slice(0, 80) + '…' : currentVal,
+            newVal: newVal.length > 80 ? newVal.slice(0, 80) + '…' : newVal,
+          });
+        }
+      }
+    }
+    return diff;
+  }
+
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1177,7 +1209,9 @@ export default function AdminBuilders() {
     reader.onload = (ev) => {
       const text = ev.target?.result as string;
       const parsed = parseCSV(text);
+      const diff = computeDiff(parsed);
       setImportParsed(parsed);
+      setImportDiff(diff);
       setImportResult(null);
       setImportDialogOpen(true);
     };
@@ -2169,38 +2203,53 @@ export default function AdminBuilders() {
         </Dialog>
 
         {/* ── Import CSV Dialog ─────────────────────────────────────────── */}
-        <Dialog open={importDialogOpen} onOpenChange={(v) => { if (!v) { setImportDialogOpen(false); setImportResult(null); } }}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
+        <Dialog open={importDialogOpen} onOpenChange={(v) => { if (!v) { setImportDialogOpen(false); setImportResult(null); setImportDiff([]); } }}>
+          <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
+            <DialogHeader className="shrink-0">
               <DialogTitle className="flex items-center gap-2"><Upload className="h-4 w-4" /> Import Builders from CSV</DialogTitle>
               <DialogDescription>
-                Rows are matched by <code className="text-xs bg-gray-100 px-1 rounded">id</code>. Only non-empty cells overwrite existing values. Empty cells are ignored.
+                {!importResult
+                  ? `Review the ${importDiff.length} proposed change${importDiff.length !== 1 ? 's' : ''} across ${importParsed.length} row${importParsed.length !== 1 ? 's' : ''}. Empty cells are skipped. Apply when ready.`
+                  : 'Import complete.'}
               </DialogDescription>
             </DialogHeader>
 
             {!importResult ? (
               <>
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-                    <p className="text-sm font-medium text-amber-800">{importParsed.length} rows ready to import</p>
-                    {importParsed.length > 0 && (
-                      <p className="text-xs text-amber-700 mt-1">
-                        IDs: {importParsed.slice(0, 8).map(r => r.id).join(', ')}{importParsed.length > 8 ? ` … +${importParsed.length - 8} more` : ''}
-                      </p>
-                    )}
+                {importDiff.length === 0 ? (
+                  <div className="rounded-lg border bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
+                    No differences found — the CSV matches the current data exactly.
                   </div>
-                  <div className="rounded-lg border bg-gray-50 px-4 py-3">
-                    <p className="text-xs text-gray-500 font-medium mb-1">Columns detected:</p>
-                    <p className="text-xs text-gray-700 break-all">{importParsed[0] ? Object.keys(importParsed[0]).join(', ') : '—'}</p>
+                ) : (
+                  <div className="overflow-auto flex-1 border rounded-lg">
+                    <table className="w-full text-xs">
+                      <thead className="bg-gray-50 sticky top-0">
+                        <tr>
+                          <th className="text-left px-3 py-2 font-semibold text-gray-600 whitespace-nowrap">Builder</th>
+                          <th className="text-left px-3 py-2 font-semibold text-gray-600 whitespace-nowrap">Field</th>
+                          <th className="text-left px-3 py-2 font-semibold text-gray-600 w-1/3">Current value</th>
+                          <th className="text-left px-3 py-2 font-semibold text-gray-600 w-1/3">New value</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {importDiff.map((d, i) => (
+                          <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
+                            <td className="px-3 py-1.5 text-gray-700 whitespace-nowrap font-medium">{d.builderName}</td>
+                            <td className="px-3 py-1.5 text-gray-500 whitespace-nowrap">{d.label}</td>
+                            <td className="px-3 py-1.5 text-red-600 break-all">{d.currentVal || <span className="italic text-gray-300">empty</span>}</td>
+                            <td className="px-3 py-1.5 text-green-700 break-all font-medium">{d.newVal}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  <p className="text-xs text-gray-500">
-                    Tip: Export first to get a correctly-formatted CSV, edit it externally, then reimport.
-                  </p>
-                </div>
-                <DialogFooter>
+                )}
+                <DialogFooter className="shrink-0 pt-2">
                   <Button variant="outline" onClick={() => setImportDialogOpen(false)}>Cancel</Button>
-                  <Button onClick={runImport} disabled={importRunning || importParsed.length === 0}>
-                    {importRunning ? <><span className="animate-spin mr-1">⟳</span> Importing…</> : `Import ${importParsed.length} rows`}
+                  <Button onClick={runImport} disabled={importRunning || importDiff.length === 0}>
+                    {importRunning
+                      ? <><span className="animate-spin mr-1">⟳</span> Applying…</>
+                      : `Apply ${importDiff.length} change${importDiff.length !== 1 ? 's' : ''}`}
                   </Button>
                 </DialogFooter>
               </>
@@ -2208,7 +2257,7 @@ export default function AdminBuilders() {
               <>
                 <div className="space-y-3">
                   <div className={`rounded-lg border px-4 py-3 ${importResult.failed === 0 ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'}`}>
-                    <p className="text-sm font-semibold">{importResult.updated} updated · {importResult.failed} failed</p>
+                    <p className="text-sm font-semibold">{importResult.updated} builder{importResult.updated !== 1 ? 's' : ''} updated · {importResult.failed} failed</p>
                   </div>
                   {importResult.errors.length > 0 && (
                     <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 max-h-40 overflow-y-auto">
@@ -2218,7 +2267,7 @@ export default function AdminBuilders() {
                   )}
                 </div>
                 <DialogFooter>
-                  <Button onClick={() => { setImportDialogOpen(false); setImportResult(null); }}>Done</Button>
+                  <Button onClick={() => { setImportDialogOpen(false); setImportResult(null); setImportDiff([]); }}>Done</Button>
                 </DialogFooter>
               </>
             )}
