@@ -683,7 +683,7 @@ const COL_DEFS: ColDef[] = [
   { key: 'zipCode', label: 'ZIP', defaultOn: true, type: 'text',
     meta: { def: "The builder's primary ZIP code.", public: "Not shown directly but used to place the builder pin on the interactive map.", usage: "Drives the map location pin, radius-based search matching, and distance calculations shown to buyers." } },
 
-  { key: 'status', label: 'Status', defaultOn: true, type: 'select',
+  { key: 'status', label: 'Status', defaultOn: true, type: 'select', sortable: true,
     options: ['identified','valid','rejected'],
     meta: { def: "Internal pipeline stage tracking where this builder is in the onboarding process.", public: "Not shown publicly. 'Verified' status may surface as a trust badge on the profile.", usage: "Drives admin workflow views, outreach sequencing, and reporting dashboards. Determines which builders appear in the pipeline funnel chart." } },
 
@@ -773,7 +773,7 @@ export default function AdminBuilders() {
   const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
   const [cityFilter, setCityFilter] = useState<string>("all");
   const [showCharts, setShowCharts] = useState(false);
-  const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location'>('quality');
+  const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location' | 'status'>('quality');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [visibleCols, setVisibleCols] = useState<Set<string>>(DEFAULT_VISIBLE);
   const [pendingEdits, setPendingEdits] = useState<Record<number, Partial<Builder>>>({});
@@ -873,6 +873,7 @@ export default function AdminBuilders() {
       else if (sortField === 'businessName') cmp = (a.businessName || '').localeCompare(b.businessName || '');
       else if (sortField === 'createdAt') cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       else if (sortField === 'location') cmp = (a.location || '').localeCompare(b.location || '');
+      else if (sortField === 'status') cmp = (a.status || '').localeCompare(b.status || '');
       return sortDir === 'desc' ? -cmp : cmp;
     });
     return copy;
