@@ -72,6 +72,7 @@ export const builders = pgTable("builders", {
   tiktokUrl: varchar("tiktok_url", { length: 500 }),
   etsyUrl: varchar("etsy_url", { length: 500 }),
   furnitureCategories: text("furniture_categories").array(),
+  builderCapabilities: text("builder_capabilities").array(),
   foundedYear: integer("founded_year"),
   businessPhone: varchar("business_phone", { length: 50 }),
   businessAddress: varchar("business_address", { length: 500 }),

@@ -601,4 +601,5 @@ ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "last_review_date" timestamp;-->
 ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "last_review_comments" text;--> statement-breakpoint
 ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "estimated_lead_time_weeks" integer;--> statement-breakpoint
 ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "etsy_url" varchar(500);--> statement-breakpoint
-ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "furniture_categories" text[];
+ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "furniture_categories" text[];--> statement-breakpoint
+ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "builder_capabilities" text[];

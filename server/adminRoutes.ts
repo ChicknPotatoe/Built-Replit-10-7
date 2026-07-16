@@ -432,6 +432,7 @@ export function setupAdminRoutes(app: Express) {
         tiktokUrl: r.tiktok_url,
         etsyUrl: r.etsy_url,
         furnitureCategories: Array.isArray(r.furniture_categories) ? r.furniture_categories : (typeof r.furniture_categories === 'string' ? JSON.parse(r.furniture_categories || '[]') : []),
+        builderCapabilities: Array.isArray(r.builder_capabilities) ? r.builder_capabilities : (typeof r.builder_capabilities === 'string' ? JSON.parse(r.builder_capabilities || '[]') : []),
         foundedYear: r.founded_year,
         maturity: r.maturity,
         status: r.status,
@@ -547,6 +548,7 @@ export function setupAdminRoutes(app: Express) {
       for (const [jsKey, dbCol] of [
         ["specialties", "specialties"],
         ["furnitureCategories", "furniture_categories"],
+        ["builderCapabilities", "builder_capabilities"],
       ] as [string, string][]) {
         if (jsKey in updates) {
           const raw = updates[jsKey];
@@ -614,6 +616,7 @@ export function setupAdminRoutes(app: Express) {
         tiktokUrl: r.tiktok_url,
         etsyUrl: r.etsy_url,
         furnitureCategories: Array.isArray(r.furniture_categories) ? r.furniture_categories : (typeof r.furniture_categories === 'string' ? JSON.parse(r.furniture_categories || '[]') : []),
+        builderCapabilities: Array.isArray(r.builder_capabilities) ? r.builder_capabilities : (typeof r.builder_capabilities === 'string' ? JSON.parse(r.builder_capabilities || '[]') : []),
         foundedYear: r.founded_year,
         maturity: r.maturity,
         status: r.status,

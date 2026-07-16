@@ -83,6 +83,7 @@ interface Builder {
   tiktokUrl?: string;
   etsyUrl?: string;
   furnitureCategories?: string[];
+  builderCapabilities?: string[];
   foundedYear?: number;
   maturity: string;
   status?: string;
@@ -724,6 +725,10 @@ const COL_DEFS: ColDef[] = [
   { key: 'furnitureCategories', label: 'Builds', defaultOn: true, type: 'categories',
     options: ['Tables','Seating','Storage','Bedroom','Outdoor','Office','Lighting','Decor'],
     meta: { def: "The furniture categories this builder will take orders for, matching the top-level categories buyers select from in the order flow.", public: "Admin-only. Used internally to match builders to incoming orders.", usage: "Drives builder-to-order matching. When a buyer selects a category (e.g. Tables), only builders with that category checked are surfaced as matches." } },
+
+  { key: 'builderCapabilities', label: 'Capabilities', defaultOn: true, type: 'categories',
+    options: ['Has Showroom','Has Inventory','Takes Custom Orders'],
+    meta: { def: "Operational capabilities this builder offers: whether they have a physical showroom, carry existing inventory buyers can purchase, and/or accept fully custom build orders.", public: "Admin-only. Not shown publicly yet.", usage: "Used to filter and match builders to buyer intent. A buyer browsing in-stock pieces is matched to builders with inventory; a buyer requesting custom work is matched to those who take custom orders." } },
 
   { key: 'specialties', label: 'Specialties', defaultOn: false, type: 'specialties',
     meta: { def: "A list of furniture types or styles this builder specializes in (e.g. dining tables, live edge, mid-century).", public: "Displayed as tags on the public profile page and in search result cards.", usage: "Powers keyword search matching. Buyers searching for a specific furniture type are matched to builders with that specialty. Contributes to Quality score (+2 pts)." } },
