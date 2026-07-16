@@ -74,6 +74,7 @@ interface Builder {
   listed: boolean;
   location: string;
   zipCode: string;
+  region?: string;
   bio?: string;
   specialties: string[];
   websiteUrl?: string;
@@ -684,6 +685,10 @@ const COL_DEFS: ColDef[] = [
   { key: 'zipCode', label: 'ZIP', defaultOn: true, type: 'text',
     meta: { def: "The builder's primary ZIP code.", public: "Not shown directly but used to place the builder pin on the interactive map.", usage: "Drives the map location pin, radius-based search matching, and distance calculations shown to buyers." } },
 
+  { key: 'region', label: 'Region', defaultOn: true, type: 'select', sortable: true,
+    options: ['Northeast','Southeast','Midwest','West Coast','Southwest'],
+    meta: { def: "The broad geographic region the builder is based in.", public: "Admin-only. Not shown publicly.", usage: "Used for regional filtering in the admin table and future regional matching logic." } },
+
   { key: 'status', label: 'Status', defaultOn: true, type: 'select', sortable: true,
     options: ['identified','valid','rejected'],
     meta: { def: "Internal pipeline stage tracking where this builder is in the onboarding process.", public: "Not shown publicly. 'Verified' status may surface as a trust badge on the profile.", usage: "Drives admin workflow views, outreach sequencing, and reporting dashboards. Determines which builders appear in the pipeline funnel chart." } },
@@ -778,7 +783,8 @@ export default function AdminBuilders() {
   const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
   const [cityFilter, setCityFilter] = useState<string>("all");
   const [showCharts, setShowCharts] = useState(false);
-  const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location' | 'status'>('quality');
+  const [regionFilter, setRegionFilter] = useState<string>('all');
+  const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location' | 'status' | 'region'>('quality');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [visibleCols, setVisibleCols] = useState<Set<string>>(DEFAULT_VISIBLE);
   const [pendingEdits, setPendingEdits] = useState<Record<number, Partial<Builder>>>({});
@@ -846,7 +852,8 @@ export default function AdminBuilders() {
     const matchesContacted = contactedFilter === 'all' || (contactedFilter === 'yes' ? !!builder.adminContactedAt : !builder.adminContactedAt);
     const matchesVerified = verifiedFilter === 'all' || (verifiedFilter === 'yes' ? builder.verified : !builder.verified);
     const matchesCity = cityFilter === 'all' || (builder.location || '').startsWith(cityFilter);
-    return matchesSearch && matchesStatus && matchesMaturity && matchesListed && matchesOptedIn && matchesContacted && matchesVerified && matchesCity;
+    const matchesRegion = regionFilter === 'all' || (builder.region || '') === regionFilter;
+    return matchesSearch && matchesStatus && matchesMaturity && matchesListed && matchesOptedIn && matchesContacted && matchesVerified && matchesCity && matchesRegion;
   });
 
   // Quality score — count of filled informational fields (max ~14)
@@ -879,6 +886,7 @@ export default function AdminBuilders() {
       else if (sortField === 'createdAt') cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       else if (sortField === 'location') cmp = (a.location || '').localeCompare(b.location || '');
       else if (sortField === 'status') cmp = (a.status || '').localeCompare(b.status || '');
+      else if (sortField === 'region') cmp = (a.region || '').localeCompare(b.region || '');
       return sortDir === 'desc' ? -cmp : cmp;
     });
     return copy;
@@ -1420,6 +1428,23 @@ export default function AdminBuilders() {
                         <button key={String(s)} onClick={() => setStatusFilter(isActive ? null : s)}
                           className={`text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${col} ${isActive ? 'ring-1 ring-offset-1 ring-gray-400 shadow-sm' : 'opacity-70 hover:opacity-100'}`}>
                           {s ?? "All"}{s ? ` (${statusCounts[s] ?? 0})` : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Region */}
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Region:</span>
+                  <div className="flex flex-wrap gap-1">
+                    {['all', 'Northeast', 'Southeast', 'Midwest', 'West Coast', 'Southwest'].map(r => {
+                      const isActive = regionFilter === r;
+                      const count = r === 'all' ? builders.length : builders.filter(b => b.region === r).length;
+                      return (
+                        <button key={r} onClick={() => setRegionFilter(r)}
+                          className={`text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${isActive ? 'border-teal-500 bg-teal-50 text-teal-700 ring-1 ring-offset-1 ring-teal-400 shadow-sm' : 'border-gray-300 bg-white text-gray-600 opacity-70 hover:opacity-100'}`}>
+                          {r === 'all' ? 'All' : r}{r !== 'all' ? ` (${count ?? 0})` : ''}
                         </button>
                       );
                     })}

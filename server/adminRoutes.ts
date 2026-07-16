@@ -421,6 +421,7 @@ export function setupAdminRoutes(app: Express) {
         listed: r.listed,
         location: r.location,
         zipCode: r.zip_code,
+        region: r.region,
         bio: r.bio,
         specialties: Array.isArray(r.specialties)
           ? r.specialties
@@ -502,7 +503,7 @@ export function setupAdminRoutes(app: Express) {
 
       const fieldMap: Record<string, string> = {
         businessName: "business_name", aliasName: "alias_name", listed: "listed",
-        location: "location", bio: "bio",
+        location: "location", region: "region", bio: "bio",
         verified: "verified", isActive: "is_active", isDisabled: "is_disabled",
         disabledReason: "disabled_reason", disabledAt: "disabled_at",
         disabledBy: "disabled_by", status: "status", adminNotes: "admin_notes",
@@ -607,6 +608,7 @@ export function setupAdminRoutes(app: Express) {
         listed: r.listed,
         location: r.location,
         zipCode: r.zip_code,
+        region: r.region,
         bio: r.bio,
         specialties: Array.isArray(r.specialties) ? r.specialties : (typeof r.specialties === 'string' ? JSON.parse(r.specialties || '[]') : []),
         websiteUrl: r.website_url,
