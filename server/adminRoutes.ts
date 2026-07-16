@@ -508,6 +508,16 @@ export function setupAdminRoutes(app: Express) {
         builderMessagedAt: "builder_messaged_at",
         lastReviewDate: "last_review_date",
         lastReviewComments: "last_review_comments",
+        // URL / social fields
+        instagramUrl: "instagram_url",
+        websiteUrl: "website_url",
+        facebookUrl: "facebook_url",
+        pinterestUrl: "pinterest_url",
+        tiktokUrl: "tiktok_url",
+        // Other profile fields
+        foundedYear: "founded_year",
+        businessAddress: "business_address",
+        sourceStatus: "source_status",
       };
 
       if (updates.isDisabled === true) {
@@ -522,8 +532,22 @@ export function setupAdminRoutes(app: Express) {
       for (const [jsKey, dbCol] of Object.entries(fieldMap)) {
         if (jsKey in updates) {
           setClauses.push(`${dbCol} = $${paramIdx++}`);
-          values.push(updates[jsKey]);
+          // Coerce empty strings to null so cleared fields actually clear in DB
+          const v = updates[jsKey];
+          values.push(v === "" ? null : v);
         }
+      }
+
+      // specialties is a text[] column — handle array serialization separately
+      if ("specialties" in updates) {
+        const spec = updates.specialties;
+        const arr = Array.isArray(spec)
+          ? spec
+          : typeof spec === "string"
+            ? spec.split(",").map((s: string) => s.trim()).filter(Boolean)
+            : [];
+        setClauses.push(`specialties = $${paramIdx++}`);
+        values.push(JSON.stringify(arr));
       }
       setClauses.push(`updated_at = NOW()`);
       values.push(builderId);
