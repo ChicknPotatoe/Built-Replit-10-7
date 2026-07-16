@@ -1042,18 +1042,18 @@ export function setupAdminRoutes(app: Express) {
         values.push(coerced);
       }
 
-      // specialties — accept either a JSON array string (from export) or semicolon-separated plain text
+      // specialties — text[] column; accept JSON array string (from export) or semicolon-separated plain text
+      // Pass as a JS array so the pg driver formats it as a native PostgreSQL array, not JSON
       if (row.specialties !== undefined && row.specialties !== '') {
         const raw = row.specialties.trim();
         let parsed: string[];
         if (raw.startsWith('[')) {
-          // Already a JSON array — parse and re-stringify to normalise
           try { parsed = JSON.parse(raw); } catch { parsed = [raw]; }
         } else {
           parsed = raw.split(';').map((s: string) => s.trim()).filter(Boolean);
         }
         setClauses.push(`specialties = $${idx++}`);
-        values.push(JSON.stringify(parsed));
+        values.push(parsed); // native JS array → pg driver converts to text[] automatically
       }
 
       if (setClauses.length === 0) continue; // nothing to update for this row
