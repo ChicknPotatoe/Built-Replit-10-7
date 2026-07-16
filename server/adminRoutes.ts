@@ -445,6 +445,8 @@ export function setupAdminRoutes(app: Express) {
         optedIn: r.opted_in,
         optedInAt: r.opted_in_at,
         builderMessagedAt: r.builder_messaged_at,
+        lastReviewDate: r.last_review_date,
+        lastReviewComments: r.last_review_comments,
       }));
       res.json({ builders });
     } catch (error) {
@@ -504,6 +506,8 @@ export function setupAdminRoutes(app: Express) {
         adminContactedAt: "admin_contacted_at",
         optedIn: "opted_in", optedInAt: "opted_in_at",
         builderMessagedAt: "builder_messaged_at",
+        lastReviewDate: "last_review_date",
+        lastReviewComments: "last_review_comments",
       };
 
       if (updates.isDisabled === true) {

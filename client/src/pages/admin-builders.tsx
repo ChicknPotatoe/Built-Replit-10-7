@@ -96,6 +96,8 @@ interface Builder {
   optedInAt?: string;
   builderMessagedAt?: string;
   sourceStatus?: string;
+  lastReviewDate?: string;
+  lastReviewComments?: string;
 }
 
 interface BuilderDetail {
@@ -684,7 +686,9 @@ const COL_DEFS: ColDef[] = [
   { key: 'foundedYear',  label: 'Founded',       defaultOn: false, type: 'number' },
   { key: 'businessAddress', label: 'Address',    defaultOn: false, type: 'text' },
   { key: 'sourceStatus', label: 'Source Status', defaultOn: false, type: 'text' },
-  { key: 'adminNotes',   label: 'Admin Notes',   defaultOn: false, type: 'textarea' },
+  { key: 'adminNotes',        label: 'Admin Notes',        defaultOn: false, type: 'textarea' },
+  { key: 'lastReviewDate',    label: 'Last Review Date',   defaultOn: true,  type: 'text' },
+  { key: 'lastReviewComments', label: 'Last Review Comments', defaultOn: true, type: 'textarea' },
   { key: 'quality',      label: 'Quality',       defaultOn: true,  type: 'computed',   sortable: true },
   { key: 'createdAt',    label: 'Added',         defaultOn: false, type: 'date' },
 ];
