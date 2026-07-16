@@ -701,7 +701,7 @@ const COL_DEFS: ColDef[] = [
 
   { key: 'maturity', label: 'Maturity', defaultOn: true, type: 'select',
     options: ['Hobbyist','Emerging','Professional','Established','Master'],
-    meta: { def: "The builder's experience and business maturity level, set by admin.", public: "Displayed as a badge on the public profile page and in search result cards.", usage: "Used in the browse-builders filter sidebar, search ranking, and the admin maturity bar chart." } },
+    meta: { def: "Hobbyist: under ~3 years, side-project scale. Emerging: ~3–7 years, growing but still simple/moderate work. Professional: ~7–12 years, consistent skilled output, full-time business. Established: ~12–20 years, large body of advanced work, strong reputation. Master: 20+ years, or major recognition regardless of age (awards, museum collections, notable apprenticeships, industry press).", public: "Displayed as a badge on the public profile page and in search result cards.", usage: "Used in the browse-builders filter sidebar, search ranking, and the admin maturity bar chart." } },
 
   { key: 'verified', label: 'Verified', defaultOn: true, type: 'boolean',
     meta: { def: "Whether an admin has manually verified this builder's credentials and quality.", public: "Shown as a 'Verified' checkmark badge on the public profile and in search result cards.", usage: "Boosts the builder's search ranking. Buyers can filter to show only verified builders." } },
