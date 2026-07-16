@@ -1414,7 +1414,7 @@ export default function AdminBuilders() {
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-3 mb-6">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total</CardTitle>
@@ -1467,6 +1467,30 @@ export default function AdminBuilders() {
               <CardContent>
                 <div className="text-2xl font-bold text-emerald-600">{builders.filter(b => b.listed && !b.isDisabled).length}</div>
                 <p className="text-[10px] text-muted-foreground mt-0.5">listed &amp; active</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Listed Alias</CardTitle>
+                <Star className="h-4 w-4 text-amber-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-amber-600">
+                  {builders.filter(b => ['valid','agent_valid'].includes(b.status || '') && !b.optedIn).length}
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">valid, not opted in</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Real Listing</CardTitle>
+                <UserCheck className="h-4 w-4 text-violet-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-violet-600">
+                  {builders.filter(b => !!b.optedIn).length}
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">opted in by builder</p>
               </CardContent>
             </Card>
             <Card>
