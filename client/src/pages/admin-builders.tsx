@@ -682,7 +682,7 @@ const COL_DEFS: ColDef[] = [
     meta: { def: "The builder's primary ZIP code.", public: "Not shown directly but used to place the builder pin on the interactive map.", usage: "Drives the map location pin, radius-based search matching, and distance calculations shown to buyers." } },
 
   { key: 'status', label: 'Status', defaultOn: true, type: 'select',
-    options: ['identified','submitted','active','verified','claimed','rejected','pending'],
+    options: ['identified','valid','rejected'],
     meta: { def: "Internal pipeline stage tracking where this builder is in the onboarding process.", public: "Not shown publicly. 'Verified' status may surface as a trust badge on the profile.", usage: "Drives admin workflow views, outreach sequencing, and reporting dashboards. Determines which builders appear in the pipeline funnel chart." } },
 
   { key: 'maturity', label: 'Maturity', defaultOn: true, type: 'select',
@@ -1395,10 +1395,10 @@ export default function AdminBuilders() {
                     {[null, ...Object.keys(statusCounts).sort()].map(s => {
                       const isActive = statusFilter === s;
                       const colorMap: Record<string, string> = {
-                        identified: "border-gray-400 bg-gray-100 text-gray-700", submitted: "border-blue-400 bg-blue-100 text-blue-700",
-                        active: "border-green-400 bg-green-100 text-green-700", verified: "border-teal-400 bg-teal-100 text-teal-700",
-                        claimed: "border-purple-400 bg-purple-100 text-purple-700", rejected: "border-red-400 bg-red-100 text-red-700",
-                        pending: "border-yellow-400 bg-yellow-100 text-yellow-700", unknown: "border-stone-400 bg-stone-100 text-stone-600",
+                        identified: "border-gray-400 bg-gray-100 text-gray-700",
+                        valid: "border-green-400 bg-green-100 text-green-700",
+                        rejected: "border-red-400 bg-red-100 text-red-700",
+                        unknown: "border-stone-400 bg-stone-100 text-stone-600",
                       };
                       const col = s ? (colorMap[s] ?? "border-gray-300 bg-gray-50 text-gray-700") : "border-gray-300 bg-white text-gray-600";
                       return (
