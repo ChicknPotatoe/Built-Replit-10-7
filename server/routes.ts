@@ -16,7 +16,7 @@ import Stripe from "stripe";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 import cookieParser from "cookie-parser";
 import { WebSocketManager } from "./websocket";
 import { setupInstagramRoutes } from "./instagramRoutes";
@@ -26,9 +26,9 @@ const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-06-30.basil" })
   : null;
 
-// Initialize OpenAI
-const openai = process.env.OPENAI_API_KEY
-  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+// Initialize Anthropic
+const anthropic = process.env.ANTHROPIC_API_KEY
+  ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   : null;
 
 // Configure multer for file uploads
@@ -330,18 +330,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const imageBuffer = await fs.promises.readFile(req.file.path);
       const base64Image = imageBuffer.toString('base64');
 
-      // Check if OpenAI is initialized
-      if (!openai) {
-        return res.status(500).json({ error: 'OpenAI service not available' });
+      // Check if Anthropic is initialized
+      if (!anthropic) {
+        return res.status(500).json({ error: 'AI service not available' });
       }
 
-      // Analyze image with OpenAI Vision
-      const openaiResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
+      // Analyze image with Claude Vision
+      const anthropicResponse = await anthropic.messages.create({
+        model: "claude-opus-4-5",
+        max_tokens: 500,
+        system: "You are a furniture expert. Analyze furniture images and return only valid JSON with no markdown or extra text.",
         messages: [
           {
             role: "user",
             content: [
+              {
+                type: "image",
+                source: {
+                  type: "base64",
+                  media_type: "image/jpeg",
+                  data: base64Image,
+                },
+              } as any,
               {
                 type: "text",
                 text: `Analyze this furniture image and provide a detailed JSON response with:
@@ -353,21 +363,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 - keywords: Array of search keywords for matching similar pieces
 
                 Return only valid JSON with no other text.`
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:image/jpeg;base64,${base64Image}`
-                }
               }
             ]
           }
         ],
-        max_tokens: 500,
-        response_format: { type: "json_object" }
       });
 
-      const analysisData = JSON.parse(openaiResponse.choices[0].message.content || '{}');
+      const analysisData = JSON.parse((anthropicResponse.content[0] as { type: string; text: string }).text || '{}');
 
       // Get all builders with their portfolio images
       const builders = await storage.getBuilders();
@@ -3228,20 +3230,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         imageUrl = req.body.imageUrl;
       }
 
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+      const localAnthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
+      const imageSource = imageUrl.startsWith('data:')
+        ? { type: "base64" as const, media_type: (imageUrl.split(';')[0].split(':')[1] || "image/jpeg") as any, data: imageUrl.split(',')[1] }
+        : { type: "url" as const, url: imageUrl };
+      const completion = await localAnthropic.messages.create({
+        model: "claude-opus-4-5",
         max_tokens: 400,
+        system: "You are a furniture expert. Return only a JSON object, no markdown.",
         messages: [{
           role: "user",
           content: [
             {
-              type: "image_url",
-              image_url: { url: imageUrl, detail: "low" }
-            },
+              type: "image",
+              source: imageSource,
+            } as any,
             {
               type: "text",
-              text: `You are a furniture expert. Analyze this image and return a JSON object (no markdown) with:
+              text: `Analyze this image and return a JSON object (no markdown) with:
 {
   "title": "brief descriptive name (e.g. 'Walnut Dining Table')",
   "category": "one of: dining_table, coffee_table, desk, bed_frame, shelving, cabinet, chair, bench, outdoor, custom_built_in, other",
@@ -3258,7 +3264,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let metadata: any = {};
       try {
-        const raw = completion.choices[0].message.content ?? "{}";
+        const raw = (completion.content[0] as { type: string; text: string }).text ?? "{}";
         metadata = JSON.parse(raw.replace(/```json|```/g, "").trim());
       } catch {
         metadata = { title: "Handcrafted Piece", category: "other", description: "", materials: [] };
@@ -3988,22 +3994,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Speech analysis route
   app.post('/api/analyze-speech', audioUpload.single('audio'), async (req, res) => {
     try {
-      if (!openai) {
-        return res.status(500).json({ error: "OpenAI API not configured" });
+      if (!anthropic) {
+        return res.status(500).json({ error: "AI service not configured" });
       }
 
       if (!req.file) {
         return res.status(400).json({ error: "No audio file provided" });
       }
 
-      // Convert audio to text using OpenAI Whisper
-      const audioBuffer = req.file.buffer;
-      const audioFile = new File([audioBuffer], 'audio.wav', { type: 'audio/wav' });
-      
-      const transcription = await openai.audio.transcriptions.create({
-        file: audioFile,
-        model: 'whisper-1',
-      });
+      // Audio transcription — requires a speech-to-text service
+      // Returning a stub response since audio transcription is not available in the current AI stack
+      return res.status(501).json({ error: "Speech transcription is not available. Please type your description instead." });
 
       // Analyze the transcription to extract furniture details
       const analysisPrompt = `
@@ -4024,19 +4025,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         Return JSON only.
       `;
 
-      const analysis = await openai.chat.completions.create({
-        model: 'gpt-4o', // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-        messages: [
-          { 
-            role: 'system', 
-            content: 'You are a furniture analysis expert. Analyze text to extract furniture details or determine if it\'s not furniture-related. Respond with JSON only.' 
-          },
-          { role: 'user', content: analysisPrompt }
-        ],
-        response_format: { type: "json_object" },
+      if (!anthropic) {
+        return res.status(500).json({ error: 'AI service not available' });
+      }
+      const analysis = await anthropic.messages.create({
+        model: 'claude-opus-4-5',
+        max_tokens: 512,
+        system: 'You are a furniture analysis expert. Analyze text to extract furniture details or determine if it\'s not furniture-related. Respond with JSON only, no markdown.',
+        messages: [{ role: 'user', content: analysisPrompt }],
       });
 
-      const analysisResult = JSON.parse(analysis.choices[0].message.content || '{}');
+      const analysisResult = JSON.parse((analysis.content[0] as { type: string; text: string }).text || '{}');
       
       if (analysisResult.error === 'not_furniture') {
         return res.json({ 
@@ -5797,8 +5796,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { projectDescription, category, budget, timeline, location, priorities, style, materials, size } = req.body;
       
-      if (!openai) {
-        return res.status(500).json({ error: "OpenAI not configured" });
+      if (!anthropic) {
+        return res.status(500).json({ error: "AI service not configured" });
       }
 
       // Get all builders
@@ -5851,14 +5850,17 @@ Return a JSON object with this structure:
 
 Only include builders with scores above 60.`;
 
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+      if (!anthropic) {
+        return res.status(500).json({ error: 'AI service not available' });
+      }
+      const response = await anthropic.messages.create({
+        model: "claude-opus-4-5",
+        max_tokens: 1024,
+        system: "You are a furniture marketplace expert. Return only valid JSON with no markdown.",
         messages: [{ role: "user", content: prompt }],
-        response_format: { type: "json_object" },
-        temperature: 0.3
       });
 
-      const aiResult = JSON.parse(response.choices[0].message.content || "{}");
+      const aiResult = JSON.parse((response.content[0] as { type: string; text: string }).text || "{}");
       
       // Enhance the results with full builder data
       const enhancedMatches = aiResult.matches?.map((match: any) => {
@@ -5892,8 +5894,8 @@ Only include builders with scores above 60.`;
     try {
       const { image, searchType } = req.body;
       
-      if (!openai) {
-        return res.status(500).json({ error: "OpenAI not configured" });
+      if (!anthropic) {
+        return res.status(500).json({ error: "AI service not configured" });
       }
 
       if (!image) {
@@ -5944,31 +5946,25 @@ Return a JSON object with this structure:
 
 Only include items with similarity scores above 50. Sort by similarity descending.`;
 
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+      const imageSourceVS = (image as string).startsWith('data:')
+        ? { type: "base64" as const, media_type: ((image as string).split(';')[0].split(':')[1] || "image/jpeg") as any, data: (image as string).split(',')[1] }
+        : { type: "url" as const, url: image as string };
+      const response = await anthropic.messages.create({
+        model: "claude-opus-4-5",
+        max_tokens: 2000,
+        system: "You are an AI visual search system for furniture. Return only valid JSON with no markdown.",
         messages: [
           {
             role: "user",
             content: [
-              {
-                type: "text",
-                text: prompt
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: image
-                }
-              }
+              { type: "image", source: imageSourceVS } as any,
+              { type: "text", text: prompt }
             ]
           }
         ],
-        response_format: { type: "json_object" },
-        temperature: 0.3,
-        max_tokens: 2000
       });
 
-      const aiResult = JSON.parse(response.choices[0].message.content || "{}");
+      const aiResult = JSON.parse((response.content[0] as { type: string; text: string }).text || "{}");
       
       // Enhance results with full portfolio item data
       const enhancedResults = aiResult.results?.map((match: any) => {

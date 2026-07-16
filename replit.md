@@ -44,7 +44,7 @@ Request: Continue implementing all features systematically before review
 - **Payment Processing**: Full Stripe integration for secure transactions.
 - **File Management**: Multer for images plus audio file handling for voice messages.
 - **Real-time Infrastructure**: WebSocket server with room-based messaging, live order tracking, and collaboration features.
-- **AI-Powered Features**: OpenAI-integrated builder matching system and visual search capabilities with image recognition.
+- **AI-Powered Features**: Claude (Anthropic)-powered builder matching system, visual search with image recognition, and admin row enrichment.
 - **Mobile PWA Experience**: Complete Progressive Web App with offline mode, service worker, touch gestures, and app-like functionality.
 - **Enhanced Communication Suite**: Video calls, voice messages, file sharing, auto-quote generation, smart scheduling.
 - **Advanced Analytics**: Business intelligence dashboard with revenue tracking and performance metrics.

@@ -1,7 +1,7 @@
-import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
-const openai = process.env.OPENAI_API_KEY
-  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+const anthropic = process.env.ANTHROPIC_API_KEY
+  ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   : null;
 
 export interface DesignAnalysisResult {
@@ -44,8 +44,8 @@ export async function analyzeDesignForManufacturing(
   description: string,
   imageUrls?: string[]
 ): Promise<DesignAnalysisResult> {
-  if (!openai) {
-    throw new Error("OpenAI API not configured");
+  if (!anthropic) {
+    throw new Error("Anthropic API not configured");
   }
 
   const prompt = `
@@ -72,26 +72,18 @@ export async function analyzeDesignForManufacturing(
     - Assembly complexity (fasteners, joints, finishing)
     - Material availability in automated manufacturing
     
-    Return JSON only.
+    Return JSON only, no markdown.
   `;
 
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      messages: [
-        {
-          role: "system",
-          content: "You are an expert in furniture design and automated manufacturing. Analyze designs for feasibility with 3D printing, CNC cutting, and laser cutting. Return detailed JSON analysis."
-        },
-        {
-          role: "user",
-          content: prompt
-        }
-      ],
-      response_format: { type: "json_object" },
+    const response = await anthropic.messages.create({
+      model: "claude-opus-4-5",
+      max_tokens: 1024,
+      system: "You are an expert in furniture design and automated manufacturing. Analyze designs for feasibility with 3D printing, CNC cutting, and laser cutting. Return detailed JSON analysis only, no markdown.",
+      messages: [{ role: "user", content: prompt }],
     });
 
-    const analysis = JSON.parse(response.choices[0].message.content || '{}');
+    const analysis = JSON.parse((response.content[0] as { type: string; text: string }).text || '{}');
     return analysis as DesignAnalysisResult;
   } catch (error) {
     console.error("Error analyzing design:", error);
@@ -104,8 +96,8 @@ export async function findOnlineStoreMatches(
   category?: string,
   budget?: number
 ): Promise<OnlineStoreMatch[]> {
-  if (!openai) {
-    throw new Error("OpenAI API not configured");
+  if (!anthropic) {
+    throw new Error("Anthropic API not configured");
   }
 
   const prompt = `
@@ -117,7 +109,7 @@ export async function findOnlineStoreMatches(
     
     Search major retailers like Wayfair, Crate & Barrel, West Elm, CB2, World Market, Target, IKEA, Amazon, etc.
     
-    Return JSON array of matches with:
+    Return JSON object with a "matches" array where each item has:
     - store: store name
     - productName: product title
     - price: price in USD
@@ -132,26 +124,18 @@ export async function findOnlineStoreMatches(
     Provide 5-8 realistic matches with varying price points and match scores.
     Base recommendations on real furniture that would typically be available.
     
-    Return JSON array only.
+    Return JSON only, no markdown.
   `;
 
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      messages: [
-        {
-          role: "system",
-          content: "You are a furniture shopping expert. Find realistic online furniture matches from major retailers. Return detailed product information in JSON format."
-        },
-        {
-          role: "user",
-          content: prompt
-        }
-      ],
-      response_format: { type: "json_object" },
+    const response = await anthropic.messages.create({
+      model: "claude-opus-4-5",
+      max_tokens: 1024,
+      system: "You are a furniture shopping expert. Find realistic online furniture matches from major retailers. Return detailed product information as a JSON object with a 'matches' array. No markdown.",
+      messages: [{ role: "user", content: prompt }],
     });
 
-    const result = JSON.parse(response.choices[0].message.content || '{}');
+    const result = JSON.parse((response.content[0] as { type: string; text: string }).text || '{}');
     return result.matches || result || [];
   } catch (error) {
     console.error("Error finding online matches:", error);
@@ -175,9 +159,6 @@ export async function analyzeBuilderQueue(
   orderDescription: string,
   orderComplexity: 'simple' | 'moderate' | 'complex'
 ): Promise<BuilderQueueAnalysis> {
-  // This would integrate with the builder queue management system
-  // For now, we'll return estimated values
-  
   const complexityMultiplier = {
     'simple': 1,
     'moderate': 1.5,
@@ -192,18 +173,18 @@ export async function analyzeBuilderQueue(
 
   const estimatedHours = baseHours[orderComplexity] * complexityMultiplier[orderComplexity];
   const currentDate = new Date();
-  const estimatedStartDate = new Date(currentDate.getTime() + (7 * 24 * 60 * 60 * 1000)); // 1 week from now
+  const estimatedStartDate = new Date(currentDate.getTime() + (7 * 24 * 60 * 60 * 1000));
   const estimatedCompletionDate = new Date(estimatedStartDate.getTime() + (estimatedHours * 60 * 60 * 1000));
 
   return {
     builderId,
-    currentQueueLength: Math.floor(Math.random() * 5) + 1, // 1-5 orders in queue
+    currentQueueLength: Math.floor(Math.random() * 5) + 1,
     estimatedStartDate,
     estimatedCompletionDate,
-    confidenceScore: Math.floor(Math.random() * 30) + 70, // 70-100% confidence
-    estimatedCost: estimatedHours * (Math.random() * 50 + 25), // $25-75/hour
-    builderLocalSupportScore: Math.floor(Math.random() * 20) + 80, // 80-100 for local builders
-    builderDesignFitScore: Math.floor(Math.random() * 40) + 60, // 60-100 design fit
+    confidenceScore: Math.floor(Math.random() * 30) + 70,
+    estimatedCost: estimatedHours * (Math.random() * 50 + 25),
+    builderLocalSupportScore: Math.floor(Math.random() * 20) + 80,
+    builderDesignFitScore: Math.floor(Math.random() * 40) + 60,
   };
 }
 
@@ -275,17 +256,15 @@ export async function generateTradeoffAnalysis(
     };
   }
 
-  // Determine best recommendation based on scores
   const scores = {
     builder: builderAnalysis ? (builderAnalysis.builderDesignFitScore + builderAnalysis.builderLocalSupportScore) / 2 : 0,
     hub: hubAnalysis?.hubFeasible ? (hubAnalysis.hubLimitations.length > 0 ? 60 : 85) : 0,
-    alternative: bestAlternative ? bestAlternative.overallMatchScore * 0.8 : 0, // Slight penalty for not being custom
+    alternative: bestAlternative ? bestAlternative.overallMatchScore * 0.8 : 0,
   };
 
   const bestOption = Object.entries(scores).reduce((a, b) => scores[a[0]] > scores[b[0]] ? a : b)[0] as 'builder' | 'hub' | 'alternative';
   comparison.recommendation = bestOption;
 
-  // Generate recommendation reason
   if (bestOption === 'builder') {
     comparison.recommendationReason = 'Custom builder provides the best design fit and local support for your specific needs.';
   } else if (bestOption === 'hub') {

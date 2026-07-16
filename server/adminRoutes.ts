@@ -7,7 +7,7 @@ import {
   requireSuperAdmin,
 } from "./adminAuth";
 import { AnalyticsService } from "./analyticsService";
-import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
 // Validation schemas
 const adminLoginSchema = z.object({
@@ -1000,9 +1000,9 @@ export function setupAdminRoutes(app: Express) {
       if (!rows[0]) return res.status(404).json({ error: "Builder not found" });
 
       const b = rows[0];
-      if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: "OpenAI not configured" });
+      if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "Anthropic not configured" });
 
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
       const alreadyKnown: string[] = [];
       if (b.website_url) alreadyKnown.push(`website: ${b.website_url}`);
@@ -1012,7 +1012,7 @@ export function setupAdminRoutes(app: Express) {
       if (b.pinterest_url) alreadyKnown.push(`pinterest: ${b.pinterest_url}`);
       if (b.etsy_url) alreadyKnown.push(`etsy: ${b.etsy_url}`);
 
-      const prompt = `You are a research assistant for a furniture marketplace. Research the furniture maker or woodworker business called "${b.business_name}" based in ${b.location}${b.zip_code ? ` (${b.zip_code})` : ""}.
+      const prompt = `Research the furniture maker or woodworker business called "${b.business_name}" based in ${b.location}${b.zip_code ? ` (${b.zip_code})` : ""}.
 
 ${alreadyKnown.length > 0 ? `We already have: ${alreadyKnown.join(", ")}. Only suggest fields we don't already have.` : ""}
 
@@ -1031,17 +1031,16 @@ Return ONLY a valid JSON object (no markdown, no explanation) with any of these 
 
 Only include fields you are confident about. Omit fields you cannot verify. If you don't recognize this specific business, return {}.`;
 
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.1,
+      const completion = await anthropic.messages.create({
+        model: "claude-opus-4-5",
         max_tokens: 500,
-        response_format: { type: "json_object" },
+        system: "You are a research assistant for a furniture marketplace. Return only valid JSON with no markdown or explanation.",
+        messages: [{ role: "user", content: prompt }],
       });
 
       let suggestions: Record<string, unknown> = {};
       try {
-        const raw = completion.choices[0]?.message?.content || "{}";
+        const raw = (completion.content[0] as { type: string; text: string })?.text || "{}";
         suggestions = JSON.parse(raw);
       } catch {
         suggestions = {};
