@@ -985,6 +985,220 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
+  // ── AI Agent Builder Review ────────────────────────────────────────────────
+  app.post("/api/admin/builders/:id/agent-review", requireAdminAuth, async (req: Request, res: Response) => {
+    const builderId = parseInt(req.params.id);
+    if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
+
+    try {
+      const { rows } = await pool.query(`SELECT * FROM builders WHERE id = $1`, [builderId]);
+      if (!rows[0]) return res.status(404).json({ error: "Builder not found" });
+      const b = rows[0];
+
+      if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "Anthropic not configured" });
+      const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+
+      // ── Tool implementations ──
+      async function validateUrl(url: string): Promise<{ live: boolean; status: number; finalUrl: string; error?: string }> {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+          const response = await fetch(url, {
+            method: 'HEAD', redirect: 'follow', signal: controller.signal,
+            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BuiltInByForResearch/1.0)' },
+          });
+          clearTimeout(timer);
+          return { live: response.status < 400, status: response.status, finalUrl: response.url };
+        } catch (e: any) {
+          return { live: false, status: 0, finalUrl: url, error: e.message };
+        }
+      }
+
+      async function scrapeUrl(url: string): Promise<{ success: boolean; content?: string; finalUrl?: string; error?: string }> {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 12000);
+          const response = await fetch(url, {
+            signal: controller.signal,
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' },
+          });
+          clearTimeout(timer);
+          const html = await response.text();
+          const text = html
+            .replace(/<script[\s\S]*?<\/script>/gi, '')
+            .replace(/<style[\s\S]*?<\/style>/gi, '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+            .replace(/\s+/g, ' ').trim().slice(0, 5000);
+          return { success: true, content: text, finalUrl: response.url };
+        } catch (e: any) {
+          return { success: false, error: e.message };
+        }
+      }
+
+      // ── Tool schema ──
+      const tools: any[] = [
+        {
+          name: "validate_url",
+          description: "Check if a URL is live and accessible. Returns live:true/false and HTTP status.",
+          input_schema: {
+            type: "object",
+            properties: { url: { type: "string", description: "Full URL to check (https://...)" } },
+            required: ["url"],
+          },
+        },
+        {
+          name: "scrape_url",
+          description: "Fetch and read the text content of a webpage. Use to confirm a builder's identity and extract info from their site.",
+          input_schema: {
+            type: "object",
+            properties: { url: { type: "string", description: "Full URL to read" } },
+            required: ["url"],
+          },
+        },
+        {
+          name: "complete_review",
+          description: "Save all findings and complete the review. MUST be called as your final action.",
+          input_schema: {
+            type: "object",
+            properties: {
+              status: { type: "string", enum: ["agent_valid", "agent_rejected"], description: "agent_valid = confirmed real furniture builder with live web presence; agent_rejected = cannot confirm or inactive" },
+              websiteUrl: { type: "string" },
+              instagramUrl: { type: "string" },
+              facebookUrl: { type: "string" },
+              tiktokUrl: { type: "string" },
+              pinterestUrl: { type: "string" },
+              etsyUrl: { type: "string" },
+              bio: { type: "string", description: "1-2 sentence bio from their actual site" },
+              specialties: { type: "array", items: { type: "string" } },
+              region: { type: "string", enum: ["Northeast", "Southeast", "Midwest", "West Coast", "Southwest"] },
+              agentNotes: { type: "string", description: "Detailed notes: which URLs checked, what was found, reasoning for status decision" },
+            },
+            required: ["status", "agentNotes"],
+          },
+        },
+      ];
+
+      const systemPrompt = `You are an AI research agent for "Built In By For", a furniture marketplace. Research furniture builders to validate and enrich their profiles.
+
+Your process:
+1. Based on the builder name and location, generate candidate URLs for their website, Instagram, Facebook, Etsy, TikTok, Pinterest
+2. Validate each candidate URL using validate_url
+3. For any live URL, use scrape_url to read the page and confirm it belongs to this builder
+4. Call complete_review with all validated findings
+
+Status rules:
+- agent_valid: at least one confirmed live web presence (website or social) that confirms this is a real furniture/woodworking business
+- agent_rejected: no web presence found, or business appears inactive or not furniture-related
+
+Always validate URLs before including them. Be specific in agentNotes about what you checked. You MUST call complete_review as your final action.`;
+
+      const userMsg = `Research this builder and complete a review:
+
+Business Name: ${b.business_name}
+Location: ${b.location}${b.zip_code ? ` (${b.zip_code})` : ''}${b.region ? ` — Region: ${b.region}` : ''}
+${b.bio ? `\nExisting bio: ${b.bio}` : ''}
+${b.website_url ? `\nKnown website: ${b.website_url}` : ''}
+${b.instagram_url ? `\nKnown Instagram: ${b.instagram_url}` : ''}
+${b.facebook_url ? `\nKnown Facebook: ${b.facebook_url}` : ''}
+${b.etsy_url ? `\nKnown Etsy: ${b.etsy_url}` : ''}
+${b.tiktok_url ? `\nKnown TikTok: ${b.tiktok_url}` : ''}
+
+Validate any existing URLs, find any missing ones, and complete the review.`;
+
+      // ── Agentic loop ──
+      const messages: any[] = [{ role: "user", content: userMsg }];
+      let reviewResult: any = null;
+      const MAX_ITER = 12;
+
+      for (let i = 0; i < MAX_ITER; i++) {
+        const response = await anthropic.messages.create({
+          model: "claude-opus-4-5",
+          max_tokens: 2048,
+          system: systemPrompt,
+          tools,
+          messages,
+        });
+
+        messages.push({ role: "assistant", content: response.content });
+
+        if (response.stop_reason === "end_turn") break;
+
+        if (response.stop_reason === "tool_use") {
+          const toolResults: any[] = [];
+
+          for (const block of response.content as any[]) {
+            if (block.type !== "tool_use") continue;
+            let result: any;
+
+            if (block.name === "validate_url") {
+              result = await validateUrl(block.input.url);
+            } else if (block.name === "scrape_url") {
+              result = await scrapeUrl(block.input.url);
+            } else if (block.name === "complete_review") {
+              reviewResult = block.input;
+              result = { saved: true };
+            }
+
+            toolResults.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) });
+          }
+
+          messages.push({ role: "user", content: toolResults });
+          if (reviewResult) break;
+        }
+      }
+
+      // ── Apply review to DB ──
+      if (reviewResult) {
+        const setClauses: string[] = [];
+        const params: any[] = [];
+        let idx = 1;
+
+        const fieldMap: Record<string, string> = {
+          websiteUrl: "website_url", instagramUrl: "instagram_url",
+          facebookUrl: "facebook_url", tiktokUrl: "tiktok_url",
+          pinterestUrl: "pinterest_url", etsyUrl: "etsy_url",
+          bio: "bio", region: "region", status: "status",
+        };
+
+        for (const [key, col] of Object.entries(fieldMap)) {
+          if (reviewResult[key]) {
+            setClauses.push(`${col} = $${idx++}`);
+            params.push(reviewResult[key]);
+          }
+        }
+
+        if (Array.isArray(reviewResult.specialties) && reviewResult.specialties.length > 0) {
+          setClauses.push(`specialties = $${idx++}`);
+          params.push(JSON.stringify(reviewResult.specialties));
+        }
+
+        // Always set status
+        if (!reviewResult.status) { setClauses.push(`status = $${idx++}`); params.push("agent_valid"); }
+
+        // Prepend agent notes to admin_notes
+        const ts = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        const newNote = `[Agent Review — ${ts}]\n${reviewResult.agentNotes}`;
+        const combined = b.admin_notes ? `${newNote}\n\n---\n\n${b.admin_notes}` : newNote;
+        setClauses.push(`admin_notes = $${idx++}`);
+        params.push(combined);
+
+        if (setClauses.length > 0) {
+          params.push(builderId);
+          await pool.query(`UPDATE builders SET ${setClauses.join(', ')} WHERE id = $${idx}`, params);
+        }
+
+        const fieldsUpdated = [...Object.keys(fieldMap).filter(k => reviewResult[k]), ...(reviewResult.specialties?.length ? ['specialties'] : [])];
+        return res.json({ success: true, builderName: b.business_name, status: reviewResult.status, fieldsUpdated, agentNotes: reviewResult.agentNotes });
+      }
+
+      return res.json({ success: false, builderName: b.business_name, error: "Agent did not complete within iteration limit" });
+    } catch (error) {
+      console.error("Agent review error:", error);
+      res.status(500).json({ error: "Agent review failed" });
+    }
+  });
+
   // ── AI Web Enrich ──────────────────────────────────────────────────────────
   app.post("/api/admin/builders/:id/enrich", requireAdminAuth, async (req: Request, res: Response) => {
     const builderId = parseInt(req.params.id);

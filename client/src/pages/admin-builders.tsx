@@ -58,6 +58,7 @@ import {
   Link,
   Info,
   Sparkles,
+  Bot,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -791,6 +792,8 @@ export default function AdminBuilders() {
   const [pendingEdits, setPendingEdits] = useState<Record<number, Partial<Builder>>>({});
   const [editingCell, setEditingCell] = useState<{ rowId: number; field: string } | null>(null);
   const [enrichingRows, setEnrichingRows] = useState<Set<number>>(new Set());
+  const [agentRunningRows, setAgentRunningRows] = useState<Set<number>>(new Set());
+  const [agentBatchRunning, setAgentBatchRunning] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -1079,6 +1082,49 @@ export default function AdminBuilders() {
     }
   }
 
+  async function handleAgentReview(builder: Builder) {
+    setAgentRunningRows(prev => new Set(prev).add(builder.id));
+    try {
+      const res = await apiRequest('POST', `/api/admin/builders/${builder.id}/agent-review`);
+      const data = await res.json();
+      if (data.success) {
+        await queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+        const statusLabel = data.status === 'agent_valid' ? '✓ Valid' : '✗ Rejected';
+        const fieldsLabel = data.fieldsUpdated?.length ? `Updated: ${data.fieldsUpdated.join(', ')}` : 'Status set, no new fields found';
+        toast({
+          title: `Agent reviewed ${data.builderName} — ${statusLabel}`,
+          description: fieldsLabel,
+        });
+      } else {
+        toast({ title: "Agent review incomplete", description: data.error || "Agent could not finish.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Agent review failed", description: "Could not reach the agent service.", variant: "destructive" });
+    } finally {
+      setAgentRunningRows(prev => { const n = new Set(prev); n.delete(builder.id); return n; });
+    }
+  }
+
+  async function handleAgentBatch() {
+    const toReview = filtered.slice(0, 20); // cap at 20 per batch
+    setAgentBatchRunning(true);
+    let done = 0;
+    for (const builder of toReview) {
+      setAgentRunningRows(prev => new Set(prev).add(builder.id));
+      try {
+        const res = await apiRequest('POST', `/api/admin/builders/${builder.id}/agent-review`);
+        const data = await res.json();
+        if (data.success) await queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+        done++;
+      } catch { /* continue on individual failure */ }
+      finally {
+        setAgentRunningRows(prev => { const n = new Set(prev); n.delete(builder.id); return n; });
+      }
+    }
+    setAgentBatchRunning(false);
+    toast({ title: `Agent batch complete`, description: `Reviewed ${done} of ${toReview.length} builders.` });
+  }
+
   function toggleCol(key: string) {
     setVisibleCols(prev => {
       const next = new Set(prev);
@@ -1113,6 +1159,18 @@ export default function AdminBuilders() {
                 <a href="/admin/dashboard" className="px-4 py-2 text-gray-600 hover:text-gray-900 transition-colors">
                   ← Back to Dashboard
                 </a>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 border-teal-300 text-teal-700 hover:bg-teal-50"
+                  onClick={handleAgentBatch}
+                  disabled={agentBatchRunning}
+                  title={`Run AI Agent on up to 20 of the currently filtered builders`}
+                >
+                  {agentBatchRunning
+                    ? <><span className="animate-spin">⟳</span> Agent running…</>
+                    : <><Bot className="h-4 w-4" /> Run Agent ({Math.min(filtered.length, 20)})</>}
+                </Button>
                 <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
                   <DialogTrigger asChild>
                     <Button><Plus className="h-4 w-4 mr-2" />Add Builder</Button>
@@ -1837,12 +1895,21 @@ export default function AdminBuilders() {
                                 </>
                               )}
                               <Button variant="outline" size="sm" className="h-6 w-6 p-0 text-violet-600 hover:bg-violet-50"
-                                title="AI Enrich — search for website, social links, bio"
+                                title="AI Enrich — suggest website, social links, bio (staged for review)"
                                 onClick={() => handleEnrich(builder)}
                                 disabled={enrichingRows.has(builder.id)}>
                                 {enrichingRows.has(builder.id)
                                   ? <span className="animate-spin text-[10px]">⟳</span>
                                   : <Sparkles className="h-3 w-3" />}
+                              </Button>
+                              <Button variant="outline" size="sm"
+                                className={`h-6 w-6 p-0 ${agentRunningRows.has(builder.id) ? 'text-teal-500' : 'text-teal-700 hover:bg-teal-50'}`}
+                                title="Run AI Agent — autonomously research, validate & update this builder"
+                                onClick={() => handleAgentReview(builder)}
+                                disabled={agentRunningRows.has(builder.id)}>
+                                {agentRunningRows.has(builder.id)
+                                  ? <span className="animate-spin text-[10px]">⟳</span>
+                                  : <Bot className="h-3 w-3" />}
                               </Button>
                               <Button variant="outline" size="sm" className="h-6 w-6 p-0" title="View details"
                                 onClick={() => setSelectedBuilderId(builder.id)}>
