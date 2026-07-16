@@ -990,6 +990,79 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
+  // ── Bulk Update (CSV Import) ───────────────────────────────────────────────
+  app.post("/api/admin/builders/bulk-update", requireAdminAuth, async (req: Request, res: Response) => {
+    const { updates } = req.body as { updates: Record<string, string>[] };
+    if (!Array.isArray(updates) || updates.length === 0) {
+      return res.status(400).json({ error: "No updates provided" });
+    }
+
+    const fieldMap: Record<string, string> = {
+      businessName: "business_name", aliasName: "alias_name",
+      location: "location", region: "region", bio: "bio",
+      status: "status", maturity: "maturity", zipCode: "zip_code",
+      verified: "verified", isActive: "is_active", isListed: "listed",
+      optedIn: "opted_in", contacted: "contacted",
+      adminNotes: "admin_notes",
+      lastReviewDate: "last_review_date",
+      lastReviewComments: "last_review_comments",
+      lastAgentReview: "last_agent_review",
+      agentNotes: "agent_notes",
+      websiteUrl: "website_url", instagramUrl: "instagram_url",
+      facebookUrl: "facebook_url", pinterestUrl: "pinterest_url",
+      tiktokUrl: "tiktok_url", etsyUrl: "etsy_url",
+      foundedYear: "founded_year", businessAddress: "business_address",
+    };
+    const boolFields = new Set(["verified", "isActive", "isListed", "optedIn", "contacted"]);
+
+    let updated = 0, failed = 0;
+    const errors: string[] = [];
+
+    for (const row of updates) {
+      const id = parseInt(row.id);
+      if (isNaN(id)) { failed++; errors.push(`Invalid id: ${row.id}`); continue; }
+
+      const setClauses: string[] = [];
+      const values: any[] = [];
+      let idx = 1;
+
+      for (const [jsKey, dbCol] of Object.entries(fieldMap)) {
+        const val = row[jsKey];
+        if (val === undefined || val === '') continue; // skip empty — don't overwrite
+        const coerced = boolFields.has(jsKey)
+          ? (val === 'true' || val === '1' || val === 'yes')
+          : val;
+        setClauses.push(`${dbCol} = $${idx++}`);
+        values.push(coerced);
+      }
+
+      // specialties — semicolon-separated in CSV
+      if (row.specialties !== undefined && row.specialties !== '') {
+        setClauses.push(`specialties = $${idx++}`);
+        values.push(JSON.stringify(row.specialties.split(';').map((s: string) => s.trim()).filter(Boolean)));
+      }
+
+      if (setClauses.length === 0) continue; // nothing to update for this row
+
+      setClauses.push(`updated_at = NOW()`);
+      values.push(id);
+
+      try {
+        const result = await pool.query(
+          `UPDATE builders SET ${setClauses.join(', ')} WHERE id = $${idx} RETURNING id`,
+          values
+        );
+        if (result.rows.length === 0) { failed++; errors.push(`Builder ${id} not found`); }
+        else { updated++; }
+      } catch (e: any) {
+        failed++;
+        errors.push(`Builder ${id}: ${e.message}`);
+      }
+    }
+
+    res.json({ updated, failed, errors });
+  });
+
   // ── AI Agent Builder Review ────────────────────────────────────────────────
   app.post("/api/admin/builders/:id/agent-review", requireAdminAuth, async (req: Request, res: Response) => {
     const builderId = parseInt(req.params.id);

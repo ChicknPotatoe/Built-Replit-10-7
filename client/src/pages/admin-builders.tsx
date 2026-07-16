@@ -59,6 +59,8 @@ import {
   Info,
   Sparkles,
   Bot,
+  Download,
+  Upload,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -803,6 +805,10 @@ export default function AdminBuilders() {
   const [agentRunningRows, setAgentRunningRows] = useState<Set<number>>(new Set());
   const [agentBatchRunning, setAgentBatchRunning] = useState(false);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importParsed, setImportParsed] = useState<Record<string, string>[]>([]);
+  const [importRunning, setImportRunning] = useState(false);
+  const [importResult, setImportResult] = useState<{ updated: number; failed: number; errors: string[] } | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -1114,6 +1120,85 @@ export default function AdminBuilders() {
     }
   }
 
+  // ── Export ────────────────────────────────────────────────────────────────
+  const EXPORT_FIELDS: (keyof Builder)[] = [
+    'id','businessName','aliasName','location','zipCode','region','status','maturity',
+    'bio','websiteUrl','instagramUrl','facebookUrl','tiktokUrl','pinterestUrl','etsyUrl',
+    'specialties','isListed','isActive','optedIn','verified','contacted',
+    'adminNotes','lastReviewDate','lastReviewComments','lastAgentReview','agentNotes',
+  ];
+
+  function exportBuilders() {
+    const src = selectedRows.size > 0 ? sortedBuilders.filter(b => selectedRows.has(b.id)) : sortedBuilders;
+    const escape = (v: unknown) => {
+      if (v == null) return '';
+      if (Array.isArray(v)) return (v as string[]).join(';');
+      return String(v).replace(/"/g, '""');
+    };
+    const header = EXPORT_FIELDS.join(',');
+    const rows = src.map(b => EXPORT_FIELDS.map(f => `"${escape(b[f])}"`).join(','));
+    const csv = [header, ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `builders-${new Date().toISOString().split('T')[0]}${selectedRows.size > 0 ? `-selected${selectedRows.size}` : ''}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: `Exported ${src.length} builder${src.length !== 1 ? 's' : ''} to CSV` });
+  }
+
+  // ── Import ────────────────────────────────────────────────────────────────
+  function parseCSV(text: string): Record<string, string>[] {
+    const lines = text.trim().split('\n');
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+    return lines.slice(1).map(line => {
+      // Simple CSV parse — handles quoted fields with commas
+      const vals: string[] = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { inQ = !inQ; }
+        else if (ch === ',' && !inQ) { vals.push(cur.replace(/^"|"$/g, '')); cur = ''; }
+        else { cur += ch; }
+      }
+      vals.push(cur.replace(/^"|"$/g, ''));
+      const row: Record<string, string> = {};
+      headers.forEach((h, i) => { row[h] = (vals[i] ?? '').trim(); });
+      return row;
+    }).filter(r => r.id);
+  }
+
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      const parsed = parseCSV(text);
+      setImportParsed(parsed);
+      setImportResult(null);
+      setImportDialogOpen(true);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  }
+
+  async function runImport() {
+    setImportRunning(true);
+    try {
+      const res = await apiRequest('POST', '/api/admin/builders/bulk-update', { updates: importParsed });
+      const data = await res.json();
+      setImportResult(data);
+      await queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+    } catch (err: any) {
+      setImportResult({ updated: 0, failed: importParsed.length, errors: [err.message] });
+    } finally {
+      setImportRunning(false);
+    }
+  }
+
   const REVIEWED_STATUSES = new Set(['agent_valid', 'agent_rejected', 'verified', 'disabled']);
 
   async function handleAgentBatch() {
@@ -1179,6 +1264,17 @@ export default function AdminBuilders() {
                 <a href="/admin/dashboard" className="px-4 py-2 text-gray-600 hover:text-gray-900 transition-colors">
                   ← Back to Dashboard
                 </a>
+                {/* Export */}
+                <Button variant="outline" size="sm" className="gap-2" onClick={exportBuilders}
+                  title={selectedRows.size > 0 ? `Export ${selectedRows.size} selected builders` : `Export all ${sortedBuilders.length} filtered builders`}>
+                  <Download className="h-4 w-4" />
+                  {selectedRows.size > 0 ? `Export (${selectedRows.size})` : 'Export CSV'}
+                </Button>
+                {/* Import — hidden file input triggered by button */}
+                <input type="file" accept=".csv" className="hidden" id="csv-import-input" onChange={handleFileSelect} />
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => document.getElementById('csv-import-input')?.click()}>
+                  <Upload className="h-4 w-4" /> Import CSV
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -2069,6 +2165,63 @@ export default function AdminBuilders() {
                 {updateBuilderMutation.isPending ? "Disabling…" : "Disable Builder"}
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* ── Import CSV Dialog ─────────────────────────────────────────── */}
+        <Dialog open={importDialogOpen} onOpenChange={(v) => { if (!v) { setImportDialogOpen(false); setImportResult(null); } }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2"><Upload className="h-4 w-4" /> Import Builders from CSV</DialogTitle>
+              <DialogDescription>
+                Rows are matched by <code className="text-xs bg-gray-100 px-1 rounded">id</code>. Only non-empty cells overwrite existing values. Empty cells are ignored.
+              </DialogDescription>
+            </DialogHeader>
+
+            {!importResult ? (
+              <>
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                    <p className="text-sm font-medium text-amber-800">{importParsed.length} rows ready to import</p>
+                    {importParsed.length > 0 && (
+                      <p className="text-xs text-amber-700 mt-1">
+                        IDs: {importParsed.slice(0, 8).map(r => r.id).join(', ')}{importParsed.length > 8 ? ` … +${importParsed.length - 8} more` : ''}
+                      </p>
+                    )}
+                  </div>
+                  <div className="rounded-lg border bg-gray-50 px-4 py-3">
+                    <p className="text-xs text-gray-500 font-medium mb-1">Columns detected:</p>
+                    <p className="text-xs text-gray-700 break-all">{importParsed[0] ? Object.keys(importParsed[0]).join(', ') : '—'}</p>
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    Tip: Export first to get a correctly-formatted CSV, edit it externally, then reimport.
+                  </p>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setImportDialogOpen(false)}>Cancel</Button>
+                  <Button onClick={runImport} disabled={importRunning || importParsed.length === 0}>
+                    {importRunning ? <><span className="animate-spin mr-1">⟳</span> Importing…</> : `Import ${importParsed.length} rows`}
+                  </Button>
+                </DialogFooter>
+              </>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  <div className={`rounded-lg border px-4 py-3 ${importResult.failed === 0 ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'}`}>
+                    <p className="text-sm font-semibold">{importResult.updated} updated · {importResult.failed} failed</p>
+                  </div>
+                  {importResult.errors.length > 0 && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 max-h-40 overflow-y-auto">
+                      <p className="text-xs font-medium text-red-700 mb-1">Errors:</p>
+                      {importResult.errors.map((e, i) => <p key={i} className="text-xs text-red-600">{e}</p>)}
+                    </div>
+                  )}
+                </div>
+                <DialogFooter>
+                  <Button onClick={() => { setImportDialogOpen(false); setImportResult(null); }}>Done</Button>
+                </DialogFooter>
+              </>
+            )}
           </DialogContent>
         </Dialog>
       </div>
