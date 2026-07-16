@@ -431,6 +431,7 @@ export function setupAdminRoutes(app: Express) {
         pinterestUrl: r.pinterest_url,
         tiktokUrl: r.tiktok_url,
         etsyUrl: r.etsy_url,
+        furnitureCategories: Array.isArray(r.furniture_categories) ? r.furniture_categories : (typeof r.furniture_categories === 'string' ? JSON.parse(r.furniture_categories || '[]') : []),
         foundedYear: r.founded_year,
         maturity: r.maturity,
         status: r.status,
@@ -542,16 +543,21 @@ export function setupAdminRoutes(app: Express) {
         }
       }
 
-      // specialties is a text[] column — handle array serialization separately
-      if ("specialties" in updates) {
-        const spec = updates.specialties;
-        const arr = Array.isArray(spec)
-          ? spec
-          : typeof spec === "string"
-            ? spec.split(",").map((s: string) => s.trim()).filter(Boolean)
-            : [];
-        setClauses.push(`specialties = $${paramIdx++}`);
-        values.push(JSON.stringify(arr));
+      // Array columns — handle text[] serialization separately
+      for (const [jsKey, dbCol] of [
+        ["specialties", "specialties"],
+        ["furnitureCategories", "furniture_categories"],
+      ] as [string, string][]) {
+        if (jsKey in updates) {
+          const raw = updates[jsKey];
+          const arr = Array.isArray(raw)
+            ? raw
+            : typeof raw === "string"
+              ? raw.split(",").map((s: string) => s.trim()).filter(Boolean)
+              : [];
+          setClauses.push(`${dbCol} = $${paramIdx++}`);
+          values.push(JSON.stringify(arr));
+        }
       }
       setClauses.push(`updated_at = NOW()`);
       values.push(builderId);
@@ -607,6 +613,7 @@ export function setupAdminRoutes(app: Express) {
         pinterestUrl: r.pinterest_url,
         tiktokUrl: r.tiktok_url,
         etsyUrl: r.etsy_url,
+        furnitureCategories: Array.isArray(r.furniture_categories) ? r.furniture_categories : (typeof r.furniture_categories === 'string' ? JSON.parse(r.furniture_categories || '[]') : []),
         foundedYear: r.founded_year,
         maturity: r.maturity,
         status: r.status,

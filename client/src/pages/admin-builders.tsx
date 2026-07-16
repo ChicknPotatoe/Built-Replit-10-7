@@ -82,6 +82,7 @@ interface Builder {
   pinterestUrl?: string;
   tiktokUrl?: string;
   etsyUrl?: string;
+  furnitureCategories?: string[];
   foundedYear?: number;
   maturity: string;
   status?: string;
@@ -663,7 +664,7 @@ interface ColDef {
   key: string;
   label: string;
   defaultOn: boolean;
-  type: 'text' | 'url' | 'number' | 'textarea' | 'select' | 'boolean' | 'computed' | 'date' | 'specialties';
+  type: 'text' | 'url' | 'number' | 'textarea' | 'select' | 'boolean' | 'computed' | 'date' | 'specialties' | 'categories';
   sortable?: boolean;
   options?: string[];
   meta: ColMeta;
@@ -719,6 +720,10 @@ const COL_DEFS: ColDef[] = [
 
   { key: 'etsyUrl', label: 'Etsy Shop', defaultOn: false, type: 'url',
     meta: { def: "The builder's Etsy shop URL.", public: "Admin-only. Not shown publicly on the site.", usage: "Tracked internally to identify builders who already sell online and assess their product range, pricing, and customer feedback before outreach." } },
+
+  { key: 'furnitureCategories', label: 'Builds', defaultOn: true, type: 'categories',
+    options: ['Tables','Seating','Storage','Bedroom','Outdoor','Office','Lighting','Decor'],
+    meta: { def: "The furniture categories this builder will take orders for, matching the top-level categories buyers select from in the order flow.", public: "Admin-only. Used internally to match builders to incoming orders.", usage: "Drives builder-to-order matching. When a buyer selects a category (e.g. Tables), only builders with that category checked are surfaced as matches." } },
 
   { key: 'specialties', label: 'Specialties', defaultOn: false, type: 'specialties',
     meta: { def: "A list of furniture types or styles this builder specializes in (e.g. dining tables, live edge, mid-century).", public: "Displayed as tags on the public profile page and in search result cards.", usage: "Powers keyword search matching. Buyers searching for a specific furniture type are matched to builders with that specialty. Contributes to Quality score (+2 pts)." } },
@@ -1697,12 +1702,55 @@ export default function AdminBuilders() {
                         );
                       }
 
+                      function EditableCategories({ col }: { col: ColDef }) {
+                        const raw = getCellVal(col.key);
+                        const selected: string[] = Array.isArray(raw) ? raw as string[] : [];
+                        const pending = col.key in rowPending;
+                        const opts = col.options || [];
+                        const toggle = (opt: string) => {
+                          const next = selected.includes(opt)
+                            ? selected.filter(s => s !== opt)
+                            : [...selected, opt];
+                          commitEdit(builder.id, col.key, next);
+                        };
+                        return (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <div className={`cursor-pointer rounded px-1 py-0.5 min-h-[22px] text-xs hover:bg-blue-50 hover:outline hover:outline-1 hover:outline-blue-200 transition-all min-w-[80px] ${pending ? 'bg-amber-50' : ''}`}>
+                                {selected.length === 0 ? (
+                                  <span className="text-gray-300 italic">none</span>
+                                ) : (
+                                  <div className="flex flex-wrap gap-0.5">
+                                    {selected.map(s => (
+                                      <span key={s} className="inline-block bg-teal-100 text-teal-700 rounded px-1 py-0 text-[10px] font-medium">{s}</span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-44 p-2" align="start">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Furniture categories</p>
+                              <div className="space-y-1">
+                                {opts.map(opt => (
+                                  <label key={opt} className="flex items-center gap-2 cursor-pointer text-xs py-0.5 hover:text-foreground">
+                                    <input type="checkbox" checked={selected.includes(opt)} onChange={() => toggle(opt)}
+                                      className="h-3 w-3 rounded border-gray-300 text-teal-600 cursor-pointer" />
+                                    {opt}
+                                  </label>
+                                ))}
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        );
+                      }
+
                       function renderCol(col: ColDef) {
                         if (col.type === 'computed') return QualityCell();
                         if (col.type === 'date') return <span className="text-xs text-muted-foreground whitespace-nowrap">{fmtDate(getCellVal(col.key) as string)}</span>;
                         if (col.type === 'boolean') return BooleanCell({ col });
                         if (col.type === 'select') return EditableSelect({ col });
                         if (col.type === 'textarea') return EditableText({ col, multiline: true });
+                        if (col.type === 'categories') return EditableCategories({ col });
                         return EditableText({ col });
                       }
 

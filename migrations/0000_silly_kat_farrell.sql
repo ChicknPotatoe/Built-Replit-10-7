@@ -600,4 +600,5 @@ CREATE INDEX "IDX_session_expire" ON "sessions" USING btree ("expire" timestamp_
 ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "last_review_date" timestamp;--> statement-breakpoint
 ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "last_review_comments" text;--> statement-breakpoint
 ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "estimated_lead_time_weeks" integer;--> statement-breakpoint
-ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "etsy_url" varchar(500);
+ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "etsy_url" varchar(500);--> statement-breakpoint
+ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "furniture_categories" text[];
