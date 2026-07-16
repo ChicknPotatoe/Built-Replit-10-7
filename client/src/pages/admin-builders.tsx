@@ -81,6 +81,7 @@ interface Builder {
   facebookUrl?: string;
   pinterestUrl?: string;
   tiktokUrl?: string;
+  etsyUrl?: string;
   foundedYear?: number;
   maturity: string;
   status?: string;
@@ -715,6 +716,9 @@ const COL_DEFS: ColDef[] = [
 
   { key: 'tiktokUrl', label: 'TikTok', defaultOn: false, type: 'url',
     meta: { def: "The builder's TikTok profile URL.", public: "Shown as a TikTok icon link on the public profile page.", usage: "Contributes to Quality score (+1 pt). Increasingly important for builders who document their craft process." } },
+
+  { key: 'etsyUrl', label: 'Etsy Shop', defaultOn: false, type: 'url',
+    meta: { def: "The builder's Etsy shop URL.", public: "Admin-only. Not shown publicly on the site.", usage: "Tracked internally to identify builders who already sell online and assess their product range, pricing, and customer feedback before outreach." } },
 
   { key: 'specialties', label: 'Specialties', defaultOn: false, type: 'specialties',
     meta: { def: "A list of furniture types or styles this builder specializes in (e.g. dining tables, live edge, mid-century).", public: "Displayed as tags on the public profile page and in search result cards.", usage: "Powers keyword search matching. Buyers searching for a specific furniture type are matched to builders with that specialty. Contributes to Quality score (+2 pts)." } },

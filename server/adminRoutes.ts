@@ -430,6 +430,7 @@ export function setupAdminRoutes(app: Express) {
         facebookUrl: r.facebook_url,
         pinterestUrl: r.pinterest_url,
         tiktokUrl: r.tiktok_url,
+        etsyUrl: r.etsy_url,
         foundedYear: r.founded_year,
         maturity: r.maturity,
         status: r.status,
@@ -516,6 +517,7 @@ export function setupAdminRoutes(app: Express) {
         facebookUrl: "facebook_url",
         pinterestUrl: "pinterest_url",
         tiktokUrl: "tiktok_url",
+        etsyUrl: "etsy_url",
         // Other profile fields
         foundedYear: "founded_year",
         businessAddress: "business_address",
@@ -604,6 +606,7 @@ export function setupAdminRoutes(app: Express) {
         facebookUrl: r.facebook_url,
         pinterestUrl: r.pinterest_url,
         tiktokUrl: r.tiktok_url,
+        etsyUrl: r.etsy_url,
         foundedYear: r.founded_year,
         maturity: r.maturity,
         status: r.status,
