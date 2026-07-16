@@ -107,6 +107,8 @@ interface Builder {
   lastReviewDate?: string;
   estimatedLeadTimeWeeks?: number | null;
   lastReviewComments?: string;
+  lastAgentReview?: string;
+  agentNotes?: string;
 }
 
 interface BuilderDetail {
@@ -764,6 +766,12 @@ const COL_DEFS: ColDef[] = [
   { key: 'lastReviewComments', label: 'Last Review Comments', defaultOn: true, type: 'textarea',
     meta: { def: "Notes and observations recorded during the most recent admin review of this builder.", public: "Admin-only. Never shown publicly.", usage: "Provides context for the next admin who reviews this builder, capturing current impressions and action items." } },
 
+  { key: 'lastAgentReview', label: 'Agent Review', defaultOn: true, type: 'date',
+    meta: { def: "The last date the AI agent autonomously reviewed this builder's web presence.", public: "Admin-only. Never shown publicly.", usage: "Shows which builders the agent has already processed. Blank = not yet reviewed." } },
+
+  { key: 'agentNotes', label: 'Agent Notes', defaultOn: false, type: 'textarea',
+    meta: { def: "Detailed notes written by the AI agent describing what it found when researching this builder.", public: "Admin-only. Never shown publicly.", usage: "Full research log: which URLs were checked, what was scraped, and why a status decision was made." } },
+
   { key: 'quality', label: 'Quality', defaultOn: true, type: 'computed', sortable: true,
     meta: { def: "A computed completeness score (0–16) based on how many profile fields are filled in.", public: "Not shown as a number publicly. Higher-quality profiles are ranked higher in search results.", usage: "Used to prioritize builders in search results and to identify builders whose profiles need enrichment. Recomputed live from current field values." } },
 
@@ -794,6 +802,7 @@ export default function AdminBuilders() {
   const [enrichingRows, setEnrichingRows] = useState<Set<number>>(new Set());
   const [agentRunningRows, setAgentRunningRows] = useState<Set<number>>(new Set());
   const [agentBatchRunning, setAgentBatchRunning] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -1105,8 +1114,18 @@ export default function AdminBuilders() {
     }
   }
 
+  const REVIEWED_STATUSES = new Set(['agent_valid', 'agent_rejected', 'verified', 'disabled']);
+
   async function handleAgentBatch() {
-    const toReview = filtered.slice(0, 20); // cap at 20 per batch
+    // If rows are selected, run on those. Otherwise run on unreviewed filtered builders.
+    const pool = selectedRows.size > 0
+      ? filteredBuilders.filter(b => selectedRows.has(b.id))
+      : filteredBuilders.filter(b => !REVIEWED_STATUSES.has(b.status || ''));
+    const toReview = pool.slice(0, 20);
+    if (toReview.length === 0) {
+      toast({ title: "Nothing to review", description: "All filtered builders are already reviewed, or none are selected." });
+      return;
+    }
     setAgentBatchRunning(true);
     let done = 0;
     for (const builder of toReview) {
@@ -1122,6 +1141,7 @@ export default function AdminBuilders() {
       }
     }
     setAgentBatchRunning(false);
+    setSelectedRows(new Set());
     toast({ title: `Agent batch complete`, description: `Reviewed ${done} of ${toReview.length} builders.` });
   }
 
@@ -1169,7 +1189,9 @@ export default function AdminBuilders() {
                 >
                   {agentBatchRunning
                     ? <><span className="animate-spin">⟳</span> Agent running…</>
-                    : <><Bot className="h-4 w-4" /> Run Agent ({Math.min(filtered.length, 20)})</>}
+                    : selectedRows.size > 0
+                      ? <><Bot className="h-4 w-4" /> Run Agent on Selected ({Math.min(selectedRows.size, 20)})</>
+                      : <><Bot className="h-4 w-4" /> Run Agent on Unreviewed ({Math.min(filteredBuilders.filter(b => !['agent_valid','agent_rejected','verified','disabled'].includes(b.status||'')).length, 20)})</>}
                 </Button>
                 <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
                   <DialogTrigger asChild>
@@ -1669,6 +1691,19 @@ export default function AdminBuilders() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-gray-50">
+                      {/* Select-all checkbox */}
+                      <TableHead className="py-2 px-3 w-8">
+                        <input
+                          type="checkbox"
+                          className="accent-primary h-3.5 w-3.5 cursor-pointer"
+                          checked={sortedBuilders.length > 0 && sortedBuilders.every(b => selectedRows.has(b.id))}
+                          ref={el => { if (el) el.indeterminate = selectedRows.size > 0 && !sortedBuilders.every(b => selectedRows.has(b.id)); }}
+                          onChange={e => {
+                            if (e.target.checked) setSelectedRows(new Set(sortedBuilders.map(b => b.id)));
+                            else setSelectedRows(new Set());
+                          }}
+                        />
+                      </TableHead>
                       {COL_DEFS.filter(c => visibleCols.has(c.key)).map(col => (
                         <TableHead key={col.key} className="text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap py-2 px-3">
                           <div className="flex items-center gap-1">
@@ -1872,7 +1907,23 @@ export default function AdminBuilders() {
                       }
 
                       return (
-                        <TableRow key={builder.id} className={`${builder.isDisabled ? 'opacity-50' : ''} ${hasPending ? 'bg-amber-50/40' : 'hover:bg-gray-50/60'} transition-colors`}>
+                        <TableRow key={builder.id} className={`${builder.isDisabled ? 'opacity-50' : ''} ${selectedRows.has(builder.id) ? 'bg-blue-50/50' : hasPending ? 'bg-amber-50/40' : 'hover:bg-gray-50/60'} transition-colors`}>
+                          {/* Row checkbox */}
+                          <TableCell className="py-1.5 px-3 align-middle w-8">
+                            <input
+                              type="checkbox"
+                              className="accent-primary h-3.5 w-3.5 cursor-pointer"
+                              checked={selectedRows.has(builder.id)}
+                              onChange={e => {
+                                setSelectedRows(prev => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(builder.id);
+                                  else next.delete(builder.id);
+                                  return next;
+                                });
+                              }}
+                            />
+                          </TableCell>
                           {COL_DEFS.filter(c => visibleCols.has(c.key)).map(col => (
                             <TableCell key={col.key} className="py-1.5 px-3 align-top">
                               {renderCol(col)}

@@ -452,7 +452,10 @@ export function setupAdminRoutes(app: Express) {
         builderMessagedAt: r.builder_messaged_at,
         lastReviewDate: r.last_review_date,
         lastReviewComments: r.last_review_comments,
+        lastAgentReview: r.last_agent_review,
+        agentNotes: r.agent_notes,
         estimatedLeadTimeWeeks: r.estimated_lead_time_weeks,
+        sourceStatus: r.source_status,
       }));
       res.json({ builders });
     } catch (error) {
@@ -514,6 +517,8 @@ export function setupAdminRoutes(app: Express) {
         builderMessagedAt: "builder_messaged_at",
         lastReviewDate: "last_review_date",
         lastReviewComments: "last_review_comments",
+        lastAgentReview: "last_agent_review",
+        agentNotes: "agent_notes",
         estimatedLeadTimeWeeks: "estimated_lead_time_weeks",
         // URL / social fields
         instagramUrl: "instagram_url",
@@ -998,41 +1003,95 @@ export function setupAdminRoutes(app: Express) {
       if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "Anthropic not configured" });
       const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-      // ── Tool implementations ──
-      async function validateUrl(url: string): Promise<{ live: boolean; status: number; finalUrl: string; error?: string }> {
+      // ── Tool: validate_url ──
+      async function validateUrl(url: string): Promise<{ live: boolean; httpStatus: number; finalUrl: string; error?: string }> {
         try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 8000);
-          const response = await fetch(url, {
-            method: 'HEAD', redirect: 'follow', signal: controller.signal,
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 8000);
+          const r = await fetch(url, {
+            method: 'HEAD', redirect: 'follow', signal: ctrl.signal,
             headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BuiltInByForResearch/1.0)' },
           });
-          clearTimeout(timer);
-          return { live: response.status < 400, status: response.status, finalUrl: response.url };
+          clearTimeout(t);
+          return { live: r.status < 400, httpStatus: r.status, finalUrl: r.url };
         } catch (e: any) {
-          return { live: false, status: 0, finalUrl: url, error: e.message };
+          return { live: false, httpStatus: 0, finalUrl: url, error: e.message };
         }
       }
 
-      async function scrapeUrl(url: string): Promise<{ success: boolean; content?: string; finalUrl?: string; error?: string }> {
+      // ── Tool: scrape_url ──
+      async function scrapeUrl(url: string): Promise<{ success: boolean; content?: string; finalUrl?: string; instagramActivity?: any; error?: string }> {
         try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 12000);
-          const response = await fetch(url, {
-            signal: controller.signal,
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 12000);
+          const r = await fetch(url, {
+            signal: ctrl.signal,
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' },
           });
-          clearTimeout(timer);
-          const html = await response.text();
+          clearTimeout(t);
+          const html = await r.text();
+
+          // Instagram-specific: extract last post timestamp
+          if (url.includes('instagram.com')) {
+            const tsMatches = html.match(/"timestamp":(\d{10})/g) || [];
+            const tts = tsMatches.map((m: string) => parseInt(m.replace('"timestamp":', ''))).sort((a: number, b: number) => b - a);
+            if (tts.length > 0) {
+              const mostRecent = new Date(tts[0] * 1000);
+              const daysSince = Math.round((Date.now() - mostRecent.getTime()) / 86400000);
+              return {
+                success: true,
+                finalUrl: r.url,
+                instagramActivity: { lastPostDate: mostRecent.toISOString().split('T')[0], daysSinceLastPost: daysSince, postsFound: tts.length },
+                content: `Instagram account found. Last post: ${mostRecent.toLocaleDateString('en-US')} (${daysSince} days ago). Status: ${daysSince < 365 ? 'ACTIVE' : 'INACTIVE — last post over a year ago'}.`,
+              };
+            }
+            if (r.status === 200) {
+              return { success: true, finalUrl: r.url, content: `Instagram page loaded (HTTP 200) but post timestamps not found in page — account may require login to view posts. Account appears to exist.` };
+            }
+            return { success: false, error: `Instagram returned HTTP ${r.status}` };
+          }
+
+          // General page text extraction
           const text = html
             .replace(/<script[\s\S]*?<\/script>/gi, '')
             .replace(/<style[\s\S]*?<\/style>/gi, '')
             .replace(/<[^>]+>/g, ' ')
             .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-            .replace(/\s+/g, ' ').trim().slice(0, 5000);
-          return { success: true, content: text, finalUrl: response.url };
+            .replace(/\s+/g, ' ').trim().slice(0, 4000);
+          return { success: true, content: text, finalUrl: r.url };
         } catch (e: any) {
           return { success: false, error: e.message };
+        }
+      }
+
+      // ── Tool: search_web (DuckDuckGo) ──
+      async function searchWeb(query: string): Promise<{ results: { title: string; url: string }[]; error?: string }> {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 10000);
+          const r = await fetch('https://html.duckduckgo.com/html/', {
+            method: 'POST',
+            signal: ctrl.signal,
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `q=${encodeURIComponent(query)}&kl=us-en`,
+          });
+          clearTimeout(t);
+          const html = await r.text();
+          const results: { title: string; url: string }[] = [];
+          // Extract encoded URLs from DDG's redirect links
+          const pattern = /uddg=([^&">\s]+)/g;
+          let m;
+          while ((m = pattern.exec(html)) !== null && results.length < 6) {
+            try {
+              const url = decodeURIComponent(m[1]);
+              if (url.startsWith('http') && !url.includes('duckduckgo.com') && !results.some(r => r.url === url)) {
+                results.push({ title: url, url });
+              }
+            } catch {}
+          }
+          return { results };
+        } catch (e: any) {
+          return { results: [], error: e.message };
         }
       }
 
@@ -1040,76 +1099,80 @@ export function setupAdminRoutes(app: Express) {
       const tools: any[] = [
         {
           name: "validate_url",
-          description: "Check if a URL is live and accessible. Returns live:true/false and HTTP status.",
-          input_schema: {
-            type: "object",
-            properties: { url: { type: "string", description: "Full URL to check (https://...)" } },
-            required: ["url"],
-          },
+          description: "HEAD-check a URL to see if it is live (HTTP < 400). Fast and cheap — use to confirm any URL before scraping.",
+          input_schema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
         },
         {
           name: "scrape_url",
-          description: "Fetch and read the text content of a webpage. Use to confirm a builder's identity and extract info from their site.",
-          input_schema: {
-            type: "object",
-            properties: { url: { type: "string", description: "Full URL to read" } },
-            required: ["url"],
-          },
+          description: "Fetch the full page content. For Instagram URLs this also extracts the last post date. Use after validate_url confirms a page is live.",
+          input_schema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
+        },
+        {
+          name: "search_web",
+          description: "Search DuckDuckGo for the builder. Use when no website or Instagram URL is known, or to discover additional URLs. Returns up to 6 result URLs.",
+          input_schema: { type: "object", properties: { query: { type: "string", description: "Search query, e.g. 'Timber Wolf Furniture Portland Oregon'" } }, required: ["query"] },
         },
         {
           name: "complete_review",
-          description: "Save all findings and complete the review. MUST be called as your final action.",
+          description: "Save the review to the database. MUST be called as the final action.",
           input_schema: {
             type: "object",
             properties: {
-              status: { type: "string", enum: ["agent_valid", "agent_rejected"], description: "agent_valid = confirmed real furniture builder with live web presence; agent_rejected = cannot confirm or inactive" },
+              status: { type: "string", enum: ["agent_valid", "agent_rejected"] },
+              rejectionReason: { type: "string", description: "Required if status=agent_rejected. Why it was rejected (e.g. 'website returns 404', 'Instagram inactive 18 months', 'no web presence found')." },
               websiteUrl: { type: "string" },
               instagramUrl: { type: "string" },
               facebookUrl: { type: "string" },
               tiktokUrl: { type: "string" },
               pinterestUrl: { type: "string" },
               etsyUrl: { type: "string" },
-              bio: { type: "string", description: "1-2 sentence bio from their actual site" },
+              bio: { type: "string" },
               specialties: { type: "array", items: { type: "string" } },
               region: { type: "string", enum: ["Northeast", "Southeast", "Midwest", "West Coast", "Southwest"] },
-              agentNotes: { type: "string", description: "Detailed notes: which URLs checked, what was found, reasoning for status decision" },
+              reviewSummary: { type: "string", description: "1-2 sentence plain-English summary for the Last Review Comments field." },
+              agentNotes: { type: "string", description: "Full detailed research log: every URL checked, what was found, reasoning." },
             },
-            required: ["status", "agentNotes"],
+            required: ["status", "reviewSummary", "agentNotes"],
           },
         },
       ];
 
-      const systemPrompt = `You are an AI research agent for "Built In By For", a furniture marketplace. Research furniture builders to validate and enrich their profiles.
+      const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      const systemPrompt = `You are an AI research agent for "Built In By For", a furniture marketplace. Today is ${today}.
 
-Your process:
-1. Based on the builder name and location, generate candidate URLs for their website, Instagram, Facebook, Etsy, TikTok, Pinterest
-2. Validate each candidate URL using validate_url
-3. For any live URL, use scrape_url to read the page and confirm it belongs to this builder
-4. Call complete_review with all validated findings
+Your job: review a builder's web presence and decide if they are agent_valid or agent_rejected.
 
-Status rules:
-- agent_valid: at least one confirmed live web presence (website or social) that confirms this is a real furniture/woodworking business
-- agent_rejected: no web presence found, or business appears inactive or not furniture-related
+PROCESS:
+1. If a website URL is provided, validate_url it first. If live, scrape_url to confirm it belongs to this builder.
+2. If an Instagram URL is provided, validate_url it. If live, scrape_url — this extracts the last post date.
+3. If NO website AND NO Instagram exist, use search_web with the builder name + location to find them.
+4. You may also search for missing social/web URLs if useful.
+5. Call complete_review as your final action.
 
-Always validate URLs before including them. Be specific in agentNotes about what you checked. You MUST call complete_review as your final action.`;
+DECISION RULES:
+- agent_valid: website returns HTTP 200 OR Instagram has posts within the past 12 months (< 365 days ago)
+- agent_rejected: website is dead/missing AND (no Instagram OR Instagram last post > 365 days ago OR Instagram not found)
 
-      const userMsg = `Research this builder and complete a review:
+IMPORTANT:
+- Only include URLs you personally validated as live
+- Always mention the specific HTTP status and last post date in agentNotes
+- reviewSummary should be concise: "Website live at woodshop.com. Instagram active, last post 45 days ago." or "Website returns 404. Instagram last posted 2 years ago — rejected."
+- If rejecting, state the exact reason in rejectionReason`;
 
-Business Name: ${b.business_name}
-Location: ${b.location}${b.zip_code ? ` (${b.zip_code})` : ''}${b.region ? ` — Region: ${b.region}` : ''}
-${b.bio ? `\nExisting bio: ${b.bio}` : ''}
-${b.website_url ? `\nKnown website: ${b.website_url}` : ''}
-${b.instagram_url ? `\nKnown Instagram: ${b.instagram_url}` : ''}
-${b.facebook_url ? `\nKnown Facebook: ${b.facebook_url}` : ''}
-${b.etsy_url ? `\nKnown Etsy: ${b.etsy_url}` : ''}
-${b.tiktok_url ? `\nKnown TikTok: ${b.tiktok_url}` : ''}
+      const userMsg = `Review this builder:
 
-Validate any existing URLs, find any missing ones, and complete the review.`;
+Name: ${b.business_name}
+Location: ${b.location}${b.zip_code ? ` (${b.zip_code})` : ''}
+${b.website_url ? `Website on file: ${b.website_url}` : 'No website on file'}
+${b.instagram_url ? `Instagram on file: ${b.instagram_url}` : 'No Instagram on file'}
+${b.facebook_url ? `Facebook on file: ${b.facebook_url}` : ''}
+${b.etsy_url ? `Etsy on file: ${b.etsy_url}` : ''}
+${b.tiktok_url ? `TikTok on file: ${b.tiktok_url}` : ''}`;
 
       // ── Agentic loop ──
       const messages: any[] = [{ role: "user", content: userMsg }];
       let reviewResult: any = null;
-      const MAX_ITER = 12;
+      const MAX_ITER = 14;
 
       for (let i = 0; i < MAX_ITER; i++) {
         const response = await anthropic.messages.create({
@@ -1121,28 +1184,19 @@ Validate any existing URLs, find any missing ones, and complete the review.`;
         });
 
         messages.push({ role: "assistant", content: response.content });
-
         if (response.stop_reason === "end_turn") break;
 
         if (response.stop_reason === "tool_use") {
           const toolResults: any[] = [];
-
           for (const block of response.content as any[]) {
             if (block.type !== "tool_use") continue;
             let result: any;
-
-            if (block.name === "validate_url") {
-              result = await validateUrl(block.input.url);
-            } else if (block.name === "scrape_url") {
-              result = await scrapeUrl(block.input.url);
-            } else if (block.name === "complete_review") {
-              reviewResult = block.input;
-              result = { saved: true };
-            }
-
+            if (block.name === "validate_url") result = await validateUrl(block.input.url);
+            else if (block.name === "scrape_url") result = await scrapeUrl(block.input.url);
+            else if (block.name === "search_web") result = await searchWeb(block.input.query);
+            else if (block.name === "complete_review") { reviewResult = block.input; result = { saved: true }; }
             toolResults.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) });
           }
-
           messages.push({ role: "user", content: toolResults });
           if (reviewResult) break;
         }
@@ -1154,42 +1208,54 @@ Validate any existing URLs, find any missing ones, and complete the review.`;
         const params: any[] = [];
         let idx = 1;
 
-        const fieldMap: Record<string, string> = {
+        // URL + profile fields
+        const urlFields: Record<string, string> = {
           websiteUrl: "website_url", instagramUrl: "instagram_url",
           facebookUrl: "facebook_url", tiktokUrl: "tiktok_url",
           pinterestUrl: "pinterest_url", etsyUrl: "etsy_url",
-          bio: "bio", region: "region", status: "status",
+          bio: "bio", region: "region",
         };
-
-        for (const [key, col] of Object.entries(fieldMap)) {
-          if (reviewResult[key]) {
-            setClauses.push(`${col} = $${idx++}`);
-            params.push(reviewResult[key]);
-          }
+        for (const [key, col] of Object.entries(urlFields)) {
+          if (reviewResult[key]) { setClauses.push(`${col} = $${idx++}`); params.push(reviewResult[key]); }
         }
-
         if (Array.isArray(reviewResult.specialties) && reviewResult.specialties.length > 0) {
-          setClauses.push(`specialties = $${idx++}`);
-          params.push(JSON.stringify(reviewResult.specialties));
+          setClauses.push(`specialties = $${idx++}`); params.push(JSON.stringify(reviewResult.specialties));
         }
 
-        // Always set status
-        if (!reviewResult.status) { setClauses.push(`status = $${idx++}`); params.push("agent_valid"); }
+        // Status
+        setClauses.push(`status = $${idx++}`);
+        params.push(reviewResult.status || "agent_valid");
 
-        // Prepend agent notes to admin_notes
-        const ts = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        const newNote = `[Agent Review — ${ts}]\n${reviewResult.agentNotes}`;
-        const combined = b.admin_notes ? `${newNote}\n\n---\n\n${b.admin_notes}` : newNote;
-        setClauses.push(`admin_notes = $${idx++}`);
-        params.push(combined);
+        // last_review_date = today
+        setClauses.push(`last_review_date = $${idx++}`);
+        params.push(new Date());
 
-        if (setClauses.length > 0) {
-          params.push(builderId);
-          await pool.query(`UPDATE builders SET ${setClauses.join(', ')} WHERE id = $${idx}`, params);
-        }
+        // last_review_comments = short summary
+        const summary = reviewResult.reviewSummary || reviewResult.agentNotes?.slice(0, 300) || '';
+        setClauses.push(`last_review_comments = $${idx++}`);
+        params.push(summary);
 
-        const fieldsUpdated = [...Object.keys(fieldMap).filter(k => reviewResult[k]), ...(reviewResult.specialties?.length ? ['specialties'] : [])];
-        return res.json({ success: true, builderName: b.business_name, status: reviewResult.status, fieldsUpdated, agentNotes: reviewResult.agentNotes });
+        // last_agent_review = now
+        setClauses.push(`last_agent_review = $${idx++}`);
+        params.push(new Date());
+
+        // agent_notes = full log
+        setClauses.push(`agent_notes = $${idx++}`);
+        params.push(reviewResult.agentNotes || '');
+
+        params.push(builderId);
+        await pool.query(`UPDATE builders SET ${setClauses.join(', ')} WHERE id = $${idx}`, params);
+
+        const fieldsUpdated = [...Object.keys(urlFields).filter(k => reviewResult[k]), ...(reviewResult.specialties?.length ? ['specialties'] : [])];
+        return res.json({
+          success: true,
+          builderName: b.business_name,
+          status: reviewResult.status,
+          rejectionReason: reviewResult.rejectionReason,
+          reviewSummary: reviewResult.reviewSummary,
+          fieldsUpdated,
+          agentNotes: reviewResult.agentNotes,
+        });
       }
 
       return res.json({ success: false, builderName: b.business_name, error: "Agent did not complete within iteration limit" });
