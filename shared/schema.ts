@@ -82,6 +82,8 @@ export const builders = pgTable("builders", {
   adminNotes: text("admin_notes"),
   lastReviewDate: timestamp("last_review_date"),
   lastReviewComments: text("last_review_comments"),
+  lastAgentReview: timestamp("last_agent_review"),
+  agentNotes: text("agent_notes"),
   estimatedLeadTimeWeeks: integer("estimated_lead_time_weeks"),
   isDisabled: boolean("is_disabled").default(false), // Admin control: completely disable builder from all results
   disabledReason: text("disabled_reason"), // Admin notes on why builder was disabled
