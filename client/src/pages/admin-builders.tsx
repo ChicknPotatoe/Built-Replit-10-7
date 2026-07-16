@@ -57,6 +57,7 @@ import {
   Columns3,
   Link,
   Info,
+  Sparkles,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -690,7 +691,7 @@ const COL_DEFS: ColDef[] = [
     meta: { def: "The broad geographic region the builder is based in.", public: "Admin-only. Not shown publicly.", usage: "Used for regional filtering in the admin table and future regional matching logic." } },
 
   { key: 'status', label: 'Status', defaultOn: true, type: 'select', sortable: true,
-    options: ['identified','valid','rejected'],
+    options: ['identified','valid','rejected','agent_valid','agent_rejected'],
     meta: { def: "Internal pipeline stage tracking where this builder is in the onboarding process.", public: "Not shown publicly. 'Verified' status may surface as a trust badge on the profile.", usage: "Drives admin workflow views, outreach sequencing, and reporting dashboards. Determines which builders appear in the pipeline funnel chart." } },
 
   { key: 'maturity', label: 'Maturity', defaultOn: true, type: 'select',
@@ -789,6 +790,7 @@ export default function AdminBuilders() {
   const [visibleCols, setVisibleCols] = useState<Set<string>>(DEFAULT_VISIBLE);
   const [pendingEdits, setPendingEdits] = useState<Record<number, Partial<Builder>>>({});
   const [editingCell, setEditingCell] = useState<{ rowId: number; field: string } | null>(null);
+  const [enrichingRows, setEnrichingRows] = useState<Set<number>>(new Set());
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingBuilder, setEditingBuilder] = useState<Builder | null>(null);
   const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
@@ -1051,6 +1053,30 @@ export default function AdminBuilders() {
   function discardRow(builderId: number) {
     setPendingEdits(prev => { const n = { ...prev }; delete n[builderId]; return n; });
     setEditingCell(null);
+  }
+
+  async function handleEnrich(builder: Builder) {
+    setEnrichingRows(prev => new Set(prev).add(builder.id));
+    try {
+      const res = await apiRequest('POST', `/api/admin/builders/${builder.id}/enrich`);
+      const data = await res.json();
+      if (data.suggestions && Object.keys(data.suggestions).length > 0) {
+        setPendingEdits(prev => ({
+          ...prev,
+          [builder.id]: { ...(prev[builder.id] || {}), ...data.suggestions },
+        }));
+        toast({
+          title: `Found ${Object.keys(data.suggestions).length} field${Object.keys(data.suggestions).length > 1 ? 's' : ''} for ${data.builderName}`,
+          description: `Staged: ${Object.keys(data.suggestions).join(', ')} — review then Save.`,
+        });
+      } else {
+        toast({ title: "Nothing new found", description: `No additional info found for ${builder.businessName}.` });
+      }
+    } catch {
+      toast({ title: "Enrich failed", description: "Could not reach the AI enrichment service.", variant: "destructive" });
+    } finally {
+      setEnrichingRows(prev => { const n = new Set(prev); n.delete(builder.id); return n; });
+    }
   }
 
   function toggleCol(key: string) {
@@ -1421,6 +1447,8 @@ export default function AdminBuilders() {
                         identified: "border-gray-400 bg-gray-100 text-gray-700",
                         valid: "border-green-400 bg-green-100 text-green-700",
                         rejected: "border-red-400 bg-red-100 text-red-700",
+                        agent_valid: "border-teal-400 bg-teal-100 text-teal-700",
+                        agent_rejected: "border-orange-400 bg-orange-100 text-orange-700",
                         unknown: "border-stone-400 bg-stone-100 text-stone-600",
                       };
                       const col = s ? (colorMap[s] ?? "border-gray-300 bg-gray-50 text-gray-700") : "border-gray-300 bg-white text-gray-600";
@@ -1808,6 +1836,14 @@ export default function AdminBuilders() {
                                   </Button>
                                 </>
                               )}
+                              <Button variant="outline" size="sm" className="h-6 w-6 p-0 text-violet-600 hover:bg-violet-50"
+                                title="AI Enrich — search for website, social links, bio"
+                                onClick={() => handleEnrich(builder)}
+                                disabled={enrichingRows.has(builder.id)}>
+                                {enrichingRows.has(builder.id)
+                                  ? <span className="animate-spin text-[10px]">⟳</span>
+                                  : <Sparkles className="h-3 w-3" />}
+                              </Button>
                               <Button variant="outline" size="sm" className="h-6 w-6 p-0" title="View details"
                                 onClick={() => setSelectedBuilderId(builder.id)}>
                                 <Eye className="h-3 w-3" />

@@ -7,6 +7,7 @@ import {
   requireSuperAdmin,
 } from "./adminAuth";
 import { AnalyticsService } from "./analyticsService";
+import OpenAI from "openai";
 
 // Validation schemas
 const adminLoginSchema = z.object({
@@ -981,6 +982,83 @@ export function setupAdminRoutes(app: Express) {
     } catch (error) {
       console.error("Error fetching users for admin:", error);
       res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // ── AI Web Enrich ──────────────────────────────────────────────────────────
+  app.post("/api/admin/builders/:id/enrich", requireAdminAuth, async (req: Request, res: Response) => {
+    const builderId = parseInt(req.params.id);
+    if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
+
+    try {
+      const { rows } = await pool.query(
+        `SELECT business_name, location, zip_code, bio, website_url, instagram_url,
+                facebook_url, tiktok_url, pinterest_url, etsy_url, specialties, region
+         FROM builders WHERE id = $1`,
+        [builderId]
+      );
+      if (!rows[0]) return res.status(404).json({ error: "Builder not found" });
+
+      const b = rows[0];
+      if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: "OpenAI not configured" });
+
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const alreadyKnown: string[] = [];
+      if (b.website_url) alreadyKnown.push(`website: ${b.website_url}`);
+      if (b.instagram_url) alreadyKnown.push(`instagram: ${b.instagram_url}`);
+      if (b.facebook_url) alreadyKnown.push(`facebook: ${b.facebook_url}`);
+      if (b.tiktok_url) alreadyKnown.push(`tiktok: ${b.tiktok_url}`);
+      if (b.pinterest_url) alreadyKnown.push(`pinterest: ${b.pinterest_url}`);
+      if (b.etsy_url) alreadyKnown.push(`etsy: ${b.etsy_url}`);
+
+      const prompt = `You are a research assistant for a furniture marketplace. Research the furniture maker or woodworker business called "${b.business_name}" based in ${b.location}${b.zip_code ? ` (${b.zip_code})` : ""}.
+
+${alreadyKnown.length > 0 ? `We already have: ${alreadyKnown.join(", ")}. Only suggest fields we don't already have.` : ""}
+
+Return ONLY a valid JSON object (no markdown, no explanation) with any of these fields you can find with confidence:
+{
+  "websiteUrl": "https://...",
+  "instagramUrl": "https://www.instagram.com/...",
+  "facebookUrl": "https://www.facebook.com/...",
+  "tiktokUrl": "https://www.tiktok.com/...",
+  "pinterestUrl": "https://www.pinterest.com/...",
+  "etsyUrl": "https://www.etsy.com/shop/...",
+  "bio": "A short 1-2 sentence description of what this builder makes",
+  "specialties": ["specialty1", "specialty2"],
+  "region": "Northeast|Southeast|Midwest|West Coast|Southwest"
+}
+
+Only include fields you are confident about. Omit fields you cannot verify. If you don't recognize this specific business, return {}.`;
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.1,
+        max_tokens: 500,
+        response_format: { type: "json_object" },
+      });
+
+      let suggestions: Record<string, unknown> = {};
+      try {
+        const raw = completion.choices[0]?.message?.content || "{}";
+        suggestions = JSON.parse(raw);
+      } catch {
+        suggestions = {};
+      }
+
+      // Strip out fields already populated
+      if (b.website_url) delete suggestions.websiteUrl;
+      if (b.instagram_url) delete suggestions.instagramUrl;
+      if (b.facebook_url) delete suggestions.facebookUrl;
+      if (b.tiktok_url) delete suggestions.tiktokUrl;
+      if (b.pinterest_url) delete suggestions.pinterestUrl;
+      if (b.etsy_url) delete suggestions.etsyUrl;
+
+      res.json({ suggestions, builderName: b.business_name });
+    } catch (error) {
+      console.error("Enrich error:", error);
+      res.status(500).json({ error: "Failed to enrich builder" });
     }
   });
 }
