@@ -454,6 +454,8 @@ export function setupAdminRoutes(app: Express) {
         lastReviewComments: r.last_review_comments,
         lastAgentReview: r.last_agent_review,
         agentNotes: r.agent_notes,
+        yearsExperience: r.years_experience,
+        totalPiecesMade: r.total_pieces_made,
         estimatedLeadTimeWeeks: r.estimated_lead_time_weeks,
         sourceStatus: r.source_status,
       }));
@@ -520,6 +522,8 @@ export function setupAdminRoutes(app: Express) {
         lastAgentReview: "last_agent_review",
         agentNotes: "agent_notes",
         estimatedLeadTimeWeeks: "estimated_lead_time_weeks",
+        yearsExperience: "years_experience",
+        totalPiecesMade: "total_pieces_made",
         // URL / social fields
         instagramUrl: "instagram_url",
         websiteUrl: "website_url",
@@ -1012,6 +1016,8 @@ export function setupAdminRoutes(app: Express) {
       facebookUrl: "facebook_url", pinterestUrl: "pinterest_url",
       tiktokUrl: "tiktok_url", etsyUrl: "etsy_url",
       foundedYear: "founded_year", businessAddress: "business_address",
+      yearsExperience: "years_experience",
+      totalPiecesMade: "total_pieces_made",
     };
     const boolFields = new Set(["verified", "isActive", "isListed", "optedIn", "contacted"]);
 

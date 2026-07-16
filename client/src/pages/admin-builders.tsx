@@ -111,6 +111,8 @@ interface Builder {
   lastReviewComments?: string;
   lastAgentReview?: string;
   agentNotes?: string;
+  yearsExperience?: number | null;
+  totalPiecesMade?: number | null;
 }
 
 interface BuilderDetail {
@@ -747,6 +749,12 @@ const COL_DEFS: ColDef[] = [
   { key: 'bio', label: 'Bio', defaultOn: false, type: 'textarea',
     meta: { def: "A short written description of the builder, their craft, and their style.", public: "Shown prominently on the public profile page below the builder's name.", usage: "Core of the public profile. Buyers read this to evaluate the builder's personality and approach. Contributes to Quality score (up to +2 pts based on length)." } },
 
+  { key: 'yearsExperience', label: 'Yrs Experience', defaultOn: true, type: 'number',
+    meta: { def: "How many years this builder has been doing woodworking/furniture-making. Must be a whole number ≥ 0. Used together with Maturity to calibrate experience level.", public: "May appear on the public profile as part of the builder's story.", usage: "Informs Maturity assignment. Hobbyist <3, Emerging 3–7, Professional 7–12, Established 12–20, Master 20+." } },
+
+  { key: 'totalPiecesMade', label: 'Pieces Made', defaultOn: true, type: 'number',
+    meta: { def: "Approximate total number of pieces (furniture items) this builder has completed across their career. Must be a whole number ≥ 0.", public: "May appear on the public profile as a credibility signal.", usage: "Helps calibrate Maturity and gives buyers a sense of the builder's output volume." } },
+
   { key: 'foundedYear', label: 'Founded', defaultOn: false, type: 'number',
     meta: { def: "The year the builder started their woodworking business.", public: "Shown on the public profile as 'Est. [year]'.", usage: "Communicates experience longevity to buyers. Contributes to Quality score (+1 pt)." } },
 
@@ -1157,10 +1165,14 @@ export default function AdminBuilders() {
 
   // ── Import ────────────────────────────────────────────────────────────────
   function parseCSV(text: string): Record<string, string>[] {
-    const lines = text.trim().split('\n');
+    // Normalise Excel \r\n and stray \r to plain \n
+    const normalised = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    const lines = normalised.trim().split('\n');
     if (lines.length < 2) return [];
-    const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
-    return lines.slice(1).map(line => {
+    // Strip BOM if Excel added one
+    const rawHeader = lines[0].replace(/^\uFEFF/, '');
+    const headers = rawHeader.split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+    return lines.slice(1).filter(l => l.trim()).map(line => {
       const vals: string[] = [];
       let cur = '', inQ = false;
       for (let i = 0; i < line.length; i++) {
@@ -1171,6 +1183,7 @@ export default function AdminBuilders() {
       }
       vals.push(cur.replace(/^"|"$/g, ''));
       const row: Record<string, string> = {};
+      // Map by header name — column order in the file doesn't matter
       headers.forEach((h, i) => { row[h] = (vals[i] ?? '').trim(); });
       return row;
     }).filter(r => r.id);
