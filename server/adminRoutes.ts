@@ -447,6 +447,7 @@ export function setupAdminRoutes(app: Express) {
         builderMessagedAt: r.builder_messaged_at,
         lastReviewDate: r.last_review_date,
         lastReviewComments: r.last_review_comments,
+        estimatedLeadTimeWeeks: r.estimated_lead_time_weeks,
       }));
       res.json({ builders });
     } catch (error) {
@@ -508,6 +509,7 @@ export function setupAdminRoutes(app: Express) {
         builderMessagedAt: "builder_messaged_at",
         lastReviewDate: "last_review_date",
         lastReviewComments: "last_review_comments",
+        estimatedLeadTimeWeeks: "estimated_lead_time_weeks",
         // URL / social fields
         instagramUrl: "instagram_url",
         websiteUrl: "website_url",

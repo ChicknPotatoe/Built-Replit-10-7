@@ -99,6 +99,7 @@ interface Builder {
   builderMessagedAt?: string;
   sourceStatus?: string;
   lastReviewDate?: string;
+  estimatedLeadTimeWeeks?: number | null;
   lastReviewComments?: string;
 }
 
@@ -732,6 +733,9 @@ const COL_DEFS: ColDef[] = [
 
   { key: 'adminNotes', label: 'Admin Notes', defaultOn: false, type: 'textarea',
     meta: { def: "Free-form internal notes about this builder written by the admin team.", public: "Admin-only. Never shown publicly.", usage: "Used for ad-hoc notes about conversations, concerns, or context that doesn't fit a structured field." } },
+
+  { key: 'estimatedLeadTimeWeeks', label: 'Lead Time (wks)', defaultOn: true, type: 'number',
+    meta: { def: "The builder's typical estimated lead time in weeks — how long from order confirmation to delivery.", public: "Shown on the builder's public profile page and in search result cards to help buyers set expectations.", usage: "Helps buyers filter and compare builders by availability. Also pre-fills the lead time field when a builder submits a quote." } },
 
   { key: 'lastReviewDate', label: 'Last Review Date', defaultOn: true, type: 'text',
     meta: { def: "The date an admin last reviewed and assessed this builder's profile and status.", public: "Admin-only. Never shown publicly.", usage: "Helps the team track which builders are due for a check-in and prioritize outreach queues." } },
