@@ -596,4 +596,6 @@ ALTER TABLE "admin_activity_log" ADD CONSTRAINT "admin_activity_log_admin_id_fke
 ALTER TABLE "builders" ADD CONSTRAINT "builders_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "builders" ADD CONSTRAINT "builders_claimed_by_users_id_fk" FOREIGN KEY ("claimed_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "IDX_session_expire" ON "sessions" USING btree ("expire" timestamp_ops);
-*/
+*/--> statement-breakpoint
+ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "last_review_date" timestamp;--> statement-breakpoint
+ALTER TABLE "builders" ADD COLUMN IF NOT EXISTS "last_review_comments" text;
