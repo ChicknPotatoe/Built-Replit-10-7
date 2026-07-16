@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip as UITooltip, TooltipContent as UITooltipContent, TooltipTrigger as UITooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -55,6 +56,7 @@ import {
   Check,
   Columns3,
   Link,
+  Info,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -654,6 +656,7 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
 }
 
 // ── Column definitions ────────────────────────────────────────────────────────
+interface ColMeta { def: string; public: string; usage: string; }
 interface ColDef {
   key: string;
   label: string;
@@ -661,36 +664,86 @@ interface ColDef {
   type: 'text' | 'url' | 'number' | 'textarea' | 'select' | 'boolean' | 'computed' | 'date' | 'specialties';
   sortable?: boolean;
   options?: string[];
+  meta: ColMeta;
 }
 
 const COL_DEFS: ColDef[] = [
-  { key: 'businessName', label: 'Business Name', defaultOn: true,  type: 'text',       sortable: true },
-  { key: 'aliasName',    label: 'Alias Name',    defaultOn: true,  type: 'text' },
-  { key: 'location',     label: 'City / State',  defaultOn: true,  type: 'text',       sortable: true },
-  { key: 'zipCode',      label: 'ZIP',           defaultOn: true,  type: 'text' },
-  { key: 'status',       label: 'Status',        defaultOn: true,  type: 'select',
-    options: ['identified','submitted','active','verified','claimed','rejected','pending'] },
-  { key: 'maturity',     label: 'Maturity',      defaultOn: true,  type: 'select',
-    options: ['Hobbyist','Emerging','Professional','Established','Master'] },
-  { key: 'verified',     label: 'Verified',      defaultOn: true,  type: 'boolean' },
-  { key: 'listed',       label: 'Listed',        defaultOn: true,  type: 'boolean' },
-  { key: 'isActive',     label: 'Active',        defaultOn: false, type: 'boolean' },
-  { key: 'optedIn',      label: 'Opted In',      defaultOn: false, type: 'boolean' },
-  { key: 'websiteUrl',   label: 'Website',       defaultOn: true,  type: 'url' },
-  { key: 'instagramUrl', label: 'Instagram',     defaultOn: true,  type: 'url' },
-  { key: 'facebookUrl',  label: 'Facebook',      defaultOn: false, type: 'url' },
-  { key: 'pinterestUrl', label: 'Pinterest',     defaultOn: false, type: 'url' },
-  { key: 'tiktokUrl',    label: 'TikTok',        defaultOn: false, type: 'url' },
-  { key: 'specialties',  label: 'Specialties',   defaultOn: false, type: 'specialties' },
-  { key: 'bio',          label: 'Bio',           defaultOn: false, type: 'textarea' },
-  { key: 'foundedYear',  label: 'Founded',       defaultOn: false, type: 'number' },
-  { key: 'businessAddress', label: 'Address',    defaultOn: false, type: 'text' },
-  { key: 'sourceStatus', label: 'Source Status', defaultOn: false, type: 'text' },
-  { key: 'adminNotes',        label: 'Admin Notes',        defaultOn: false, type: 'textarea' },
-  { key: 'lastReviewDate',    label: 'Last Review Date',   defaultOn: true,  type: 'text' },
-  { key: 'lastReviewComments', label: 'Last Review Comments', defaultOn: true, type: 'textarea' },
-  { key: 'quality',      label: 'Quality',       defaultOn: true,  type: 'computed',   sortable: true },
-  { key: 'createdAt',    label: 'Added',         defaultOn: false, type: 'date' },
+  { key: 'businessName', label: 'Business Name', defaultOn: true, type: 'text', sortable: true,
+    meta: { def: "The builder's official registered business or company name.", public: "Profile page header, marketplace listings, map pin labels, search results, and home page builder cards.", usage: "Primary identifier across the entire site. Used as the display name in all buyer-facing views and in all internal admin views." } },
+
+  { key: 'aliasName', label: 'Alias Name', defaultOn: true, type: 'text',
+    meta: { def: "A shorter or more personal public-facing display name the builder prefers to go by.", public: "Shown instead of Business Name on the public profile if set. Also used in builder cards and search result snippets.", usage: "Lets builders brand themselves with a personal name (e.g. 'Mike's Workshop') while keeping their LLC name in Business Name." } },
+
+  { key: 'location', label: 'City / State', defaultOn: true, type: 'text', sortable: true,
+    meta: { def: "The city and state where the builder is based (e.g. 'Portland, OR').", public: "Shown on the public profile, map pin tooltip, builder cards on the browse page, and search filter results.", usage: "Used for geographic filtering on the browse page, map clustering, and buyer proximity searches." } },
+
+  { key: 'zipCode', label: 'ZIP', defaultOn: true, type: 'text',
+    meta: { def: "The builder's primary ZIP code.", public: "Not shown directly but used to place the builder pin on the interactive map.", usage: "Drives the map location pin, radius-based search matching, and distance calculations shown to buyers." } },
+
+  { key: 'status', label: 'Status', defaultOn: true, type: 'select',
+    options: ['identified','submitted','active','verified','claimed','rejected','pending'],
+    meta: { def: "Internal pipeline stage tracking where this builder is in the onboarding process.", public: "Not shown publicly. 'Verified' status may surface as a trust badge on the profile.", usage: "Drives admin workflow views, outreach sequencing, and reporting dashboards. Determines which builders appear in the pipeline funnel chart." } },
+
+  { key: 'maturity', label: 'Maturity', defaultOn: true, type: 'select',
+    options: ['Hobbyist','Emerging','Professional','Established','Master'],
+    meta: { def: "The builder's experience and business maturity level, set by admin.", public: "Displayed as a badge on the public profile page and in search result cards.", usage: "Used in the browse-builders filter sidebar, search ranking, and the admin maturity bar chart." } },
+
+  { key: 'verified', label: 'Verified', defaultOn: true, type: 'boolean',
+    meta: { def: "Whether an admin has manually verified this builder's credentials and quality.", public: "Shown as a 'Verified' checkmark badge on the public profile and in search result cards.", usage: "Boosts the builder's search ranking. Buyers can filter to show only verified builders." } },
+
+  { key: 'listed', label: 'Listed', defaultOn: true, type: 'boolean',
+    meta: { def: "Whether this builder is publicly visible in search and browse results.", public: "Unlisted builders are completely hidden from all public browse, search, and map views.", usage: "Toggle to temporarily hide a builder without deleting them — used during onboarding review or if they request a pause." } },
+
+  { key: 'isActive', label: 'Active', defaultOn: false, type: 'boolean',
+    meta: { def: "Whether the builder's account is currently in active operation.", public: "Inactive builders are hidden from search results. Their direct profile URL still resolves.", usage: "Distinct from 'Listed' — active/inactive tracks whether the builder is operationally open for orders, not just visibility." } },
+
+  { key: 'optedIn', label: 'Opted In', defaultOn: false, type: 'boolean',
+    meta: { def: "Whether the builder has formally opted into the Built In By For platform and its terms.", public: "Not shown publicly.", usage: "Used to gate outreach email sends, filter builders eligible for platform features, and track consent for marketing." } },
+
+  { key: 'websiteUrl', label: 'Website', defaultOn: true, type: 'url',
+    meta: { def: "The builder's personal or business website URL.", public: "Shown as a clickable 'Website' link icon on the public profile page.", usage: "Contributes to the Quality score (+2 pts). Gives buyers an external reference for the builder's work and credibility." } },
+
+  { key: 'instagramUrl', label: 'Instagram', defaultOn: true, type: 'url',
+    meta: { def: "The builder's Instagram profile URL.", public: "Shown as an Instagram icon link on the public profile page.", usage: "Contributes to Quality score (+2 pts). Instagram is the highest-signal social proof for furniture builders — buyers frequently check it." } },
+
+  { key: 'facebookUrl', label: 'Facebook', defaultOn: false, type: 'url',
+    meta: { def: "The builder's Facebook page URL.", public: "Shown as a Facebook icon link on the public profile page.", usage: "Contributes to Quality score (+1 pt). Useful for builders with local community pages or marketplace presence." } },
+
+  { key: 'pinterestUrl', label: 'Pinterest', defaultOn: false, type: 'url',
+    meta: { def: "The builder's Pinterest profile URL.", public: "Shown as a Pinterest icon link on the public profile page.", usage: "Contributes to Quality score (+1 pt). Pinterest boards are a strong portfolio signal for design-forward furniture makers." } },
+
+  { key: 'tiktokUrl', label: 'TikTok', defaultOn: false, type: 'url',
+    meta: { def: "The builder's TikTok profile URL.", public: "Shown as a TikTok icon link on the public profile page.", usage: "Contributes to Quality score (+1 pt). Increasingly important for builders who document their craft process." } },
+
+  { key: 'specialties', label: 'Specialties', defaultOn: false, type: 'specialties',
+    meta: { def: "A list of furniture types or styles this builder specializes in (e.g. dining tables, live edge, mid-century).", public: "Displayed as tags on the public profile page and in search result cards.", usage: "Powers keyword search matching. Buyers searching for a specific furniture type are matched to builders with that specialty. Contributes to Quality score (+2 pts)." } },
+
+  { key: 'bio', label: 'Bio', defaultOn: false, type: 'textarea',
+    meta: { def: "A short written description of the builder, their craft, and their style.", public: "Shown prominently on the public profile page below the builder's name.", usage: "Core of the public profile. Buyers read this to evaluate the builder's personality and approach. Contributes to Quality score (up to +2 pts based on length)." } },
+
+  { key: 'foundedYear', label: 'Founded', defaultOn: false, type: 'number',
+    meta: { def: "The year the builder started their woodworking business.", public: "Shown on the public profile as 'Est. [year]'.", usage: "Communicates experience longevity to buyers. Contributes to Quality score (+1 pt)." } },
+
+  { key: 'businessAddress', label: 'Address', defaultOn: false, type: 'text',
+    meta: { def: "The physical street address of the builder's workshop or showroom.", public: "Shown on the public profile for builders who want in-person visits.", usage: "Contributes to Quality score (+1 pt). Helps buyers planning local pickups or showroom visits." } },
+
+  { key: 'sourceStatus', label: 'Source Status', defaultOn: false, type: 'text',
+    meta: { def: "How and where this builder was originally discovered or sourced (e.g. 'Instagram scrape', 'referral', 'self-signup').", public: "Admin-only. Never shown publicly.", usage: "Used internally to track lead source quality and prioritize outreach batches." } },
+
+  { key: 'adminNotes', label: 'Admin Notes', defaultOn: false, type: 'textarea',
+    meta: { def: "Free-form internal notes about this builder written by the admin team.", public: "Admin-only. Never shown publicly.", usage: "Used for ad-hoc notes about conversations, concerns, or context that doesn't fit a structured field." } },
+
+  { key: 'lastReviewDate', label: 'Last Review Date', defaultOn: true, type: 'text',
+    meta: { def: "The date an admin last reviewed and assessed this builder's profile and status.", public: "Admin-only. Never shown publicly.", usage: "Helps the team track which builders are due for a check-in and prioritize outreach queues." } },
+
+  { key: 'lastReviewComments', label: 'Last Review Comments', defaultOn: true, type: 'textarea',
+    meta: { def: "Notes and observations recorded during the most recent admin review of this builder.", public: "Admin-only. Never shown publicly.", usage: "Provides context for the next admin who reviews this builder, capturing current impressions and action items." } },
+
+  { key: 'quality', label: 'Quality', defaultOn: true, type: 'computed', sortable: true,
+    meta: { def: "A computed completeness score (0–16) based on how many profile fields are filled in.", public: "Not shown as a number publicly. Higher-quality profiles are ranked higher in search results.", usage: "Used to prioritize builders in search results and to identify builders whose profiles need enrichment. Recomputed live from current field values." } },
+
+  { key: 'createdAt', label: 'Added', defaultOn: false, type: 'date',
+    meta: { def: "The date this builder record was first created in the system.", public: "Admin-only. Never shown publicly.", usage: "Used for reporting on new builder acquisition over time and for auditing record age." } },
 ];
 
 const DEFAULT_VISIBLE = new Set(COL_DEFS.filter(c => c.defaultOn).map(c => c.key));
@@ -1488,11 +1541,26 @@ export default function AdminBuilders() {
                     <TableRow className="bg-gray-50">
                       {COL_DEFS.filter(c => visibleCols.has(c.key)).map(col => (
                         <TableHead key={col.key} className="text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap py-2 px-3">
-                          {col.sortable ? (
-                            <button onClick={() => toggleSort(col.key as any)} className="flex items-center gap-0.5 hover:text-foreground">
-                              {col.label}<SortIcon field={col.key as any} />
-                            </button>
-                          ) : col.label}
+                          <div className="flex items-center gap-1">
+                            {col.sortable ? (
+                              <button onClick={() => toggleSort(col.key as any)} className="flex items-center gap-0.5 hover:text-foreground">
+                                {col.label}<SortIcon field={col.key as any} />
+                              </button>
+                            ) : col.label}
+                            <UITooltip>
+                              <UITooltipTrigger asChild>
+                                <Info className="h-3 w-3 text-muted-foreground/50 hover:text-muted-foreground cursor-help shrink-0" />
+                              </UITooltipTrigger>
+                              <UITooltipContent side="bottom" align="start" className="max-w-xs p-3 space-y-2 text-left">
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Field</p>
+                                <p className="text-xs">{col.meta.def}</p>
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mt-1">Public display</p>
+                                <p className="text-xs">{col.meta.public}</p>
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mt-1">How it's used</p>
+                                <p className="text-xs">{col.meta.usage}</p>
+                              </UITooltipContent>
+                            </UITooltip>
+                          </div>
                         </TableHead>
                       ))}
                       <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-right py-2 px-3">Actions</TableHead>
