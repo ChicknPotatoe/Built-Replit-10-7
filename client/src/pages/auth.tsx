@@ -59,7 +59,16 @@ export default function AuthPage() {
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-4">
+                <a href="/become-builder" className="block w-full">
+                  <Button
+                    variant="outline"
+                    className="w-full bg-white hover:bg-stone-50 text-stone-800 border-stone-300 py-6 text-lg font-medium rounded-lg transition-all duration-200"
+                  >
+                    Become A Builder
+                  </Button>
+                </a>
+
                 <Button
                   onClick={() => window.location.href = '/api/login'}
                   className="w-full bg-teal-600 hover:bg-teal-700 text-white py-6 text-lg font-medium rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl"

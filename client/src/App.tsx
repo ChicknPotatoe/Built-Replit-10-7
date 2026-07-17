@@ -54,6 +54,7 @@ import BuilderFeed from "@/pages/builder-feed";
 import AdminInstagramQueue from "@/pages/admin-instagram-queue";
 import PiecesCatalog from "@/pages/pieces-catalog";
 import PieceDetail from "@/pages/piece-detail";
+import NewHome from "@/pages/new-home";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
 import { MobileNavigation } from "./components/mobile/mobile-navigation";
@@ -115,6 +116,7 @@ function Router() {
       <Route path="/builder-feed" component={BuilderFeed} />
       <Route path="/catalog" component={PiecesCatalog} />
       <Route path="/pieces/:id" component={PieceDetail} />
+      <Route path="/new-home" component={NewHome} />
 
       {/* Admin routes — inside the main switch but SitePasswordGuard bypasses them */}
       <Route path="/admin/login" component={AdminLogin} />
