@@ -113,6 +113,7 @@ interface Builder {
   agentNotes?: string;
   yearsExperience?: number | null;
   totalPiecesMade?: number | null;
+  nearestCity?: string | null;
 }
 
 interface BuilderDetail {
@@ -696,6 +697,9 @@ const COL_DEFS: ColDef[] = [
   { key: 'region', label: 'Region', defaultOn: true, type: 'select', sortable: true,
     options: ['Northeast','Southeast','Midwest','West Coast','Southwest'],
     meta: { def: "The broad geographic region the builder is based in.", public: "Admin-only. Not shown publicly.", usage: "Used for regional filtering in the admin table and future regional matching logic." } },
+
+  { key: 'nearestCity', label: 'Nearest City', defaultOn: true, type: 'text', sortable: true,
+    meta: { def: "The nearest major US city within a 100-mile radius of the builder's ZIP code or coordinates.", public: "May be used to describe the builder's general metro area to buyers.", usage: "Finer-grained than Region — lets buyers and admins group builders by metro area (e.g. 'Nashville' or 'Boston')." } },
 
   { key: 'status', label: 'Status', defaultOn: true, type: 'select', sortable: true,
     options: ['identified','valid','rejected','agent_valid','agent_rejected'],
@@ -1345,6 +1349,25 @@ export default function AdminBuilders() {
                     : selectedRows.size > 0
                       ? <><Bot className="h-4 w-4" /> Run Agent on Selected ({Math.min(selectedRows.size, 20)})</>
                       : <><Bot className="h-4 w-4" /> Run Agent on Unreviewed ({Math.min(filteredBuilders.filter(b => !['agent_valid','agent_rejected','verified','disabled'].includes(b.status||'')).length, 20)})</>}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 border-amber-300 text-amber-700 hover:bg-amber-50"
+                  onClick={async () => {
+                    toast({ title: "Enriching nearest cities…", description: "Geocoding ZIPs and matching to major US cities. This may take a few minutes." });
+                    try {
+                      const res = await apiRequest('POST', '/api/admin/builders/enrich-nearest-city');
+                      const d = await res.json();
+                      toast({ title: `Nearest City enrichment complete`, description: `${d.updated} updated · ${d.geocoded} geocoded · ${d.noMatch} no city within 100mi · ${d.skipped} skipped` });
+                      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+                    } catch {
+                      toast({ title: "Enrichment failed", variant: "destructive" });
+                    }
+                  }}
+                  title="Geocode missing ZIP codes and assign nearest major US city within 100 miles"
+                >
+                  <MapPin className="h-4 w-4" /> Enrich Nearest City
                 </Button>
                 <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
                   <DialogTrigger asChild>

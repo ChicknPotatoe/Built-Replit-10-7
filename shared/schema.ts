@@ -54,6 +54,7 @@ export const builders = pgTable("builders", {
   location: varchar("location", { length: 255 }).notNull(),
   zipCode: varchar("zip_code", { length: 20 }).notNull(),
   region: varchar("region", { length: 100 }),
+  nearestCity: varchar("nearest_city", { length: 100 }),
   latitude: decimal("latitude", { precision: 10, scale: 8 }),
   longitude: decimal("longitude", { precision: 11, scale: 8 }),
   hourlyRate: decimal("hourly_rate", { precision: 12, scale: 2 }),

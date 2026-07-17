@@ -423,6 +423,7 @@ export function setupAdminRoutes(app: Express) {
         location: r.location,
         zipCode: r.zip_code,
         region: r.region,
+        nearestCity: r.nearest_city,
         bio: r.bio,
         specialties: Array.isArray(r.specialties)
           ? r.specialties
@@ -509,7 +510,7 @@ export function setupAdminRoutes(app: Express) {
 
       const fieldMap: Record<string, string> = {
         businessName: "business_name", aliasName: "alias_name", listed: "listed",
-        location: "location", region: "region", bio: "bio",
+        location: "location", region: "region", nearestCity: "nearest_city", bio: "bio",
         verified: "verified", isActive: "is_active", isDisabled: "is_disabled",
         disabledReason: "disabled_reason", disabledAt: "disabled_at",
         disabledBy: "disabled_by", status: "status", adminNotes: "admin_notes",
@@ -619,6 +620,7 @@ export function setupAdminRoutes(app: Express) {
         location: r.location,
         zipCode: r.zip_code,
         region: r.region,
+        nearestCity: r.nearest_city,
         bio: r.bio,
         specialties: Array.isArray(r.specialties) ? r.specialties : (typeof r.specialties === 'string' ? JSON.parse(r.specialties || '[]') : []),
         websiteUrl: r.website_url,
@@ -1003,7 +1005,7 @@ export function setupAdminRoutes(app: Express) {
 
     const fieldMap: Record<string, string> = {
       businessName: "business_name", aliasName: "alias_name",
-      location: "location", region: "region", bio: "bio",
+      location: "location", region: "region", nearestCity: "nearest_city", bio: "bio",
       status: "status", maturity: "maturity", zipCode: "zip_code",
       verified: "verified", isActive: "is_active", isListed: "listed",
       optedIn: "opted_in", contacted: "contacted",
@@ -1078,6 +1080,235 @@ export function setupAdminRoutes(app: Express) {
   });
 
   // ── AI Agent Builder Review ────────────────────────────────────────────────
+  // ── Nearest City Enrichment ─────────────────────────────────────────────────
+  app.post("/api/admin/builders/enrich-nearest-city", requireAdminAuth, async (req: Request, res: Response) => {
+    // Haversine distance in miles
+    function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+      const R = 3958.8;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    const CITIES: { name: string; lat: number; lng: number }[] = [
+      { name: "New York, NY", lat: 40.7128, lng: -74.0060 },
+      { name: "Los Angeles, CA", lat: 34.0522, lng: -118.2437 },
+      { name: "Chicago, IL", lat: 41.8781, lng: -87.6298 },
+      { name: "Houston, TX", lat: 29.7604, lng: -95.3698 },
+      { name: "Phoenix, AZ", lat: 33.4484, lng: -112.0740 },
+      { name: "Philadelphia, PA", lat: 39.9526, lng: -75.1652 },
+      { name: "San Antonio, TX", lat: 29.4241, lng: -98.4936 },
+      { name: "San Diego, CA", lat: 32.7157, lng: -117.1611 },
+      { name: "Dallas, TX", lat: 32.7767, lng: -96.7970 },
+      { name: "San Jose, CA", lat: 37.3382, lng: -121.8863 },
+      { name: "Austin, TX", lat: 30.2672, lng: -97.7431 },
+      { name: "Jacksonville, FL", lat: 30.3322, lng: -81.6557 },
+      { name: "Fort Worth, TX", lat: 32.7555, lng: -97.3308 },
+      { name: "Columbus, OH", lat: 39.9612, lng: -82.9988 },
+      { name: "Charlotte, NC", lat: 35.2271, lng: -80.8431 },
+      { name: "Indianapolis, IN", lat: 39.7684, lng: -86.1581 },
+      { name: "San Francisco, CA", lat: 37.7749, lng: -122.4194 },
+      { name: "Seattle, WA", lat: 47.6062, lng: -122.3321 },
+      { name: "Denver, CO", lat: 39.7392, lng: -104.9903 },
+      { name: "Nashville, TN", lat: 36.1627, lng: -86.7816 },
+      { name: "Oklahoma City, OK", lat: 35.4676, lng: -97.5164 },
+      { name: "El Paso, TX", lat: 31.7619, lng: -106.4850 },
+      { name: "Washington, DC", lat: 38.9072, lng: -77.0369 },
+      { name: "Las Vegas, NV", lat: 36.1699, lng: -115.1398 },
+      { name: "Louisville, KY", lat: 38.2527, lng: -85.7585 },
+      { name: "Memphis, TN", lat: 35.1495, lng: -90.0490 },
+      { name: "Portland, OR", lat: 45.5051, lng: -122.6750 },
+      { name: "Baltimore, MD", lat: 39.2904, lng: -76.6122 },
+      { name: "Milwaukee, WI", lat: 43.0389, lng: -87.9065 },
+      { name: "Albuquerque, NM", lat: 35.0844, lng: -106.6504 },
+      { name: "Tucson, AZ", lat: 32.2226, lng: -110.9747 },
+      { name: "Fresno, CA", lat: 36.7378, lng: -119.7871 },
+      { name: "Sacramento, CA", lat: 38.5816, lng: -121.4944 },
+      { name: "Mesa, AZ", lat: 33.4152, lng: -111.8315 },
+      { name: "Kansas City, MO", lat: 39.0997, lng: -94.5786 },
+      { name: "Atlanta, GA", lat: 33.7490, lng: -84.3880 },
+      { name: "Omaha, NE", lat: 41.2565, lng: -95.9345 },
+      { name: "Colorado Springs, CO", lat: 38.8339, lng: -104.8214 },
+      { name: "Raleigh, NC", lat: 35.7796, lng: -78.6382 },
+      { name: "Long Beach, CA", lat: 33.7701, lng: -118.1937 },
+      { name: "Virginia Beach, VA", lat: 36.8529, lng: -75.9780 },
+      { name: "Minneapolis, MN", lat: 44.9778, lng: -93.2650 },
+      { name: "Tampa, FL", lat: 27.9506, lng: -82.4572 },
+      { name: "New Orleans, LA", lat: 29.9511, lng: -90.0715 },
+      { name: "Honolulu, HI", lat: 21.3069, lng: -157.8583 },
+      { name: "Anaheim, CA", lat: 33.8366, lng: -117.9143 },
+      { name: "Lexington, KY", lat: 38.0406, lng: -84.5037 },
+      { name: "Stockton, CA", lat: 37.9577, lng: -121.2908 },
+      { name: "St. Paul, MN", lat: 44.9537, lng: -93.0900 },
+      { name: "Cincinnati, OH", lat: 39.1031, lng: -84.5120 },
+      { name: "St. Louis, MO", lat: 38.6270, lng: -90.1994 },
+      { name: "Pittsburgh, PA", lat: 40.4406, lng: -79.9959 },
+      { name: "Anchorage, AK", lat: 61.2181, lng: -149.9003 },
+      { name: "Greensboro, NC", lat: 36.0726, lng: -79.7920 },
+      { name: "Plano, TX", lat: 33.0198, lng: -96.6989 },
+      { name: "Lincoln, NE", lat: 40.8136, lng: -96.7026 },
+      { name: "Buffalo, NY", lat: 42.8864, lng: -78.8784 },
+      { name: "Fort Wayne, IN", lat: 41.0793, lng: -85.1394 },
+      { name: "Jersey City, NJ", lat: 40.7178, lng: -74.0431 },
+      { name: "Chula Vista, CA", lat: 32.6401, lng: -117.0842 },
+      { name: "Orlando, FL", lat: 28.5383, lng: -81.3792 },
+      { name: "St. Petersburg, FL", lat: 27.7676, lng: -82.6403 },
+      { name: "Norfolk, VA", lat: 36.8508, lng: -76.2859 },
+      { name: "Chandler, AZ", lat: 33.3062, lng: -111.8413 },
+      { name: "Laredo, TX", lat: 27.5306, lng: -99.4803 },
+      { name: "Madison, WI", lat: 43.0731, lng: -89.4012 },
+      { name: "Durham, NC", lat: 35.9940, lng: -78.8986 },
+      { name: "Lubbock, TX", lat: 33.5779, lng: -101.8552 },
+      { name: "Winston-Salem, NC", lat: 36.0999, lng: -80.2442 },
+      { name: "Garland, TX", lat: 32.9126, lng: -96.6389 },
+      { name: "Glendale, AZ", lat: 33.5387, lng: -112.1860 },
+      { name: "Hialeah, FL", lat: 25.8576, lng: -80.2781 },
+      { name: "Reno, NV", lat: 39.5296, lng: -119.8138 },
+      { name: "Baton Rouge, LA", lat: 30.4515, lng: -91.1871 },
+      { name: "Irvine, CA", lat: 33.6846, lng: -117.8265 },
+      { name: "Chesapeake, VA", lat: 36.7682, lng: -76.2875 },
+      { name: "Irving, TX", lat: 32.8140, lng: -96.9489 },
+      { name: "Scottsdale, AZ", lat: 33.4942, lng: -111.9261 },
+      { name: "North Las Vegas, NV", lat: 36.1989, lng: -115.1175 },
+      { name: "Fremont, CA", lat: 37.5485, lng: -121.9886 },
+      { name: "Gilbert, AZ", lat: 33.3528, lng: -111.7890 },
+      { name: "San Bernardino, CA", lat: 34.1083, lng: -117.2898 },
+      { name: "Birmingham, AL", lat: 33.5207, lng: -86.8025 },
+      { name: "Rochester, NY", lat: 43.1566, lng: -77.6088 },
+      { name: "Richmond, VA", lat: 37.5407, lng: -77.4360 },
+      { name: "Spokane, WA", lat: 47.6588, lng: -117.4260 },
+      { name: "Des Moines, IA", lat: 41.5868, lng: -93.6250 },
+      { name: "Montgomery, AL", lat: 32.3668, lng: -86.2999 },
+      { name: "Modesto, CA", lat: 37.6391, lng: -120.9969 },
+      { name: "Fayetteville, NC", lat: 35.0527, lng: -78.8784 },
+      { name: "Tacoma, WA", lat: 47.2529, lng: -122.4443 },
+      { name: "Shreveport, LA", lat: 32.5252, lng: -93.7502 },
+      { name: "Fontana, CA", lat: 34.0922, lng: -117.4350 },
+      { name: "Glendale, CA", lat: 34.1425, lng: -118.2551 },
+      { name: "Akron, OH", lat: 41.0814, lng: -81.5190 },
+      { name: "Huntington Beach, CA", lat: 33.6595, lng: -117.9988 },
+      { name: "Little Rock, AR", lat: 34.7465, lng: -92.2896 },
+      { name: "Columbus, GA", lat: 32.4610, lng: -84.9877 },
+      { name: "Grand Rapids, MI", lat: 42.9634, lng: -85.6681 },
+      { name: "Salt Lake City, UT", lat: 40.7608, lng: -111.8910 },
+      { name: "Tallahassee, FL", lat: 30.4518, lng: -84.2807 },
+      { name: "Providence, RI", lat: 41.8240, lng: -71.4128 },
+      { name: "Huntsville, AL", lat: 34.7304, lng: -86.5861 },
+      { name: "Worcester, MA", lat: 42.2626, lng: -71.8023 },
+      { name: "Knoxville, TN", lat: 35.9606, lng: -83.9207 },
+      { name: "Brownsville, TX", lat: 25.9017, lng: -97.4975 },
+      { name: "Santa Ana, CA", lat: 33.7455, lng: -117.8677 },
+      { name: "Aurora, CO", lat: 39.7294, lng: -104.8319 },
+      { name: "Anaheim, CA", lat: 33.8366, lng: -117.9143 },
+      { name: "Columbus, SC", lat: 34.0007, lng: -81.0348 },
+      { name: "Cape Coral, FL", lat: 26.5629, lng: -81.9495 },
+      { name: "Tempe, AZ", lat: 33.4255, lng: -111.9400 },
+      { name: "Springfield, MO", lat: 37.2090, lng: -93.2923 },
+      { name: "Garden Grove, CA", lat: 33.7743, lng: -117.9378 },
+      { name: "Oceanside, CA", lat: 33.1959, lng: -117.3795 },
+      { name: "Fort Collins, CO", lat: 40.5853, lng: -105.0844 },
+      { name: "Eugene, OR", lat: 44.0521, lng: -123.0868 },
+      { name: "Chattanooga, TN", lat: 35.0456, lng: -85.3097 },
+      { name: "Oxnard, CA", lat: 34.1975, lng: -119.1771 },
+      { name: "Hartford, CT", lat: 41.7658, lng: -72.6851 },
+      { name: "Yonkers, NY", lat: 40.9312, lng: -73.8988 },
+      { name: "Springfield, MA", lat: 42.1015, lng: -72.5898 },
+      { name: "Savannah, GA", lat: 32.0835, lng: -81.0998 },
+      { name: "Peoria, IL", lat: 40.6936, lng: -89.5890 },
+      { name: "Aurora, IL", lat: 41.7606, lng: -88.3201 },
+      { name: "Pasadena, TX", lat: 29.6911, lng: -95.2091 },
+      { name: "Pomona, CA", lat: 34.0553, lng: -117.7501 },
+      { name: "Lakewood, CO", lat: 39.7047, lng: -105.0814 },
+      { name: "Hayward, CA", lat: 37.6688, lng: -122.0808 },
+      { name: "Torrance, CA", lat: 33.8358, lng: -118.3406 },
+      { name: "Vancouver, WA", lat: 45.6387, lng: -122.6615 },
+      { name: "Salinas, CA", lat: 36.6777, lng: -121.6555 },
+      { name: "Dayton, OH", lat: 39.7589, lng: -84.1916 },
+      { name: "Manchester, NH", lat: 42.9956, lng: -71.4548 },
+      { name: "Boston, MA", lat: 42.3601, lng: -71.0589 },
+      { name: "Detroit, MI", lat: 42.3314, lng: -83.0458 },
+      { name: "Miami, FL", lat: 25.7617, lng: -80.1918 },
+      { name: "Tucson, AZ", lat: 32.2226, lng: -110.9747 },
+      { name: "Charleston, SC", lat: 32.7765, lng: -79.9311 },
+      { name: "Columbia, SC", lat: 34.0007, lng: -81.0348 },
+      { name: "Columbia, MO", lat: 38.9517, lng: -92.3341 },
+      { name: "Asheville, NC", lat: 35.5951, lng: -82.5515 },
+      { name: "Boise, ID", lat: 43.6150, lng: -116.2023 },
+      { name: "Olympia, WA", lat: 47.0379, lng: -122.9007 },
+      { name: "Concord, NH", lat: 43.2081, lng: -71.5376 },
+      { name: "Burlington, VT", lat: 44.4759, lng: -73.2121 },
+      { name: "Portland, ME", lat: 43.6591, lng: -70.2568 },
+      { name: "Fargo, ND", lat: 46.8772, lng: -96.7898 },
+      { name: "Sioux Falls, SD", lat: 43.5446, lng: -96.7311 },
+      { name: "Bismarck, ND", lat: 46.8083, lng: -100.7837 },
+      { name: "Cheyenne, WY", lat: 41.1400, lng: -104.8202 },
+      { name: "Billings, MT", lat: 45.7833, lng: -108.5007 },
+    ];
+
+    function findNearestCity(lat: number, lng: number): string | null {
+      let nearest: { name: string; dist: number } | null = null;
+      for (const city of CITIES) {
+        const dist = haversineMiles(lat, lng, city.lat, city.lng);
+        if (dist <= 100 && (!nearest || dist < nearest.dist)) {
+          nearest = { name: city.name, dist };
+        }
+      }
+      return nearest?.name ?? null;
+    }
+
+    try {
+      const { rows: allBuilders } = await pool.query(
+        `SELECT id, zip_code, latitude, longitude, nearest_city FROM builders ORDER BY id`
+      );
+
+      let updated = 0, geocoded = 0, noMatch = 0, skipped = 0;
+      const errors: string[] = [];
+
+      for (const b of allBuilders) {
+        let lat = b.latitude ? parseFloat(b.latitude) : null;
+        let lng = b.longitude ? parseFloat(b.longitude) : null;
+
+        // Geocode from ZIP if missing coords
+        if ((!lat || !lng || lat === 0 || lng === 0) && b.zip_code) {
+          try {
+            await new Promise(r => setTimeout(r, 1100)); // respect Nominatim 1 req/s
+            const geoRes = await fetch(
+              `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(b.zip_code)}&countrycodes=us&format=json&limit=1`,
+              { headers: { 'User-Agent': 'BuiltInByFor-Admin/1.0' } }
+            );
+            const geoData = await geoRes.json() as any[];
+            if (geoData[0]) {
+              lat = parseFloat(geoData[0].lat);
+              lng = parseFloat(geoData[0].lon);
+              // Save coords back so map also benefits
+              await pool.query(
+                `UPDATE builders SET latitude = $1, longitude = $2 WHERE id = $3`,
+                [lat, lng, b.id]
+              );
+              geocoded++;
+            }
+          } catch { /* skip geocoding errors */ }
+        }
+
+        if (!lat || !lng) { skipped++; continue; }
+
+        const city = findNearestCity(lat, lng);
+        if (!city) { noMatch++; continue; }
+        if (b.nearest_city === city) { skipped++; continue; }
+
+        await pool.query(`UPDATE builders SET nearest_city = $1 WHERE id = $2`, [city, b.id]);
+        updated++;
+      }
+
+      res.json({ updated, geocoded, noMatch, skipped, total: allBuilders.length });
+    } catch (e: any) {
+      console.error("enrich-nearest-city error:", e);
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.post("/api/admin/builders/:id/agent-review", requireAdminAuth, async (req: Request, res: Response) => {
     const builderId = parseInt(req.params.id);
     if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
