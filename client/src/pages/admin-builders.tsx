@@ -809,7 +809,7 @@ export default function AdminBuilders() {
   const [addFilterField, setAddFilterField] = useState<string>('');
   const [addFilterValue, setAddFilterValue] = useState<string>('');
   const [showCharts, setShowCharts] = useState(false);
-  const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location' | 'status' | 'region'>('quality');
+  const [sortField, setSortField] = useState<string>('quality');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [visibleCols, setVisibleCols] = useState<Set<string>>(DEFAULT_VISIBLE);
   const [pendingEdits, setPendingEdits] = useState<Record<number, Partial<Builder>>>({});
@@ -931,12 +931,25 @@ export default function AdminBuilders() {
     const copy = [...filteredBuilders];
     copy.sort((a, b) => {
       let cmp = 0;
-      if (sortField === 'quality') cmp = computeQuality(a) - computeQuality(b);
-      else if (sortField === 'businessName') cmp = (a.businessName || '').localeCompare(b.businessName || '');
-      else if (sortField === 'createdAt') cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-      else if (sortField === 'location') cmp = (a.location || '').localeCompare(b.location || '');
-      else if (sortField === 'status') cmp = (a.status || '').localeCompare(b.status || '');
-      else if (sortField === 'region') cmp = (a.region || '').localeCompare(b.region || '');
+      if (sortField === 'quality') {
+        cmp = computeQuality(a) - computeQuality(b);
+      } else {
+        const aRaw = (a as any)[sortField];
+        const bRaw = (b as any)[sortField];
+        if (sortField === 'createdAt') {
+          cmp = new Date(aRaw || 0).getTime() - new Date(bRaw || 0).getTime();
+        } else if (typeof aRaw === 'number' || typeof bRaw === 'number') {
+          cmp = (aRaw ?? -Infinity) - (bRaw ?? -Infinity);
+        } else if (typeof aRaw === 'boolean' || typeof bRaw === 'boolean') {
+          cmp = (aRaw ? 1 : 0) - (bRaw ? 1 : 0);
+        } else {
+          const aStr = aRaw == null ? '' : String(aRaw);
+          const bStr = bRaw == null ? '' : String(bRaw);
+          cmp = aStr === '' && bStr !== '' ? 1       // empty always last when asc
+            : bStr === '' && aStr !== '' ? -1
+            : aStr.localeCompare(bStr);
+        }
+      }
       return sortDir === 'desc' ? -cmp : cmp;
     });
     return copy;
@@ -1860,21 +1873,26 @@ export default function AdminBuilders() {
                   )}
 
                   {/* Sort */}
-                  <div className="flex items-center gap-1.5 mt-2">
+                  <div className="flex items-center gap-2 mt-2">
                     <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Sort:</span>
-                    {(['quality', 'businessName', 'location', 'createdAt'] as const).map(f => (
-                      <button key={f} onClick={() => toggleSort(f)}
-                        className={`flex items-center text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${
-                          sortField === f
-                            ? 'border-primary bg-primary/10 text-primary'
-                            : 'border-gray-300 bg-white text-gray-500 hover:border-gray-400'
-                        }`}>
-                        {f === 'quality' ? 'Quality' : f === 'businessName' ? 'Name' : f === 'location' ? 'City' : 'Date Added'}
-                        {sortField === f
-                          ? (sortDir === 'desc' ? <ArrowDown className="h-2.5 w-2.5 ml-0.5" /> : <ArrowUp className="h-2.5 w-2.5 ml-0.5" />)
-                          : <ArrowUpDown className="h-2.5 w-2.5 ml-0.5 opacity-40" />}
-                      </button>
-                    ))}
+                    <select
+                      value={sortField}
+                      onChange={e => { setSortField(e.target.value); }}
+                      className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer"
+                    >
+                      <option value="quality">Quality score</option>
+                      <option value="businessName">Name</option>
+                      <option value="createdAt">Date added</option>
+                      {COL_DEFS.filter(c => c.sortable && c.key !== 'businessName').map(c => (
+                        <option key={c.key} value={c.key}>{c.label}</option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => setSortDir(d => d === 'asc' ? 'desc' : 'asc')}
+                      className="flex items-center gap-1 text-xs px-2 py-1 rounded border border-gray-300 bg-white text-gray-600 hover:border-gray-400 h-7"
+                    >
+                      {sortDir === 'asc' ? <><ArrowUp className="h-3 w-3" /> A→Z / low→high</> : <><ArrowDown className="h-3 w-3" /> Z→A / high→low</>}
+                    </button>
                   </div>
                 </CardContent>
               </Card>
