@@ -1470,94 +1470,84 @@ export default function AdminBuilders() {
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-3 mb-6">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent><div className="text-2xl font-bold">{builders.length}</div></CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Listed</CardTitle>
-                <Eye className="h-4 w-4 text-teal-600" />
-              </CardHeader>
-              <CardContent><div className="text-2xl font-bold text-teal-600">{builders.filter(b => b.listed).length}</div></CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Verified</CardTitle>
-                <CheckCircle className="h-4 w-4 text-green-600" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-green-600">{builders.filter(b => b.verified).length}</div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">from seed data</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Opted In</CardTitle>
-                <UserCheck className="h-4 w-4 text-indigo-600" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-indigo-600">{builders.filter(b => b.optedIn).length}</div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">confirmed active</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Contacted</CardTitle>
-                <Phone className="h-4 w-4 text-blue-600" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-blue-600">{builders.filter(b => b.adminContactedAt).length}</div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">admin reached out</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Accepting</CardTitle>
-                <Eye className="h-4 w-4 text-emerald-600" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-emerald-600">{builders.filter(b => b.listed && !b.isDisabled).length}</div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">listed &amp; active</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Listed Alias</CardTitle>
-                <Star className="h-4 w-4 text-amber-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-amber-600">
-                  {builders.filter(b => ['valid','agent_valid'].includes(b.status || '') && !b.optedIn).length}
+          {/* Pipeline stats */}
+          {(() => {
+            const unreviewedCount = builders.filter(b => !['valid','agent_valid','agent_rejected','verified','disabled'].includes(b.status||'')).length;
+            const validCount = builders.filter(b => ['valid','agent_valid'].includes(b.status||'')).length;
+            const hasCoords = (b: Builder) => !!(b.latitude && b.longitude && parseFloat(b.latitude) !== 0 && parseFloat(b.longitude) !== 0);
+            const validWithCoords = builders.filter(b => ['valid','agent_valid'].includes(b.status||'') && hasCoords(b)).length;
+            const validMissingCoords = validCount - validWithCoords;
+            const onMapCount = builders.filter(b => !b.isDisabled && hasCoords(b)).length;
+            const optedInCount = builders.filter(b => !!b.optedIn).length;
+            const contactedCount = builders.filter(b => !!b.adminContactedAt).length;
+            const disabledCount = builders.filter(b => !!b.isDisabled).length;
+            const rejectedCount = builders.filter(b => b.status === 'agent_rejected').length;
+
+            const Stage = ({ count, label, sub, color }: { count: number; label: string; sub: string; color: string }) => (
+              <div className={`flex flex-col items-center justify-center bg-white rounded-xl border-2 ${color} px-5 py-4 min-w-[100px] shadow-sm`}>
+                <div className="text-3xl font-bold tabular-nums">{count}</div>
+                <div className="text-sm font-semibold text-gray-700 mt-0.5">{label}</div>
+                <div className="text-[10px] text-gray-400 mt-0.5 text-center leading-tight">{sub}</div>
+              </div>
+            );
+
+            const Gap = ({ blocking, action, color, actionColor }: { blocking: string; action: string; color: string; actionColor: string }) => (
+              <div className="flex flex-col items-center justify-center gap-1.5 px-2 min-w-[120px]">
+                <div className="text-gray-300 text-lg">→</div>
+                <div className={`text-[10px] font-semibold ${color} text-center leading-tight`}>{blocking}</div>
+                <div className={`text-[10px] ${actionColor} text-center leading-tight italic`}>{action}</div>
+              </div>
+            );
+
+            return (
+              <div className="mb-6">
+                <div className="flex items-stretch gap-0 bg-gray-50 rounded-xl border border-gray-200 p-4 overflow-x-auto">
+                  <Stage count={builders.length} label="Total" sub="in database" color="border-gray-300" />
+
+                  <Gap
+                    blocking={unreviewedCount > 0 ? `${unreviewedCount} not yet reviewed` : '✓ all reviewed'}
+                    action={unreviewedCount > 0 ? '→ Run Agent on Unreviewed' : ''}
+                    color={unreviewedCount > 0 ? 'text-teal-700' : 'text-green-600'}
+                    actionColor="text-teal-500"
+                  />
+
+                  <Stage count={validCount} label="Validated" sub="agent_valid or valid" color="border-teal-300" />
+
+                  <Gap
+                    blocking={validMissingCoords > 0 ? `${validMissingCoords} missing coordinates` : '✓ all geocoded'}
+                    action={validMissingCoords > 0 ? '→ Enrich Nearest City' : ''}
+                    color={validMissingCoords > 0 ? 'text-amber-700' : 'text-green-600'}
+                    actionColor="text-amber-500"
+                  />
+
+                  <Stage count={onMapCount} label="On Map" sub="geocoded & visible" color="border-amber-300" />
+
+                  <Gap
+                    blocking={optedInCount === 0 ? `${validCount - contactedCount} not yet contacted` : `${validCount - optedInCount} not yet opted in`}
+                    action={contactedCount === 0 ? '→ Start outreach to builders' : optedInCount < validCount ? '→ Follow up on outreach' : ''}
+                    color={optedInCount < validCount ? 'text-violet-700' : 'text-green-600'}
+                    actionColor="text-violet-500"
+                  />
+
+                  <Stage count={optedInCount} label="Real Listings" sub="opted in by builder" color="border-violet-300" />
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">valid, not opted in</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Real Listing</CardTitle>
-                <UserCheck className="h-4 w-4 text-violet-600" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-violet-600">
-                  {builders.filter(b => !!b.optedIn).length}
+
+                {/* Secondary stats row */}
+                <div className="flex items-center gap-4 mt-2 px-1">
+                  {contactedCount > 0 && (
+                    <span className="text-xs text-gray-500"><span className="font-semibold text-blue-600">{contactedCount}</span> contacted by admin</span>
+                  )}
+                  {rejectedCount > 0 && (
+                    <span className="text-xs text-gray-500"><span className="font-semibold text-red-500">{rejectedCount}</span> rejected by agent</span>
+                  )}
+                  {disabledCount > 0 && (
+                    <span className="text-xs text-gray-500"><span className="font-semibold text-gray-500">{disabledCount}</span> disabled</span>
+                  )}
+                  <span className="text-xs text-gray-400 ml-auto">{builders.length - validCount - rejectedCount - disabledCount} other statuses (identified, pending, etc.)</span>
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">opted in by builder</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Disabled</CardTitle>
-                <EyeOff className="h-4 w-4 text-red-600" />
-              </CardHeader>
-              <CardContent><div className="text-2xl font-bold text-red-600">{builders.filter(b => b.isDisabled).length}</div></CardContent>
-            </Card>
-          </div>
+              </div>
+            );
+          })()}
 
           {/* Pending builder changes alert */}
           {globalPendingChanges.length > 0 && (
