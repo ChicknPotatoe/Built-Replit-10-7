@@ -805,14 +805,10 @@ export default function AdminBuilders() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
-  const [maturityFilter, setMaturityFilter] = useState<string>("all");
-  const [listedFilter, setListedFilter] = useState<string>("all");
-  const [optedInFilter, setOptedInFilter] = useState<string>("all");
-  const [contactedFilter, setContactedFilter] = useState<string>("all");
-  const [verifiedFilter, setVerifiedFilter] = useState<string>("all");
-  const [cityFilter, setCityFilter] = useState<string>("all");
+  const [activeFilters, setActiveFilters] = useState<{key: string; value: string}[]>([]);
+  const [addFilterField, setAddFilterField] = useState<string>('');
+  const [addFilterValue, setAddFilterValue] = useState<string>('');
   const [showCharts, setShowCharts] = useState(false);
-  const [regionFilter, setRegionFilter] = useState<string>('all');
   const [sortField, setSortField] = useState<'quality' | 'businessName' | 'createdAt' | 'location' | 'status' | 'region'>('quality');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [visibleCols, setVisibleCols] = useState<Set<string>>(DEFAULT_VISIBLE);
@@ -875,23 +871,39 @@ export default function AdminBuilders() {
     return Array.from(cities).sort();
   }, [builders]);
 
+  function matchesActiveFilter(builder: Builder, f: { key: string; value: string }): boolean {
+    const col = COL_DEFS.find(c => c.key === f.key);
+    if (!col) return true;
+    if (col.type === 'readonly-boolean') {
+      const onMap = !!(builder.latitude && builder.longitude &&
+        parseFloat(builder.latitude) !== 0 && parseFloat(builder.longitude) !== 0);
+      return f.value === 'yes' ? onMap : !onMap;
+    }
+    if (col.type === 'boolean') {
+      const val = !!((builder as any)[f.key]);
+      return f.value === 'yes' ? val : !val;
+    }
+    if (col.type === 'specialties' || col.type === 'categories') {
+      const arr: string[] = Array.isArray((builder as any)[f.key]) ? (builder as any)[f.key] : [];
+      return f.value === '' || arr.some(s => (s || '').toLowerCase().includes(f.value.toLowerCase()));
+    }
+    const raw = (builder as any)[f.key];
+    return String(raw ?? '').toLowerCase().includes(f.value.toLowerCase());
+  }
+
   const filteredBuilders = builders.filter(builder => {
     const term = searchTerm.toLowerCase();
-    const matchesSearch = (
+    const matchesSearch = !term || (
       (builder.businessName || '').toLowerCase().includes(term) ||
       (builder.location || '').toLowerCase().includes(term) ||
       (builder.zipCode || '').includes(searchTerm) ||
+      (builder.nearestCity || '').toLowerCase().includes(term) ||
+      (builder.region || '').toLowerCase().includes(term) ||
       (Array.isArray(builder.specialties) ? builder.specialties : []).some(s => (s || '').toLowerCase().includes(term))
     );
     const matchesStatus = statusFilter === null || (builder.status || 'unknown') === statusFilter;
-    const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
-    const matchesListed = listedFilter === 'all' || (listedFilter === 'yes' ? builder.listed : !builder.listed);
-    const matchesOptedIn = optedInFilter === 'all' || (optedInFilter === 'yes' ? !!builder.optedIn : !builder.optedIn);
-    const matchesContacted = contactedFilter === 'all' || (contactedFilter === 'yes' ? !!builder.adminContactedAt : !builder.adminContactedAt);
-    const matchesVerified = verifiedFilter === 'all' || (verifiedFilter === 'yes' ? builder.verified : !builder.verified);
-    const matchesCity = cityFilter === 'all' || (builder.location || '').startsWith(cityFilter);
-    const matchesRegion = regionFilter === 'all' || (builder.region || '') === regionFilter;
-    return matchesSearch && matchesStatus && matchesMaturity && matchesListed && matchesOptedIn && matchesContacted && matchesVerified && matchesCity && matchesRegion;
+    const matchesAll = activeFilters.every(f => matchesActiveFilter(builder, f));
+    return matchesSearch && matchesStatus && matchesAll;
   });
 
   // Quality score — count of filled informational fields (max ~14)
@@ -940,15 +952,26 @@ export default function AdminBuilders() {
     return sortDir === 'desc' ? <ArrowDown className="h-3 w-3 ml-1 text-primary" /> : <ArrowUp className="h-3 w-3 ml-1 text-primary" />;
   }
 
-  const activeFilterCount = [
-    statusFilter !== null, maturityFilter !== 'all', listedFilter !== 'all',
-    optedInFilter !== 'all', contactedFilter !== 'all', verifiedFilter !== 'all', cityFilter !== 'all',
-  ].filter(Boolean).length;
+  const activeFilterCount = (statusFilter !== null ? 1 : 0) + activeFilters.length;
 
   function clearAllFilters() {
-    setStatusFilter(null); setMaturityFilter('all'); setListedFilter('all');
-    setOptedInFilter('all'); setContactedFilter('all'); setVerifiedFilter('all');
-    setCityFilter('all'); setSearchTerm('');
+    setStatusFilter(null);
+    setActiveFilters([]);
+    setSearchTerm('');
+  }
+
+  function addFilter() {
+    if (!addFilterField || !addFilterValue) return;
+    setActiveFilters(prev => {
+      const without = prev.filter(f => f.key !== addFilterField);
+      return [...without, { key: addFilterField, value: addFilterValue }];
+    });
+    setAddFilterField('');
+    setAddFilterValue('');
+  }
+
+  function removeFilter(key: string) {
+    setActiveFilters(prev => prev.filter(f => f.key !== key));
   }
 
   // Chart data
@@ -1711,30 +1734,96 @@ export default function AdminBuilders() {
           </div>
 
           {/* Filters */}
-          <Card className="mb-4">
-            <CardContent className="pt-4 pb-4">
-              {/* Row 1: search + clear */}
-              <div className="flex items-center gap-3 mb-3">
-                <Input
-                  placeholder="Search name, location, zip, specialties…"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="flex-1 h-8 text-sm"
-                />
-                {activeFilterCount > 0 && (
-                  <button onClick={clearAllFilters} className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2 whitespace-nowrap">
-                    Clear all ({activeFilterCount})
-                  </button>
-                )}
-                <Badge variant="outline" className="text-xs whitespace-nowrap">{filteredBuilders.length} / {builders.length}</Badge>
-              </div>
+          {(() => {
+            const selectedCol = COL_DEFS.find(c => c.key === addFilterField);
+            const isBoolLike = selectedCol && (selectedCol.type === 'boolean' || selectedCol.type === 'readonly-boolean');
+            const isSelect = selectedCol && selectedCol.type === 'select' && selectedCol.options;
 
-              {/* Row 2: dimension dropdowns */}
-              <div className="flex flex-wrap gap-2">
-                {/* Status */}
-                <div className="flex items-center gap-1">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Status:</span>
-                  <div className="flex flex-wrap gap-1">
+            return (
+              <Card className="mb-4">
+                <CardContent className="pt-4 pb-4">
+                  {/* Row 1: search + add filter + count */}
+                  <div className="flex items-center gap-2 mb-3">
+                    <Input
+                      placeholder="Search name, location, zip, city, region, specialties…"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="flex-1 h-8 text-sm"
+                    />
+
+                    {/* Add Filter popover */}
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className="gap-1.5 h-8 text-xs shrink-0">
+                          <Plus className="h-3.5 w-3.5" /> Add filter
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align="end" className="w-72 p-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-2">Filter by field</p>
+                        <div className="space-y-2">
+                          <select
+                            value={addFilterField}
+                            onChange={e => { setAddFilterField(e.target.value); setAddFilterValue(''); }}
+                            className="w-full text-xs border rounded px-2 py-1.5 bg-white text-gray-700 cursor-pointer"
+                          >
+                            <option value="">Pick a column…</option>
+                            {COL_DEFS.filter(c => c.type !== 'computed').map(c => (
+                              <option key={c.key} value={c.key}>{c.label}</option>
+                            ))}
+                          </select>
+
+                          {addFilterField && isBoolLike && (
+                            <select
+                              value={addFilterValue}
+                              onChange={e => setAddFilterValue(e.target.value)}
+                              className="w-full text-xs border rounded px-2 py-1.5 bg-white text-gray-700 cursor-pointer"
+                            >
+                              <option value="">Pick…</option>
+                              <option value="yes">Yes</option>
+                              <option value="no">No</option>
+                            </select>
+                          )}
+
+                          {addFilterField && isSelect && (
+                            <select
+                              value={addFilterValue}
+                              onChange={e => setAddFilterValue(e.target.value)}
+                              className="w-full text-xs border rounded px-2 py-1.5 bg-white text-gray-700 cursor-pointer"
+                            >
+                              <option value="">Any</option>
+                              {selectedCol!.options!.map(o => <option key={o} value={o}>{o}</option>)}
+                            </select>
+                          )}
+
+                          {addFilterField && !isBoolLike && !isSelect && (
+                            <Input
+                              placeholder={`Filter value for "${selectedCol?.label}"…`}
+                              value={addFilterValue}
+                              onChange={e => setAddFilterValue(e.target.value)}
+                              onKeyDown={e => e.key === 'Enter' && addFilter()}
+                              className="h-8 text-xs"
+                            />
+                          )}
+
+                          <Button size="sm" className="w-full h-7 text-xs" onClick={addFilter}
+                            disabled={!addFilterField || !addFilterValue}>
+                            Apply filter
+                          </Button>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+
+                    {(activeFilterCount > 0 || searchTerm) && (
+                      <button onClick={clearAllFilters} className="text-xs text-gray-400 hover:text-gray-700 underline underline-offset-2 whitespace-nowrap shrink-0">
+                        Clear all
+                      </button>
+                    )}
+                    <Badge variant="outline" className="text-xs whitespace-nowrap shrink-0">{filteredBuilders.length} / {builders.length}</Badge>
+                  </div>
+
+                  {/* Status pills */}
+                  <div className="flex items-center gap-1 flex-wrap mb-2">
+                    <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide mr-1">Status:</span>
                     {[null, ...Object.keys(statusCounts).sort()].map(s => {
                       const isActive = statusFilter === s;
                       const colorMap: Record<string, string> = {
@@ -1754,113 +1843,43 @@ export default function AdminBuilders() {
                       );
                     })}
                   </div>
-                </div>
 
-                {/* Region */}
-                <div className="flex items-center gap-1">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Region:</span>
-                  <div className="flex flex-wrap gap-1">
-                    {['all', 'Northeast', 'Southeast', 'Midwest', 'West Coast', 'Southwest'].map(r => {
-                      const isActive = regionFilter === r;
-                      const count = r === 'all' ? builders.length : builders.filter(b => b.region === r).length;
-                      return (
-                        <button key={r} onClick={() => setRegionFilter(r)}
-                          className={`text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${isActive ? 'border-teal-500 bg-teal-50 text-teal-700 ring-1 ring-offset-1 ring-teal-400 shadow-sm' : 'border-gray-300 bg-white text-gray-600 opacity-70 hover:opacity-100'}`}>
-                          {r === 'all' ? 'All' : r}{r !== 'all' ? ` (${count ?? 0})` : ''}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+                  {/* Active filter chips */}
+                  {activeFilters.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {activeFilters.map(f => {
+                        const col = COL_DEFS.find(c => c.key === f.key);
+                        return (
+                          <span key={f.key} className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-indigo-300 bg-indigo-50 text-indigo-700 font-medium">
+                            {col?.label ?? f.key}: <span className="font-semibold">{f.value}</span>
+                            <button onClick={() => removeFilter(f.key)} className="ml-0.5 hover:text-red-500 transition-colors">×</button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
 
-              <div className="flex flex-wrap gap-3 mt-2">
-                {/* Maturity */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Maturity:</span>
-                  <select value={maturityFilter} onChange={e => setMaturityFilter(e.target.value)}
-                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
-                    <option value="all">All</option>
-                    {['Emerging','Professional','Established','Master'].map(m => (
-                      <option key={m} value={m}>{m}</option>
+                  {/* Sort */}
+                  <div className="flex items-center gap-1.5 mt-2">
+                    <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Sort:</span>
+                    {(['quality', 'businessName', 'location', 'createdAt'] as const).map(f => (
+                      <button key={f} onClick={() => toggleSort(f)}
+                        className={`flex items-center text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${
+                          sortField === f
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-gray-300 bg-white text-gray-500 hover:border-gray-400'
+                        }`}>
+                        {f === 'quality' ? 'Quality' : f === 'businessName' ? 'Name' : f === 'location' ? 'City' : 'Date Added'}
+                        {sortField === f
+                          ? (sortDir === 'desc' ? <ArrowDown className="h-2.5 w-2.5 ml-0.5" /> : <ArrowUp className="h-2.5 w-2.5 ml-0.5" />)
+                          : <ArrowUpDown className="h-2.5 w-2.5 ml-0.5 opacity-40" />}
+                      </button>
                     ))}
-                  </select>
-                </div>
-
-                {/* Listed */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Listed:</span>
-                  <select value={listedFilter} onChange={e => setListedFilter(e.target.value)}
-                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
-                    <option value="all">All</option>
-                    <option value="yes">Listed only</option>
-                    <option value="no">Not listed</option>
-                  </select>
-                </div>
-
-                {/* Opted In */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Opted In:</span>
-                  <select value={optedInFilter} onChange={e => setOptedInFilter(e.target.value)}
-                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
-                    <option value="all">All</option>
-                    <option value="yes">Opted in</option>
-                    <option value="no">Not opted in</option>
-                  </select>
-                </div>
-
-                {/* Contacted */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Contacted:</span>
-                  <select value={contactedFilter} onChange={e => setContactedFilter(e.target.value)}
-                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
-                    <option value="all">All</option>
-                    <option value="yes">Contacted</option>
-                    <option value="no">Not contacted</option>
-                  </select>
-                </div>
-
-                {/* Verified */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Verified:</span>
-                  <select value={verifiedFilter} onChange={e => setVerifiedFilter(e.target.value)}
-                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
-                    <option value="all">All</option>
-                    <option value="yes">Verified</option>
-                    <option value="no">Unverified</option>
-                  </select>
-                </div>
-
-                {/* City */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">City:</span>
-                  <select value={cityFilter} onChange={e => setCityFilter(e.target.value)}
-                    className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer">
-                    <option value="all">All cities</option>
-                    {uniqueCities.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-
-                {/* Sort */}
-                <div className="flex items-center gap-1.5 ml-auto">
-                  <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wide">Sort:</span>
-                  {(['quality', 'businessName', 'location', 'createdAt'] as const).map(f => (
-                    <button key={f} onClick={() => toggleSort(f)}
-                      className={`flex items-center text-[11px] px-2 py-0.5 rounded border font-medium transition-all ${
-                        sortField === f
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-gray-300 bg-white text-gray-500 hover:border-gray-400'
-                      }`}>
-                      {f === 'quality' ? 'Quality' : f === 'businessName' ? 'Name' : f === 'location' ? 'City' : 'Date Added'}
-                      {sortField === f
-                        ? (sortDir === 'desc' ? <ArrowDown className="h-2.5 w-2.5 ml-0.5" /> : <ArrowUp className="h-2.5 w-2.5 ml-0.5" />)
-                        : <ArrowUpDown className="h-2.5 w-2.5 ml-0.5 opacity-40" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
 
           {/* Table */}
           <Card>
