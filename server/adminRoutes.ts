@@ -1264,7 +1264,7 @@ export function setupAdminRoutes(app: Express) {
 
     try {
       const { rows: allBuilders } = await pool.query(
-        `SELECT id, zip_code, latitude, longitude, nearest_city FROM builders ORDER BY id`
+        `SELECT id, zip_code, location, latitude, longitude, nearest_city FROM builders ORDER BY id`
       );
 
       let updated = 0, geocoded = 0, noMatch = 0, skipped = 0;
@@ -1286,7 +1286,28 @@ export function setupAdminRoutes(app: Express) {
             if (geoData[0]) {
               lat = parseFloat(geoData[0].lat);
               lng = parseFloat(geoData[0].lon);
-              // Save coords back so map also benefits
+              await pool.query(
+                `UPDATE builders SET latitude = $1, longitude = $2 WHERE id = $3`,
+                [lat, lng, b.id]
+              );
+              geocoded++;
+            }
+          } catch { /* skip geocoding errors */ }
+        }
+
+        // Fallback: geocode from location string (e.g. "Seattle, WA") when no ZIP
+        if ((!lat || !lng || lat === 0 || lng === 0) && b.location &&
+            !b.location.toLowerCase().startsWith('unknown')) {
+          try {
+            await new Promise(r => setTimeout(r, 1100));
+            const geoRes = await fetch(
+              `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(b.location + ', USA')}&countrycodes=us&format=json&limit=1`,
+              { headers: { 'User-Agent': 'BuiltInByFor-Admin/1.0' } }
+            );
+            const geoData = await geoRes.json() as any[];
+            if (geoData[0]) {
+              lat = parseFloat(geoData[0].lat);
+              lng = parseFloat(geoData[0].lon);
               await pool.query(
                 `UPDATE builders SET latitude = $1, longitude = $2 WHERE id = $3`,
                 [lat, lng, b.id]
