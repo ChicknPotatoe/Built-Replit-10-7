@@ -114,6 +114,8 @@ interface Builder {
   yearsExperience?: number | null;
   totalPiecesMade?: number | null;
   nearestCity?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
 }
 
 interface BuilderDetail {
@@ -675,7 +677,7 @@ interface ColDef {
   key: string;
   label: string;
   defaultOn: boolean;
-  type: 'text' | 'url' | 'number' | 'textarea' | 'select' | 'boolean' | 'computed' | 'date' | 'specialties' | 'categories';
+  type: 'text' | 'url' | 'number' | 'textarea' | 'select' | 'boolean' | 'readonly-boolean' | 'computed' | 'date' | 'specialties' | 'categories';
   sortable?: boolean;
   options?: string[];
   meta: ColMeta;
@@ -700,6 +702,9 @@ const COL_DEFS: ColDef[] = [
 
   { key: 'nearestCity', label: 'Nearest City', defaultOn: true, type: 'text', sortable: true,
     meta: { def: "The nearest major US city within a 100-mile radius of the builder's ZIP code or coordinates.", public: "May be used to describe the builder's general metro area to buyers.", usage: "Finer-grained than Region — lets buyers and admins group builders by metro area (e.g. 'Nashville' or 'Boston')." } },
+
+  { key: 'onMap', label: 'On Map', defaultOn: true, type: 'readonly-boolean', sortable: true,
+    meta: { def: "Read-only. True when the builder has valid geocoded coordinates (latitude & longitude both present and non-zero). Builders without coordinates are invisible on the public map regardless of status.", public: "Indirectly public — only builders where this is true appear as pins on the map.", usage: "Use 'Enrich Nearest City' to geocode missing builders and set this to true. Once coordinates are written, the builder appears on the map on next load." } },
 
   { key: 'status', label: 'Status', defaultOn: true, type: 'select', sortable: true,
     options: ['identified','valid','rejected','agent_valid','agent_rejected'],
@@ -2100,6 +2105,16 @@ export default function AdminBuilders() {
                         if (col.type === 'computed') return QualityCell();
                         if (col.type === 'date') return <span className="text-xs text-muted-foreground whitespace-nowrap">{fmtDate(getCellVal(col.key) as string)}</span>;
                         if (col.type === 'boolean') return BooleanCell({ col });
+                        if (col.type === 'readonly-boolean') {
+                          const onMap = !!(
+                            builder.latitude && builder.longitude &&
+                            parseFloat(builder.latitude) !== 0 &&
+                            parseFloat(builder.longitude) !== 0
+                          );
+                          return onMap
+                            ? <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700"><CheckCircle className="h-3.5 w-3.5 text-green-500" />Yes</span>
+                            : <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-400"><XCircle className="h-3.5 w-3.5 text-gray-300" />No</span>;
+                        }
                         if (col.type === 'select') return EditableSelect({ col });
                         if (col.type === 'textarea') return EditableText({ col, multiline: true });
                         if (col.type === 'categories') return EditableCategories({ col });
