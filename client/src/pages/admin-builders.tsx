@@ -1326,54 +1326,73 @@ export default function AdminBuilders() {
                 </h1>
                 <p className="text-gray-600 mt-2">Comprehensive builder management with verification controls and administrative functions</p>
               </div>
-              <div className="flex items-center gap-2">
-                <a href="/admin/dashboard" className="px-4 py-2 text-gray-600 hover:text-gray-900 transition-colors">
+              <div className="flex items-end gap-3">
+                <a href="/admin/dashboard" className="px-4 py-2 text-gray-600 hover:text-gray-900 transition-colors self-center">
                   ← Back to Dashboard
                 </a>
+
                 {/* Export */}
-                <Button variant="outline" size="sm" className="gap-2" onClick={exportBuilders}
-                  title={selectedRows.size > 0 ? `Export ${selectedRows.size} selected builders` : `Export all ${sortedBuilders.length} filtered builders`}>
-                  <Download className="h-4 w-4" />
-                  {selectedRows.size > 0 ? `Export (${selectedRows.size})` : 'Export CSV'}
-                </Button>
-                {/* Import — hidden file input triggered by button */}
-                <input type="file" accept=".csv" className="hidden" id="csv-import-input" onChange={handleFileSelect} />
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => document.getElementById('csv-import-input')?.click()}>
-                  <Upload className="h-4 w-4" /> Import CSV
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 border-teal-300 text-teal-700 hover:bg-teal-50"
-                  onClick={handleAgentBatch}
-                  disabled={agentBatchRunning}
-                  title={`Run AI Agent on up to 20 of the currently filtered builders`}
-                >
-                  {agentBatchRunning
-                    ? <><span className="animate-spin">⟳</span> Agent running…</>
-                    : selectedRows.size > 0
-                      ? <><Bot className="h-4 w-4" /> Run Agent on Selected ({Math.min(selectedRows.size, 20)})</>
-                      : <><Bot className="h-4 w-4" /> Run Agent on Unreviewed ({Math.min(filteredBuilders.filter(b => !['agent_valid','agent_rejected','verified','disabled'].includes(b.status||'')).length, 20)})</>}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 border-amber-300 text-amber-700 hover:bg-amber-50"
-                  onClick={async () => {
-                    toast({ title: "Enriching nearest cities…", description: "Geocoding ZIPs and matching to major US cities. This may take a few minutes." });
-                    try {
-                      const res = await apiRequest('POST', '/api/admin/builders/enrich-nearest-city');
-                      const d = await res.json();
-                      toast({ title: `Nearest City enrichment complete`, description: `${d.updated} updated · ${d.geocoded} geocoded · ${d.noMatch} no city within 100mi · ${d.skipped} skipped` });
-                      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
-                    } catch {
-                      toast({ title: "Enrichment failed", variant: "destructive" });
-                    }
-                  }}
-                  title="Geocode missing ZIP codes and assign nearest major US city within 100 miles"
-                >
-                  <MapPin className="h-4 w-4" /> Enrich Nearest City
-                </Button>
+                <div className="flex flex-col items-center gap-0.5">
+                  <Button variant="outline" size="sm" className="gap-2" onClick={exportBuilders}
+                    title={selectedRows.size > 0 ? `Export ${selectedRows.size} selected builders` : `Export all ${sortedBuilders.length} filtered builders`}>
+                    <Download className="h-4 w-4" />
+                    {selectedRows.size > 0 ? `Export (${selectedRows.size})` : 'Export CSV'}
+                  </Button>
+                  <span className="text-[10px] text-gray-400 text-center leading-tight">
+                    {selectedRows.size > 0 ? 'selected rows' : 'visible columns only'}
+                  </span>
+                </div>
+
+                {/* Import */}
+                <div className="flex flex-col items-center gap-0.5">
+                  <input type="file" accept=".csv" className="hidden" id="csv-import-input" onChange={handleFileSelect} />
+                  <Button variant="outline" size="sm" className="gap-2" onClick={() => document.getElementById('csv-import-input')?.click()}>
+                    <Upload className="h-4 w-4" /> Import CSV
+                  </Button>
+                  <span className="text-[10px] text-gray-400 text-center leading-tight">shows diff before saving</span>
+                </div>
+
+                {/* AI Agent */}
+                <div className="flex flex-col items-center gap-0.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 border-teal-300 text-teal-700 hover:bg-teal-50"
+                    onClick={handleAgentBatch}
+                    disabled={agentBatchRunning}
+                  >
+                    {agentBatchRunning
+                      ? <><span className="animate-spin">⟳</span> Agent running…</>
+                      : selectedRows.size > 0
+                        ? <><Bot className="h-4 w-4" /> Run Agent on Selected ({Math.min(selectedRows.size, 20)})</>
+                        : <><Bot className="h-4 w-4" /> Run Agent on Unreviewed ({Math.min(filteredBuilders.filter(b => !['agent_valid','agent_rejected','verified','disabled'].includes(b.status||'')).length, 20)})</>}
+                  </Button>
+                  <span className="text-[10px] text-gray-400 text-center leading-tight">scrapes web · sets status · up to 20</span>
+                </div>
+
+                {/* Enrich Nearest City */}
+                <div className="flex flex-col items-center gap-0.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 border-amber-300 text-amber-700 hover:bg-amber-50"
+                    onClick={async () => {
+                      toast({ title: "Enriching nearest cities…", description: "Geocoding ZIPs and matching to major US cities. This may take a few minutes." });
+                      try {
+                        const res = await apiRequest('POST', '/api/admin/builders/enrich-nearest-city');
+                        const d = await res.json();
+                        toast({ title: `Nearest City enrichment complete`, description: `${d.updated} updated · ${d.geocoded} geocoded · ${d.noMatch} no city within 100mi · ${d.skipped} skipped` });
+                        queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+                      } catch {
+                        toast({ title: "Enrichment failed", variant: "destructive" });
+                      }
+                    }}
+                  >
+                    <MapPin className="h-4 w-4" /> Enrich Nearest City
+                  </Button>
+                  <span className="text-[10px] text-gray-400 text-center leading-tight">geocodes ZIPs · fixes map pins · ~3 min</span>
+                </div>
+
                 <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
                   <DialogTrigger asChild>
                     <Button><Plus className="h-4 w-4 mr-2" />Add Builder</Button>
