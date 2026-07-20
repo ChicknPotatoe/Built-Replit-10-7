@@ -72,6 +72,14 @@ export function UnifiedHeader() {
                 </Link>
               </>
             )}
+            {user?.userType !== "builder" && (
+              <Link href="/become-builder">
+                <span className="flex items-center gap-1.5 text-primary hover:text-primary/80 transition-colors cursor-pointer font-medium">
+                  <Hammer className="h-3.5 w-3.5" />
+                  Become a Builder
+                </span>
+              </Link>
+            )}
             {!isAuthenticated && (
               <span 
                 onClick={handleLogin} 
@@ -119,6 +127,15 @@ export function UnifiedHeader() {
                     <Link href="/faqs" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">FAQ</span>
                     </Link>
+
+                    {user?.userType !== "builder" && (
+                      <Link href="/become-builder" onClick={() => setMobileMenuOpen(false)}>
+                        <span className="text-lg text-primary hover:text-primary/80 transition-colors cursor-pointer font-medium flex items-center gap-2 py-2">
+                          <Hammer className="h-4 w-4" />
+                          Become a Builder
+                        </span>
+                      </Link>
+                    )}
 
                     {/* Builder Tools - collapsible accordion */}
                     {user?.userType === "builder" && (
