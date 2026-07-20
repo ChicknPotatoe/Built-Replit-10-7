@@ -389,35 +389,34 @@ export default function Landing() {
             <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">Why custom</p>
             <h2 className="font-display text-xl text-neutral mb-5">Why Get It Built</h2>
 
-            {/* 3 cards — horizontal scroll on mobile, 3-col on desktop */}
-            <div className="flex gap-4 overflow-x-auto pb-2 -mx-6 px-6 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3 scrollbar-hide">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {[
                 {
-                  emoji: "📐",
-                  title: "Made for your space",
-                  body: "Exact dimensions, materials, and finish — built around your life, not a showroom floor.",
-                  cta: "Browse styles →",
-                  href: "/browse-furniture",
-                },
-                {
-                  emoji: "🪚",
-                  title: "Real craftsmanship",
-                  body: "Local makers with verified skills. No factories, no shortcuts — just hands, tools, and craft.",
+                  emoji: "🏘️",
+                  title: "Keep it local.",
+                  body: "Every dollar stays in your community. Your maker is your neighbor — not an algorithm, not a factory floor, not a fulfillment center.",
                   cta: "Meet the makers →",
                   href: "/builders",
                 },
                 {
-                  emoji: "🏠",
-                  title: "Lasts a lifetime",
-                  body: "Custom furniture isn't bought — it's acquired. Pieces that outlast trends and get passed down.",
+                  emoji: "⏳",
+                  title: "Buy once. Keep forever.",
+                  body: "Handcrafted furniture doesn't depreciate. It builds character, earns stories, and outlasts every trend by a generation.",
                   cta: "See finished work →",
                   href: "/browse-built",
                 },
+                {
+                  emoji: "🌱",
+                  title: "Better for the planet.",
+                  body: "No container ships. No flat-pack. No landfill in five years. Made to order means made to last — and that's the most sustainable thing you can buy.",
+                  cta: "How it works →",
+                  href: "#what-do-you-need",
+                },
               ].map((card) => (
-                <div key={card.title} className="flex-none w-64 sm:w-auto bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-3">
+                <div key={card.title} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-3">
                   <div className="text-3xl">{card.emoji}</div>
                   <div>
-                    <h3 className="font-display text-sm text-neutral mb-1">{card.title}</h3>
+                    <h3 className="font-display text-base text-neutral mb-1.5">{card.title}</h3>
                     <p className="text-xs text-gray-500 leading-relaxed">{card.body}</p>
                   </div>
                   <a href={card.href} className="text-xs text-primary hover:underline mt-auto">{card.cta}</a>
@@ -431,8 +430,8 @@ export default function Landing() {
             <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">The process</p>
             <h2 className="font-display text-xl text-neutral mb-5">How it works</h2>
 
-            {/* 3 steps — horizontal on mobile, 3-col on desktop */}
-            <div className="flex gap-4 overflow-x-auto pb-2 -mx-6 px-6 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3 scrollbar-hide mb-6">
+            {/* 3 steps — always 3-col grid */}
+            <div className="grid grid-cols-3 gap-4 mb-6">
               {[
                 { num: "1", icon: PenTool, label: "Design", desc: "Tell us what you want — type it, say it, or show a photo.", active: true },
                 { num: "2", icon: Hammer,  label: "Build",  desc: "A local craftsperson creates your piece with care.",        active: false },
@@ -440,7 +439,7 @@ export default function Landing() {
               ].map((step) => {
                 const Icon = step.icon;
                 return (
-                  <div key={step.label} className={`flex-none w-56 sm:w-auto rounded-2xl border p-5 flex flex-col gap-3 ${step.active ? 'bg-white border-primary/20 shadow-sm' : 'bg-white border-gray-100'}`}>
+                  <div key={step.label} className={`rounded-2xl border p-5 flex flex-col gap-3 ${step.active ? 'bg-white border-primary/20 shadow-sm' : 'bg-white border-gray-100'}`}>
                     <div className="flex items-center gap-3">
                       <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${step.active ? 'bg-primary/10' : 'bg-gray-100'}`}>
                         <Icon className={`h-4 w-4 ${step.active ? 'text-primary' : 'text-gray-400'}`} />
