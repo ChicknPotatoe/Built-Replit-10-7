@@ -745,8 +745,8 @@ const COL_DEFS: ColDef[] = [
     meta: { def: "The builder's Etsy shop URL.", public: "Admin-only. Not shown publicly on the site.", usage: "Tracked internally to identify builders who already sell online and assess their product range, pricing, and customer feedback before outreach." } },
 
   { key: 'furnitureCategories', label: 'Builds', defaultOn: true, type: 'categories',
-    options: ['Tables','Seating','Storage','Bedroom','Outdoor','Office','Lighting','Decor'],
-    meta: { def: "The furniture categories this builder will take orders for, matching the top-level categories buyers select from in the order flow.", public: "Admin-only. Used internally to match builders to incoming orders.", usage: "Drives builder-to-order matching. When a buyer selects a category (e.g. Tables), only builders with that category checked are surfaced as matches." } },
+    options: ['Dining Tables','Coffee Tables','Desks','Bedroom','Shelving','Storage','Seating','Outdoor'],
+    meta: { def: "The furniture categories this builder will take orders for. Uses the same taxonomy as the homepage map filters so admin table filters and public map filters stay in sync.", public: "Admin-only. Used internally to match builders to incoming orders.", usage: "Drives builder-to-order matching. When a buyer selects a category (e.g. Dining Tables), only builders with that category are surfaced as matches. Same options as the public map filter chips." } },
 
   { key: 'builderCapabilities', label: 'Capabilities', defaultOn: true, type: 'categories',
     options: ['Has Showroom','Has Inventory','Takes Custom Orders'],
@@ -1751,6 +1751,7 @@ export default function AdminBuilders() {
             const selectedCol = COL_DEFS.find(c => c.key === addFilterField);
             const isBoolLike = selectedCol && (selectedCol.type === 'boolean' || selectedCol.type === 'readonly-boolean');
             const isSelect = selectedCol && selectedCol.type === 'select' && selectedCol.options;
+            const isCategories = selectedCol && selectedCol.type === 'categories' && selectedCol.options;
 
             return (
               <Card className="mb-4">
@@ -1808,7 +1809,18 @@ export default function AdminBuilders() {
                             </select>
                           )}
 
-                          {addFilterField && !isBoolLike && !isSelect && (
+                          {addFilterField && isCategories && (
+                            <select
+                              value={addFilterValue}
+                              onChange={e => setAddFilterValue(e.target.value)}
+                              className="w-full text-xs border rounded px-2 py-1.5 bg-white text-gray-700 cursor-pointer"
+                            >
+                              <option value="">Any category</option>
+                              {selectedCol!.options!.map(o => <option key={o} value={o}>{o}</option>)}
+                            </select>
+                          )}
+
+                          {addFilterField && !isBoolLike && !isSelect && !isCategories && (
                             <Input
                               placeholder={`Filter value for "${selectedCol?.label}"…`}
                               value={addFilterValue}

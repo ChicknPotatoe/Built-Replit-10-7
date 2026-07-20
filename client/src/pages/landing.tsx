@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import BuilderMap from "@/components/builder-map-new";
+import FilterableBuilderMap from "@/components/filterable-builder-map";
 import { FurnitureExplorer } from "@/components/furniture-explorer";
 import { UnifiedHeader } from "@/components/unified-header";
 import { VideoBackground } from "@/components/video-background";
@@ -570,19 +571,19 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Discover Feed — Airbnb-style photo grid */}
+      {/* Find Makers Map */}
       <section className="py-12 bg-gray-50 border-t border-gray-200">
-        <div className="max-w-5xl mx-auto px-6">
-          <div className="flex items-center justify-between mb-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="flex items-center justify-between mb-5">
             <div>
-              <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">Community</p>
-              <h2 className="text-xl font-display text-neutral">Recently Built &amp; For Sale</h2>
+              <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">Nationwide</p>
+              <h2 className="text-xl font-display text-neutral">Find a maker near you</h2>
             </div>
-            <a href="/browse-built" className="text-xs text-primary hover:underline flex items-center gap-1">
-              See all <ArrowRight className="h-3 w-3" />
+            <a href="/builders" className="text-xs text-primary hover:underline flex items-center gap-1">
+              Browse all <ArrowRight className="h-3 w-3" />
             </a>
           </div>
-          <DiscoverGrid />
+          <FilterableBuilderMap mapHeight={460} />
         </div>
       </section>
 
