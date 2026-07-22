@@ -387,39 +387,37 @@ export default function Landing() {
           {/* ── Why Get It Built ── */}
           <div className="mb-10">
             <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">Why custom</p>
-            <h2 className="font-display text-xl text-neutral mb-5">Why Get It Built</h2>
+            <h2 className="font-display text-xl text-neutral mb-4">Why Get It Built</h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-3">
               {[
                 {
                   emoji: "🏘️",
                   title: "Keep it local.",
-                  body: "Every dollar stays in your community. Your maker is your neighbor — not an algorithm, not a factory floor, not a fulfillment center.",
+                  body: "Your maker is your neighbor — not an algorithm, not a factory.",
                   cta: "Meet the makers →",
                   href: "/builders",
                 },
                 {
                   emoji: "⏳",
                   title: "Buy once. Keep forever.",
-                  body: "Handcrafted furniture doesn't depreciate. It builds character, earns stories, and outlasts every trend by a generation.",
-                  cta: "See finished work →",
+                  body: "Handcrafted doesn't depreciate. It earns stories and outlasts trends.",
+                  cta: "See work →",
                   href: "/browse-built",
                 },
                 {
                   emoji: "🌱",
                   title: "Better for the planet.",
-                  body: "No container ships. No flat-pack. No landfill in five years. Made to order means made to last — and that's the most sustainable thing you can buy.",
+                  body: "No flat-pack. No container ships. Made to order means made to last.",
                   cta: "How it works →",
                   href: "#what-do-you-need",
                 },
               ].map((card) => (
-                <div key={card.title} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-3">
-                  <div className="text-3xl">{card.emoji}</div>
-                  <div>
-                    <h3 className="font-display text-base text-neutral mb-1.5">{card.title}</h3>
-                    <p className="text-xs text-gray-500 leading-relaxed">{card.body}</p>
-                  </div>
-                  <a href={card.href} className="text-xs text-primary hover:underline mt-auto">{card.cta}</a>
+                <div key={card.title} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col gap-2">
+                  <div className="text-2xl">{card.emoji}</div>
+                  <h3 className="font-display text-sm text-neutral leading-snug">{card.title}</h3>
+                  <p className="text-[11px] text-gray-400 leading-relaxed">{card.body}</p>
+                  <a href={card.href} className="text-[11px] text-primary hover:underline mt-auto">{card.cta}</a>
                 </div>
               ))}
             </div>
@@ -455,114 +453,33 @@ export default function Landing() {
               })}
             </div>
 
-            {/* Get started input — ZIP then type/talk/show */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 max-w-lg">
-              <p className="text-sm font-semibold text-neutral mb-3">Get started — enter your ZIP</p>
-              <div className="relative mb-3">
-                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-                <Input
-                  placeholder="Your ZIP code"
-                  value={zipCode}
-                  onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                  className="pl-9 h-10 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
-                  maxLength={5}
-                />
+            {/* Get started — simple ZIP + button */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 max-w-sm">
+              <p className="text-xs font-semibold text-neutral mb-3">Where are you?</p>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                  <Input
+                    placeholder="Your ZIP code"
+                    value={zipCode}
+                    onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                    onKeyDown={(e) => e.key === 'Enter' && zipCode.length === 5 && (window.location.href = `/get-started?zip=${zipCode}`)}
+                    className="pl-9 h-10 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
+                    maxLength={5}
+                  />
+                </div>
+                <Button
+                  onClick={() => { if (zipCode.length === 5) window.location.href = `/get-started?zip=${zipCode}`; }}
+                  disabled={zipCode.length < 5}
+                  className="h-10 px-4 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40 shrink-0"
+                >
+                  Get Started
+                </Button>
               </div>
               {zipCode.length === 5 && localBuilderCount > 0 && (
-                <p className="text-xs text-primary mb-3 font-medium">
-                  {localBuilderCount} maker{localBuilderCount !== 1 ? 's' : ''} near you — ready to build
+                <p className="text-xs text-primary mt-2 font-medium">
+                  {localBuilderCount} maker{localBuilderCount !== 1 ? 's' : ''} near you
                 </p>
-              )}
-              {zipCode.length === 5 && localBuilderCount === 0 && (
-                <p className="text-xs text-gray-400 mb-3">Checking your area…</p>
-              )}
-
-              {zipCode.length === 5 && (
-                <>
-                  <div className="grid grid-cols-3 gap-2 mb-3">
-                    {([
-                      { id: 'type', label: 'Type it',  icon: Type,  active: 'border-primary/40 bg-primary/5',    ic: 'text-primary',   ring: 'bg-primary/10'   },
-                      { id: 'talk', label: 'Say it',   icon: Mic,   active: 'border-secondary/40 bg-secondary/5', ic: 'text-secondary', ring: 'bg-secondary/10' },
-                      { id: 'show', label: 'Show it',  icon: Image, active: 'border-wood/40 bg-wood/5',           ic: 'text-wood',      ring: 'bg-wood/10'      },
-                    ] as const).map((opt) => {
-                      const Icon = opt.icon;
-                      const on = expandedOption === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          onClick={() => setExpandedOption(on ? null : opt.id)}
-                          className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border transition-all duration-200 ${
-                            on ? opt.active + ' shadow-sm' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
-                          }`}
-                        >
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${on ? opt.ring : 'bg-gray-100'}`}>
-                            <Icon className={`h-4 w-4 ${on ? opt.ic : 'text-gray-400'}`} />
-                          </div>
-                          <span className={`text-xs font-medium tracking-wide ${on ? opt.ic : 'text-gray-500'}`}>
-                            {opt.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {expandedOption === 'type' && (
-                    <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-3">
-                      <div>
-                        <h3 className="text-sm font-semibold text-neutral">What are you building?</h3>
-                        <p className="text-xs text-gray-400 mt-0.5">Choose the type of furniture.</p>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {furnitureOptions.map((option) => (
-                          <button
-                            key={option.id}
-                            onClick={() => handleFurnitureSelect(option.id)}
-                            className={`p-3 rounded-xl border text-center transition-all ${
-                              selectedFurniture === option.id
-                                ? 'border-primary/60 bg-primary/5 ring-1 ring-primary/20'
-                                : 'border-gray-200 bg-white hover:border-gray-300'
-                            }`}
-                          >
-                            <span className="text-xl block mb-1">{option.emoji}</span>
-                            <span className={`text-[11px] font-medium leading-tight block ${selectedFurniture === option.id ? 'text-primary' : 'text-gray-600'}`}>
-                              {option.label}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                      <Button
-                        onClick={handleSpellItOutContinue}
-                        disabled={!selectedFurniture}
-                        className="w-full h-10 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40"
-                      >
-                        Continue →
-                      </Button>
-                    </div>
-                  )}
-
-                  {expandedOption === 'talk' && (
-                    <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-3">
-                      <VoiceRecorder onRecordingComplete={(blob) => setAudioBlob(blob)} isAnalyzing={speechAnalysisMutation.isPending} />
-                      {transcription && (
-                        <div className="p-3 bg-white rounded-xl border border-gray-100">
-                          <p className="text-sm text-gray-600 italic">"{transcription}"</p>
-                        </div>
-                      )}
-                      <Button onClick={handleJustTellUsContinue} disabled={speechAnalysisMutation.isPending} variant="outline" className="w-full h-10 text-sm rounded-xl border-secondary/30 text-secondary hover:bg-secondary/5">
-                        {speechAnalysisMutation.isPending ? <><Loader2 className="h-3 w-3 mr-2 animate-spin" />Analyzing…</> : 'Continue'}
-                      </Button>
-                    </div>
-                  )}
-
-                  {expandedOption === 'show' && (
-                    <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-3">
-                      <PhotoUpload onPhotosSelected={(files) => setUploadedImages(files)} maxFiles={3} />
-                      <Button onClick={handleUploadImagesContinue} variant="outline" className="w-full h-10 text-sm rounded-xl border-wood/30 text-wood hover:bg-wood/5">
-                        Continue
-                      </Button>
-                    </div>
-                  )}
-                </>
               )}
             </div>
           </div>
