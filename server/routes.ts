@@ -2613,6 +2613,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Fuzzy-search builders by business name (public — no auth required)
+  app.get('/api/builders/fuzzy-search', async (req: any, res) => {
+    try {
+      const { name, zip } = req.query as { name?: string; zip?: string };
+      if (!name || name.trim().length < 2) return res.json([]);
+
+      const term = `%${name.trim().toLowerCase()}%`;
+      let query = `
+        SELECT id, business_name, location, nearest_city, zip_code,
+               instagram_url, website_url, latitude, longitude, maturity, verified
+        FROM builders
+        WHERE LOWER(business_name) LIKE $1
+          AND is_active = true AND is_disabled = false
+      `;
+      const params: any[] = [term];
+      if (zip && zip.length === 5) {
+        query += ` AND (zip_code = $2 OR zip_code LIKE $3) `;
+        params.push(zip, `${zip.slice(0,3)}%`);
+      }
+      query += ` ORDER BY verified DESC, rating DESC LIMIT 8`;
+      const result = await pool.query(query, params);
+      res.json(result.rows);
+    } catch (error) {
+      console.error('Fuzzy search error:', error);
+      res.status(500).json({ message: 'Search failed' });
+    }
+  });
+
+  // Public builder profile request (no auth required)
+  app.post('/api/builders/request', async (req: any, res) => {
+    try {
+      const {
+        businessName, zipCode, email,
+        instagramUrl, tiktokUrl, facebookUrl, pinterestUrl, websiteUrl,
+        businessAddress, additionalInfo,
+        potentialDuplicateId, isDuplicateClaim,
+      } = req.body;
+
+      if (!businessName || !zipCode) {
+        return res.status(400).json({ message: 'Business name and ZIP code are required' });
+      }
+
+      // Insert into builder_requests
+      const insertResult = await pool.query(
+        `INSERT INTO builder_requests
+           (business_name, zip_code, email, instagram_url, tiktok_url,
+            facebook_url, pinterest_url, website_url, business_address,
+            additional_info, potential_duplicate_builder_id, is_duplicate_claim, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'requested')
+         RETURNING id`,
+        [
+          businessName, zipCode, email || null,
+          instagramUrl || null, tiktokUrl || null,
+          facebookUrl || null, pinterestUrl || null, websiteUrl || null,
+          businessAddress || null, additionalInfo || null,
+          potentialDuplicateId || null, isDuplicateClaim || false,
+        ]
+      );
+      const requestId = insertResult.rows[0].id;
+
+      // Create admin task if it's a potential duplicate
+      if (isDuplicateClaim && potentialDuplicateId) {
+        await pool.query(
+          `INSERT INTO admin_tasks
+             (task_type, title, description, priority, status, builder_id, metadata)
+           VALUES ('duplicate_review', $1, $2, 'high', 'pending', $3, $4)`,
+          [
+            `Duplicate builder profile review: ${businessName}`,
+            `A builder submitted their info and identified themselves as matching an existing profile (builder ID: ${potentialDuplicateId}). ` +
+            `Request ID: ${requestId}. Email: ${email || 'not provided'}. ` +
+            `Please verify and either merge or create a new profile.`,
+            potentialDuplicateId,
+            JSON.stringify({ requestId, businessName, zipCode, email, potentialDuplicateId }),
+          ]
+        );
+      } else {
+        // New profile request — create a lower-priority task
+        await pool.query(
+          `INSERT INTO admin_tasks
+             (task_type, title, description, priority, status, metadata)
+           VALUES ('new_builder_request', $1, $2, 'medium', 'pending', $3)`,
+          [
+            `New builder profile request: ${businessName}`,
+            `A builder submitted a request to be listed. Request ID: ${requestId}. ` +
+            `ZIP: ${zipCode}. Email: ${email || 'not provided'}.`,
+            JSON.stringify({ requestId, businessName, zipCode, email }),
+          ]
+        );
+      }
+
+      res.json({ success: true, requestId });
+    } catch (error) {
+      console.error('Builder request error:', error);
+      res.status(500).json({ message: 'Failed to submit request' });
+    }
+  });
+
   // Get available profiles for claiming
   app.get('/api/builders/available-profiles', async (req, res) => {
     try {
