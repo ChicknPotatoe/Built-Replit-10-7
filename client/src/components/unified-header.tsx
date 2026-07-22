@@ -72,14 +72,12 @@ export function UnifiedHeader() {
                 </Link>
               </>
             )}
-            {user?.userType !== "builder" && (
-              <Link href="/become-builder">
-                <span className="flex items-center gap-1.5 text-primary hover:text-primary/80 transition-colors cursor-pointer font-medium">
-                  <Hammer className="h-3.5 w-3.5" />
-                  Become a Builder
-                </span>
-              </Link>
-            )}
+            <Link href="/become-builder">
+              <span className="flex items-center gap-1.5 border border-primary text-primary bg-white hover:bg-primary/5 transition-colors cursor-pointer font-medium text-sm px-3 py-1.5 rounded-lg">
+                <Hammer className="h-3.5 w-3.5" />
+                Become a Builder
+              </span>
+            </Link>
             {!isAuthenticated && (
               <span 
                 onClick={handleLogin} 
