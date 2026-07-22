@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useLocation } from "wouter";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -153,6 +154,7 @@ function DiscoverCard({ item }: { item: any }) {
 }
 
 export default function Landing() {
+  const [, navigate] = useLocation();
   const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
   const [zipCode, setZipCode] = useState("");
   const [isRecording, setIsRecording] = useState(false);
@@ -489,13 +491,13 @@ export default function Landing() {
                     placeholder="Your ZIP code"
                     value={zipCode}
                     onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                    onKeyDown={(e) => e.key === 'Enter' && zipCode.length === 5 && (window.location.href = `/get-started?zip=${zipCode}`)}
+                    onKeyDown={(e) => e.key === 'Enter' && zipCode.length === 5 && navigate(`/get-started?zip=${zipCode}`)}
                     className="pl-9 h-10 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
                     maxLength={5}
                   />
                 </div>
                 <Button
-                  onClick={() => { if (zipCode.length === 5) window.location.href = `/get-started?zip=${zipCode}`; }}
+                  onClick={() => { if (zipCode.length === 5) navigate(`/get-started?zip=${zipCode}`); }}
                   disabled={zipCode.length < 5}
                   className="h-10 px-4 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40 shrink-0"
                 >
@@ -525,7 +527,7 @@ export default function Landing() {
               Browse all <ArrowRight className="h-3 w-3" />
             </a>
           </div>
-          <FilterableBuilderMap mapHeight={460} />
+          <FilterableBuilderMap mapHeight={460} hideFilterBar />
         </div>
       </section>
 
