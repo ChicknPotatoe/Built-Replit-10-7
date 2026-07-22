@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -512,11 +513,8 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-12">
             <div>
-              <div className="flex items-center mb-6">
-                <div className="flex items-center space-x-1">
-                  <span className="text-xl font-display text-white">Built</span>
-                  <span className="text-lg font-cursive text-sage-green ml-1">in by for</span>
-                </div>
+              <div className="mb-6">
+                <BrandLogo size="md" inverted />
               </div>
               <p className="text-gray-300 mb-6 leading-relaxed">Connecting furniture makers with customers who value quality craftsmanship.</p>
             </div>

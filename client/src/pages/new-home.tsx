@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
@@ -257,8 +258,8 @@ export default function NewHome() {
         <div className="max-w-screen-xl mx-auto px-4 py-3 flex items-center gap-3">
 
           {/* Logo */}
-          <a href="/" className="shrink-0 text-base font-bold text-stone-800 mr-2" style={{ fontFamily: "Playfair Display, serif" }}>
-            Built <em className="text-teal-600 not-italic" style={{ fontFamily: "Dancing Script, cursive" }}>in by for</em>
+          <a href="/" className="shrink-0 mr-2">
+            <BrandLogo size="sm" />
           </a>
 
           {/* Search bar */}

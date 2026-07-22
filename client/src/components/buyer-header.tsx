@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BrandLogo } from "./brand-logo";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -20,11 +21,8 @@ export function BuyerHeader() {
         <div className="flex justify-between items-center h-16">
           {/* Logo - Clickable to go home */}
           <Link href="/">
-            <div className="flex items-center cursor-pointer">
-              <div className="flex items-center space-x-1">
-                <span className="text-xl font-display text-neutral">Built</span>
-                <span className="text-lg font-cursive text-primary ml-1">in by for</span>
-              </div>
+            <div className="cursor-pointer">
+              <BrandLogo size="md" />
             </div>
           </Link>
           

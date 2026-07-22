@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,9 +50,9 @@ export default function AuthPage() {
             <Card className="w-full max-w-md mx-auto shadow-xl border-stone-200">
               <CardHeader className="text-center pb-6">
                 <div className="mb-4">
-                  <h1 className="text-3xl font-bold text-stone-800" style={{ fontFamily: 'Playfair Display' }}>
-                    Built <em className="text-teal-600" style={{ fontFamily: 'Dancing Script' }}>in by for</em>
-                  </h1>
+                  <div className="flex justify-center">
+                    <BrandLogo size="xl" />
+                  </div>
                 </div>
                 <CardTitle className="text-2xl text-stone-800">Welcome</CardTitle>
                 <CardDescription className="text-stone-600 text-base">
