@@ -393,33 +393,43 @@ export default function Landing() {
             <div className="grid grid-cols-3 gap-3">
               {[
                 {
-                  emoji: "🏘️",
+                  photo: "https://images.unsplash.com/photo-1565372195458-9de0b320ef04?w=600&q=80",
                   title: "Keep it local.",
-                  body: "Your maker is your neighbor — not an algorithm, not a factory.",
+                  body: "Your maker is your neighbor — not an algorithm.",
                   cta: "Meet the makers →",
                   href: "/builders",
                 },
                 {
-                  emoji: "⏳",
+                  photo: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&q=80",
                   title: "Buy once. Keep forever.",
-                  body: "Handcrafted doesn't depreciate. It earns stories and outlasts trends.",
+                  body: "Handcrafted earns stories and outlasts trends.",
                   cta: "See work →",
                   href: "/browse-built",
                 },
                 {
-                  emoji: "🌱",
+                  photo: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&q=80",
                   title: "Better for the planet.",
-                  body: "No flat-pack. No container ships. Made to order means made to last.",
+                  body: "No flat-pack. Made to order means made to last.",
                   cta: "How it works →",
                   href: "#what-do-you-need",
                 },
               ].map((card) => (
-                <div key={card.title} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col gap-2">
-                  <div className="text-2xl">{card.emoji}</div>
-                  <h3 className="font-display text-sm text-neutral leading-snug">{card.title}</h3>
-                  <p className="text-[11px] text-gray-400 leading-relaxed">{card.body}</p>
-                  <a href={card.href} className="text-[11px] text-primary hover:underline mt-auto">{card.cta}</a>
-                </div>
+                <a key={card.title} href={card.href}
+                  className="relative rounded-2xl overflow-hidden flex flex-col shadow-sm group"
+                  style={{ minHeight: 200 }}
+                >
+                  <img
+                    src={card.photo}
+                    alt={card.title}
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                  <div className="relative mt-auto p-3">
+                    <h3 className="font-display text-[13px] text-white leading-snug">{card.title}</h3>
+                    <p className="text-[10px] text-white/75 leading-relaxed mt-0.5">{card.body}</p>
+                    <span className="text-[10px] text-white/60 mt-1 block group-hover:text-white/90 transition-colors">{card.cta}</span>
+                  </div>
+                </a>
               ))}
             </div>
           </div>
@@ -427,31 +437,46 @@ export default function Landing() {
           {/* ── How it works — 3 steps ── */}
           <div id="what-do-you-need">
             <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">The process</p>
-            <h2 className="font-display text-xl text-neutral mb-5">How it works</h2>
+            <h2 className="font-display text-xl text-neutral mb-4">How it works</h2>
 
             {/* 3 steps — always 3-col grid */}
-            <div className="grid grid-cols-3 gap-4 mb-6">
+            <div className="grid grid-cols-3 gap-3 mb-6">
               {[
-                { num: "1", icon: PenTool, label: "Design", desc: "Tell us what you want — type it, say it, or show a photo.", active: true },
-                { num: "2", icon: Hammer,  label: "Build",  desc: "A local craftsperson creates your piece with care.",        active: false },
-                { num: "3", icon: Truck,   label: "Deliver", desc: "Your finished piece arrives, ready for your home.",        active: false },
-              ].map((step) => {
-                const Icon = step.icon;
-                return (
-                  <div key={step.label} className={`rounded-2xl border p-5 flex flex-col gap-3 ${step.active ? 'bg-white border-primary/20 shadow-sm' : 'bg-white border-gray-100'}`}>
-                    <div className="flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${step.active ? 'bg-primary/10' : 'bg-gray-100'}`}>
-                        <Icon className={`h-4 w-4 ${step.active ? 'text-primary' : 'text-gray-400'}`} />
-                      </div>
-                      <div>
-                        <div className={`text-xs font-bold uppercase tracking-widest ${step.active ? 'text-primary' : 'text-gray-300'}`}>{step.num}</div>
-                        <div className="text-sm font-semibold text-neutral leading-tight">{step.label}</div>
-                      </div>
+                {
+                  num: "1", label: "Design",
+                  desc: "Tell us what you want — type it, say it, or show a photo.",
+                  photo: "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=600&q=80",
+                },
+                {
+                  num: "2", label: "Build",
+                  desc: "A local craftsperson creates your piece with care.",
+                  photo: "https://images.unsplash.com/photo-1567016432779-094069958ea5?w=600&q=80",
+                },
+                {
+                  num: "3", label: "Deliver",
+                  desc: "Your finished piece arrives, ready for your home.",
+                  photo: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600&q=80",
+                },
+              ].map((step) => (
+                <div key={step.label}
+                  className="relative rounded-2xl overflow-hidden shadow-sm"
+                  style={{ minHeight: 200 }}
+                >
+                  <img
+                    src={step.photo}
+                    alt={step.label}
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/10" />
+                  <div className="relative h-full flex flex-col p-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-white/50 uppercase tracking-widest">{step.num}</span>
+                      <span className="font-display text-sm font-semibold text-white">{step.label}</span>
                     </div>
-                    <p className="text-xs text-gray-500 leading-relaxed">{step.desc}</p>
+                    <p className="mt-auto text-[10px] text-white/75 leading-relaxed">{step.desc}</p>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
 
             {/* Get started — simple ZIP + button */}
