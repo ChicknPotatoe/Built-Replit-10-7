@@ -1,228 +1,221 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Header } from "@/components/header";
+import { Input } from "@/components/ui/input";
+import { UnifiedHeader } from "@/components/unified-header";
 import {
-  CheckCircle,
-  Users,
-  DollarSign,
-  Clock,
-  Star,
-  ArrowRight,
-  Search,
-  Shield,
-  Camera,
-  ShoppingBag,
+  CheckCircle, Camera, ShoppingBag, Search, Shield, Trash2, ArrowRight, MapPin, Mail,
 } from "lucide-react";
-import { Link } from "wouter";
 
-type BuilderPath = "share" | "orders" | null;
+type GoalId = "share" | "orders" | "claim" | "remove";
+
+interface Goal {
+  id: GoalId;
+  icon: React.ReactNode;
+  label: string;
+  sub: string;
+  color: string;
+  border: string;
+  bg: string;
+}
+
+const GOALS: Goal[] = [
+  {
+    id: "share",
+    icon: <Camera className="h-4 w-4" />,
+    label: "Share my work",
+    sub: "Post photos, build an audience — no business setup needed.",
+    color: "text-amber-700",
+    border: "border-amber-400",
+    bg: "bg-amber-50",
+  },
+  {
+    id: "orders",
+    icon: <ShoppingBag className="h-4 w-4" />,
+    label: "Take orders & get paid",
+    sub: "Quote builds, accept orders, get paid through the platform.",
+    color: "text-blue-700",
+    border: "border-blue-400",
+    bg: "bg-blue-50",
+  },
+  {
+    id: "claim",
+    icon: <Search className="h-4 w-4" />,
+    label: "Claim a business profile",
+    sub: "You're already listed — take ownership of your profile.",
+    color: "text-teal-700",
+    border: "border-teal-400",
+    bg: "bg-teal-50",
+  },
+  {
+    id: "remove",
+    icon: <Trash2 className="h-4 w-4" />,
+    label: "Remove a business listing",
+    sub: "Request removal of a profile that shouldn't be here.",
+    color: "text-red-600",
+    border: "border-red-300",
+    bg: "bg-red-50",
+  },
+];
+
+function GoalCTA({ goals }: { goals: GoalId[] }) {
+  if (goals.includes("remove")) {
+    return (
+      <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 leading-relaxed">
+        <p className="font-semibold mb-1">Request listing removal</p>
+        <p className="text-xs text-red-500 mb-3">
+          Email us from the address associated with the business and we'll process your removal request within 2 business days.
+        </p>
+        <a href="mailto:listings@builtinbyfor.com?subject=Remove+my+listing"
+          className="inline-flex items-center gap-1.5 bg-red-600 text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-red-700 transition-colors">
+          <Mail className="h-3.5 w-3.5" /> Email removal request
+        </a>
+      </div>
+    );
+  }
+  if (goals.includes("claim")) {
+    return (
+      <a href="/claim-builder"
+        className="flex items-center justify-center gap-2 w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold py-3 rounded-xl transition-colors">
+        <Search className="h-4 w-4" /> Find &amp; claim my profile <ArrowRight className="h-4 w-4" />
+      </a>
+    );
+  }
+  if (goals.includes("orders")) {
+    return (
+      <div className="space-y-2">
+        <a href="/claim-builder"
+          className="flex items-center justify-center gap-2 w-full bg-primary hover:bg-primary/90 text-white text-sm font-semibold py-3 rounded-xl transition-colors">
+          <Search className="h-4 w-4" /> Claim existing profile <ArrowRight className="h-4 w-4" />
+        </a>
+        <button disabled
+          className="flex items-center justify-center gap-2 w-full border border-gray-200 text-gray-400 text-sm font-medium py-3 rounded-xl cursor-not-allowed">
+          <Shield className="h-4 w-4" /> Apply as new builder
+          <span className="text-[10px] bg-gray-100 text-gray-400 px-1.5 py-0.5 rounded ml-1">Coming soon</span>
+        </button>
+      </div>
+    );
+  }
+  // share only
+  return (
+    <div className="space-y-2">
+      <a href="/claim-builder"
+        className="flex items-center justify-center gap-2 w-full bg-primary hover:bg-primary/90 text-white text-sm font-semibold py-3 rounded-xl transition-colors">
+        <Search className="h-4 w-4" /> I'm already listed — claim it <ArrowRight className="h-4 w-4" />
+      </a>
+      <a href="/portfolio"
+        className="flex items-center justify-center gap-2 w-full border border-gray-200 text-gray-600 text-sm font-medium py-3 rounded-xl hover:bg-gray-50 transition-colors">
+        <Camera className="h-4 w-4" /> Create a sharing profile
+      </a>
+    </div>
+  );
+}
 
 export default function BuilderSignup() {
-  const [selectedPath, setSelectedPath] = useState<BuilderPath>(null);
+  const [zip, setZip] = useState("");
+  const [email, setEmail] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [goals, setGoals] = useState<GoalId[]>([]);
+
+  function toggleGoal(id: GoalId) {
+    setGoals(prev =>
+      prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]
+    );
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (zip.length === 5 && email.includes("@")) setSubmitted(true);
+  }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="min-h-screen bg-[#fafaf9]">
+      <UnifiedHeader />
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl md:text-5xl font-display text-neutral mb-4">
-            Join Our Network of Builders
-          </h1>
-          <p className="text-xl text-neutral-light max-w-2xl mx-auto leading-relaxed">
-            What would you like to do on the platform?
-          </p>
-        </div>
+      <div className="max-w-md mx-auto px-4 py-10">
 
-        {/* Intent fork — pick your path first */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
-          <button
-            onClick={() => setSelectedPath("share")}
-            className={`text-left rounded-2xl border-2 p-8 transition-all focus:outline-none ${
-              selectedPath === "share"
-                ? "border-primary bg-primary/5 shadow-md"
-                : "border-gray-200 hover:border-primary/40 hover:shadow-sm"
-            }`}
-          >
-            <div className="bg-amber-100 rounded-full p-4 w-14 h-14 mb-5">
-              <Camera className="h-6 w-6 text-amber-700" />
-            </div>
-            <h3 className="text-xl font-display text-neutral mb-2">
-              I just want to share my work
-            </h3>
-            <p className="text-neutral-light text-sm leading-relaxed mb-4">
-              Post photos of pieces you've built, build an audience, and let
-              buyers find you — no business setup or Tax ID required.
-            </p>
-            <ul className="space-y-2 text-sm text-neutral-light">
-              {[
-                "Live profile in under 60 seconds",
-                "No account, password, or tax info needed to start",
-                "Upgrade to take orders anytime",
-              ].map((t) => (
-                <li key={t} className="flex items-start gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-                  {t}
-                </li>
-              ))}
-            </ul>
-            {selectedPath === "share" && (
-              <div className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
-                Selected <CheckCircle className="h-4 w-4" />
+        {!submitted ? (
+          /* ── Step 1: ZIP + email ── */
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Get started</p>
+            <h1 className="font-display text-2xl text-neutral mb-1 leading-tight">Join as a builder</h1>
+            <p className="text-sm text-gray-400 mb-7">We'll show you who's near you and what's possible.</p>
+
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div className="relative">
+                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                <Input
+                  placeholder="Your ZIP code"
+                  inputMode="numeric"
+                  value={zip}
+                  onChange={e => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                  className="pl-9 h-11 text-sm rounded-xl border-gray-200 bg-white"
+                  maxLength={5}
+                  required
+                />
               </div>
-            )}
-          </button>
-
-          <button
-            onClick={() => setSelectedPath("orders")}
-            className={`text-left rounded-2xl border-2 p-8 transition-all focus:outline-none ${
-              selectedPath === "orders"
-                ? "border-primary bg-primary/5 shadow-md"
-                : "border-gray-200 hover:border-primary/40 hover:shadow-sm"
-            }`}
-          >
-            <div className="bg-blue-100 rounded-full p-4 w-14 h-14 mb-5">
-              <ShoppingBag className="h-6 w-6 text-blue-700" />
-            </div>
-            <h3 className="text-xl font-display text-neutral mb-2">
-              I want to take orders &amp; get paid
-            </h3>
-            <p className="text-neutral-light text-sm leading-relaxed mb-4">
-              Quote custom builds, accept orders, get paid through the platform,
-              and build a verified business reputation.
-            </p>
-            <ul className="space-y-2 text-sm text-neutral-light">
-              {[
-                "Set your own rates and availability",
-                "Milestone-based secure payments",
-                "Access analytics, points &amp; equity tools",
-              ].map((t) => (
-                <li key={t} className="flex items-start gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-                  <span dangerouslySetInnerHTML={{ __html: t }} />
-                </li>
-              ))}
-            </ul>
-            {selectedPath === "orders" && (
-              <div className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
-                Selected <CheckCircle className="h-4 w-4" />
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                <Input
+                  type="email"
+                  placeholder="Your email address"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  className="pl-9 h-11 text-sm rounded-xl border-gray-200 bg-white"
+                  required
+                />
               </div>
-            )}
-          </button>
-        </div>
-
-        {/* Action section — changes based on selected path */}
-        {selectedPath === "share" && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-8 mb-10">
-            <h2 className="text-2xl font-display text-neutral mb-2">
-              Get your profile live in 60 seconds
-            </h2>
-            <p className="text-neutral-light mb-6">
-              No password, business details, or tax info needed. Just a photo of
-              your work and your first name.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Link href="/claim-builder">
-                <Button className="w-full" size="lg">
-                  <Search className="h-4 w-4 mr-2" />
-                  I'm already listed — claim my profile
-                  <ArrowRight className="h-4 w-4 ml-2" />
-                </Button>
-              </Link>
-              <Link href="/portfolio">
-                <Button variant="outline" className="w-full" size="lg">
-                  <Camera className="h-4 w-4 mr-2" />
-                  Create a new sharing profile
-                  <ArrowRight className="h-4 w-4 ml-2" />
-                </Button>
-              </Link>
-            </div>
-            <p className="text-xs text-neutral-light mt-4">
-              You can add ordering capability later — no commitment needed now.
-            </p>
-          </div>
-        )}
-
-        {selectedPath === "orders" && (
-          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-8 mb-10">
-            <h2 className="text-2xl font-display text-neutral mb-2">
-              Set up your builder business
-            </h2>
-            <p className="text-neutral-light mb-6">
-              We'll verify your identity and business to protect both you and
-              your customers. Tax ID is only requested when your first payment
-              is released.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Link href="/claim-builder">
-                <Button className="w-full" size="lg">
-                  <Search className="h-4 w-4 mr-2" />
-                  I'm already listed — claim my profile
-                  <ArrowRight className="h-4 w-4 ml-2" />
-                </Button>
-              </Link>
-              <Button variant="outline" className="w-full" size="lg" disabled>
-                <Shield className="h-4 w-4 mr-2" />
-                Apply as new builder
-                <span className="ml-2 text-xs bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded">
-                  Coming soon
-                </span>
+              <Button
+                type="submit"
+                disabled={zip.length < 5 || !email.includes("@")}
+                className="w-full h-11 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40"
+              >
+                Continue <ArrowRight className="h-4 w-4 ml-1.5" />
               </Button>
+            </form>
+
+            <p className="text-[11px] text-gray-400 text-center mt-4">
+              No credit card. No commitment. Just a look at what's nearby.
+            </p>
+          </div>
+
+        ) : (
+          /* ── Step 2: Goal selection ── */
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">What brings you here?</p>
+            <h1 className="font-display text-xl text-neutral mb-1 leading-tight">What do you want to do?</h1>
+            <p className="text-xs text-gray-400 mb-5">Pick everything that applies — you can do more than one.</p>
+
+            {/* Compact multi-select chips */}
+            <div className="space-y-2 mb-6">
+              {GOALS.map(g => {
+                const on = goals.includes(g.id);
+                return (
+                  <button key={g.id} onClick={() => toggleGoal(g.id)}
+                    className={`w-full flex items-start gap-3 p-3 rounded-xl border-2 text-left transition-all ${
+                      on ? `${g.border} ${g.bg}` : "border-gray-100 bg-white hover:border-gray-200"
+                    }`}
+                  >
+                    <div className={`mt-0.5 shrink-0 p-1.5 rounded-lg ${on ? g.bg : "bg-gray-100"} ${on ? g.color : "text-gray-400"}`}>
+                      {g.icon}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-sm font-semibold leading-tight ${on ? g.color : "text-neutral"}`}>{g.label}</div>
+                      <div className="text-xs text-gray-400 mt-0.5 leading-snug">{g.sub}</div>
+                    </div>
+                    {on && <CheckCircle className={`h-4 w-4 shrink-0 mt-1 ${g.color}`} />}
+                  </button>
+                );
+              })}
             </div>
+
+            {/* CTA — changes based on selection */}
+            {goals.length > 0 ? (
+              <GoalCTA goals={goals} />
+            ) : (
+              <p className="text-xs text-gray-400 text-center">Select at least one option above.</p>
+            )}
           </div>
         )}
-
-        {!selectedPath && (
-          <div className="text-center text-neutral-light mb-10">
-            <p className="text-sm">Choose a path above to see your options.</p>
-          </div>
-        )}
-
-        {/* Benefits strip */}
-        <div className="bg-slate-50 rounded-2xl p-8">
-          <h2 className="text-2xl font-display text-neutral text-center mb-8">
-            Why Join Built In By For?
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {[
-              {
-                icon: <DollarSign className="h-6 w-6 text-green-600" />,
-                bg: "bg-green-100",
-                title: "Increase Revenue",
-                desc: "Access to customers actively seeking custom furniture",
-              },
-              {
-                icon: <Users className="h-6 w-6 text-blue-600" />,
-                bg: "bg-blue-100",
-                title: "Quality Customers",
-                desc: "Pre-qualified buyers with real furniture needs and budgets",
-              },
-              {
-                icon: <Star className="h-6 w-6 text-purple-600" />,
-                bg: "bg-purple-100",
-                title: "Build Reputation",
-                desc: "Showcase your work and build trust through verified reviews",
-              },
-              {
-                icon: <Clock className="h-6 w-6 text-orange-600" />,
-                bg: "bg-orange-100",
-                title: "Save Time",
-                desc: "Streamlined communication and project management tools",
-              },
-            ].map((b) => (
-              <div key={b.title} className="text-center">
-                <div
-                  className={`${b.bg} rounded-full p-3 w-12 h-12 mx-auto mb-4 flex items-center justify-center`}
-                >
-                  {b.icon}
-                </div>
-                <h4 className="font-display text-neutral mb-2">{b.title}</h4>
-                <p className="text-sm text-neutral-light">{b.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );

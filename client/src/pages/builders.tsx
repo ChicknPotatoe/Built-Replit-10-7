@@ -34,7 +34,8 @@ export default function Builders({
       const params = new URLSearchParams();
       if (searchQuery) params.append('search', searchQuery);
       const response = await fetch(`/api/builders?${params}`);
-      return response.json();
+      const data = await response.json();
+      return Array.isArray(data) ? data : (data.builders || []);
     },
   });
 
