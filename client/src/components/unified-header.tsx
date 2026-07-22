@@ -175,7 +175,12 @@ export function UnifiedHeader() {
                   </nav>
 
                   {/* Auth Section */}
-                  <div className="mt-auto border-t pt-6">
+                  <div className="mt-auto border-t pt-6 space-y-3">
+                    <Link href="/become-builder" onClick={() => setMobileMenuOpen(false)}>
+                      <Button variant="outline" className="w-full border-primary text-primary bg-white hover:bg-primary/5 py-3 text-lg font-medium">
+                        Become a Builder
+                      </Button>
+                    </Link>
                     {!isAuthenticated ? (
                       <Button onClick={() => { handleLogin(); setMobileMenuOpen(false); }} className="w-full bg-primary hover:bg-primary/90 text-white py-3 text-lg font-medium">
                         Log In
