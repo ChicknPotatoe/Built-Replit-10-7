@@ -2655,55 +2655,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Business name and ZIP code are required' });
       }
 
-      // Insert into builder_requests
+      // Use a system placeholder user for unauthenticated submissions
+      const location = businessAddress || zipCode;
+      const adminNotes = email ? `Contact email: ${email}` : null;
+
+      // Insert directly into the builders table with status "requested"
       const insertResult = await pool.query(
-        `INSERT INTO builder_requests
-           (business_name, zip_code, email, instagram_url, tiktok_url,
-            facebook_url, pinterest_url, website_url, business_address,
-            additional_info, potential_duplicate_builder_id, is_duplicate_claim, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'requested')
+        `INSERT INTO builders
+           (user_id, business_name, location, zip_code,
+            instagram_url, tiktok_url, facebook_url, pinterest_url,
+            website_url, business_address, additional_info,
+            admin_notes, status, maturity, is_active)
+         VALUES ('system_pending',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'requested','Professional',false)
          RETURNING id`,
         [
-          businessName, zipCode, email || null,
+          businessName, location, zipCode,
           instagramUrl || null, tiktokUrl || null,
-          facebookUrl || null, pinterestUrl || null, websiteUrl || null,
-          businessAddress || null, additionalInfo || null,
-          potentialDuplicateId || null, isDuplicateClaim || false,
+          facebookUrl || null, pinterestUrl || null,
+          websiteUrl || null, businessAddress || null,
+          additionalInfo || null, adminNotes,
         ]
       );
-      const requestId = insertResult.rows[0].id;
+      const builderId = insertResult.rows[0].id;
 
-      // Create admin task if it's a potential duplicate
+      // Create admin task for review
       if (isDuplicateClaim && potentialDuplicateId) {
         await pool.query(
           `INSERT INTO admin_tasks
              (task_type, title, description, priority, status, builder_id, metadata)
            VALUES ('duplicate_review', $1, $2, 'high', 'pending', $3, $4)`,
           [
-            `Duplicate builder profile review: ${businessName}`,
-            `A builder submitted their info and identified themselves as matching an existing profile (builder ID: ${potentialDuplicateId}). ` +
-            `Request ID: ${requestId}. Email: ${email || 'not provided'}. ` +
-            `Please verify and either merge or create a new profile.`,
+            `Duplicate review: ${businessName}`,
+            `A builder says they match an existing profile (builder ID: ${potentialDuplicateId}). ` +
+            `New builder record ID: ${builderId}. Contact: ${email || 'not provided'}. ` +
+            `Please verify and merge or keep separate.`,
             potentialDuplicateId,
-            JSON.stringify({ requestId, businessName, zipCode, email, potentialDuplicateId }),
+            JSON.stringify({ newBuilderId: builderId, businessName, zipCode, email, potentialDuplicateId }),
           ]
         );
       } else {
-        // New profile request — create a lower-priority task
         await pool.query(
           `INSERT INTO admin_tasks
-             (task_type, title, description, priority, status, metadata)
-           VALUES ('new_builder_request', $1, $2, 'medium', 'pending', $3)`,
+             (task_type, title, description, priority, status, builder_id, metadata)
+           VALUES ('new_builder_request', $1, $2, 'medium', 'pending', $3, $4)`,
           [
-            `New builder profile request: ${businessName}`,
-            `A builder submitted a request to be listed. Request ID: ${requestId}. ` +
-            `ZIP: ${zipCode}. Email: ${email || 'not provided'}.`,
-            JSON.stringify({ requestId, businessName, zipCode, email }),
+            `New builder request: ${businessName}`,
+            `A builder submitted a profile request. Builder record ID: ${builderId}. ` +
+            `ZIP: ${zipCode}. Contact: ${email || 'not provided'}.`,
+            builderId,
+            JSON.stringify({ builderId, businessName, zipCode, email }),
           ]
         );
       }
 
-      res.json({ success: true, requestId });
+      res.json({ success: true, requestId: builderId });
     } catch (error) {
       console.error('Builder request error:', error);
       res.status(500).json({ message: 'Failed to submit request' });
