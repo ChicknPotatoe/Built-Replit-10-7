@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { User, Settings, LogOut, Bell, Menu, ChevronDown, ChevronRight, Hammer } from "lucide-react";
 import { MobileNav } from "./mobile-nav";
 import { Link } from "wouter";
+import { BrandLogo } from "./brand-logo";
 
 export function UnifiedHeader() {
   const { user, isAuthenticated } = useAuth();
@@ -27,11 +28,8 @@ export function UnifiedHeader() {
         <div className="flex justify-between items-center h-20">
           {/* Logo - Always clickable to home */}
           <Link href="/">
-            <div className="flex-shrink-0 flex items-center cursor-pointer">
-              <div className="flex items-center space-x-1">
-                <span className="text-2xl font-display text-neutral">Built</span>
-                <span className="text-xl font-cursive text-primary ml-1">in by for</span>
-              </div>
+            <div className="flex-shrink-0 cursor-pointer">
+              <BrandLogo size="md" />
             </div>
           </Link>
           
@@ -101,10 +99,7 @@ export function UnifiedHeader() {
                   {/* Logo in mobile menu */}
                   <div className="flex justify-center py-6 border-b">
                     <Link href="/" onClick={() => setMobileMenuOpen(false)}>
-                      <div className="flex items-center space-x-1 cursor-pointer">
-                        <span className="text-2xl font-display text-neutral">Built</span>
-                        <span className="text-xl font-cursive text-primary ml-1">in by for</span>
-                      </div>
+                      <BrandLogo size="lg" />
                     </Link>
                   </div>
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BrandLogo } from "./brand-logo";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -49,8 +50,8 @@ export function MobileNav() {
         
         <SheetContent side="right" className="w-80 bg-white">
           <SheetHeader className="pb-6">
-            <SheetTitle className="font-display text-2xl text-neutral text-left">
-              Built <span className="font-script italic text-primary">in by for</span>
+            <SheetTitle className="text-left">
+              <BrandLogo size="lg" />
             </SheetTitle>
           </SheetHeader>
           

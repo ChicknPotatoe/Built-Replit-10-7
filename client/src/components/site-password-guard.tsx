@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { BrandLogo } from "./brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,8 +81,8 @@ export function SitePasswordGuard({ children }: { children: React.ReactNode }) {
           <div className="mx-auto w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
             <Lock className="w-8 h-8 text-primary" />
           </div>
-          <CardTitle className="font-display text-3xl text-neutral">
-            Built <span className="font-script italic text-primary">in by for</span>
+          <CardTitle>
+            <BrandLogo size="xl" />
           </CardTitle>
           <CardDescription className="font-body text-neutral-light text-base leading-relaxed">
             This site is currently password protected. Please enter the access code to continue.
