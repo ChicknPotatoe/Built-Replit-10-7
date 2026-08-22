@@ -1,0 +1,201 @@
+# Built — Feature Backlog from Whatnot + Eater
+## Competitive teardown → epics, features, and stories in priority order
+
+*For review. Nothing here is committed. Priority reflects fit with Built's actual model, not how impressive the feature is.*
+
+---
+
+## 0. Why these two, and what each actually teaches
+
+They're opposite playbooks, which is why the pairing is useful.
+
+**Whatnot** = **trust + urgency in a transaction.** A live-shopping marketplace where sellers drove **more than $8B in sales last year** (up from ~$6B), #1 shopping app on iPhone, 250+ categories. Its lesson isn't "add live video" — it's that **Whatnot manufactured trust for high-consideration purchases between strangers**, using seller vetting, buyer protection, and the seller's own face on camera. That's exactly Built's problem: a buyer paying $4,000 for a table that doesn't exist yet, made by someone they've never met.
+
+**Eater** = **authority through curation.** 20 years old, 23 city sites, 13.5M monthly readers, 12 James Beard awards. Its lesson is that **editorial curation beats algorithmic listing for high-consideration local decisions.** The Eater 38 works because a named critic with a reputation staked their name on it — and it's **updated quarterly**, so it's a living document, not a static list.
+
+**The synthesis for Built:** Whatnot solves *"can I trust this person with my money?"* Eater solves *"who should I even be talking to?"* Built needs both, and currently has neither in a differentiated form.
+
+**One thing to reject up front:** Whatnot's core mechanic is **auctions creating urgency on scarce inventory**. Custom furniture is the opposite — it's commissioned, not scarce, and bidding down a craftsperson's price is actively hostile to Built's brand. **Take Whatnot's trust and presence mechanics. Do not take its auction mechanics.**
+
+---
+
+# PRIORITY 1 — Trust mechanics (Whatnot-derived)
+
+*Rationale: the economic model showed digital-native furniture DTC loses money (Wayfair, Joybird) largely because trust is expensive to manufacture at scale. Whatnot solved this in a category with equally high fraud risk. This is the highest-value transfer.*
+
+## EPIC 1: Verified Builder Program
+**Why:** Whatnot uses an **application process to vet sellers** rather than open signup — explicitly "to keep quality high and protect buyers." Built's own backlog already has "explained verification badges" as MVP. This is the same insight, and it's the single cheapest trust lever available.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 1.1 | Builder application & review | *As a buyer, I want to know Built vetted this builder before they could take my money, so I'm not gambling.* | ⭐ P1 |
+| 1.2 | Explained verification badges | *As a buyer, I want to hover a badge and see exactly what was verified — identity, insurance, work samples, references — not just a checkmark.* | ⭐ P1 |
+| 1.3 | Tiered verification | *As a builder, I want higher verification tiers to visibly unlock better placement, so investing in trust pays off.* | P2 |
+| 1.4 | Insurance & license surfacing | *As a buyer, I want to see the builder carries liability insurance before I commit a deposit.* | P1 |
+
+**Design note:** tiers must reflect **verified work product**, not tenure or volume — that's the skill-verification ladder from Builder Pathways, surfaced buyer-side.
+
+## EPIC 2: Buyer Protection & Escrow Transparency
+**Why:** Whatnot's legitimacy rests on **"built-in safety features, buyer protections, and secure payment processing so sellers never see a buyer's financial information."** Built already has milestone escrow — the gap is that buyers don't *understand* it, and unexplained protection provides no trust benefit.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 2.1 | Protection explainer at commit | *As a buyer, at the moment I pay a deposit I want a plain-language explanation of what happens if this goes wrong.* | ⭐ P1 |
+| 2.2 | Milestone escrow visualization | *As a buyer, I want to see my money held and released against real build milestones, not just "paid."* | ⭐ P1 |
+| 2.3 | Dispute path, visible before purchase | *As a buyer, I want to know the resolution process exists BEFORE I need it.* | P1 |
+| 2.4 | Build Guarantee | *As a buyer, I want a stated guarantee so commissioning feels less risky than buying retail.* | P2 |
+
+## EPIC 3: Builder Presence & Personality
+**Why:** Whatnot's differentiator is that **sellers respond on camera, in real time, building relationships**. The craftsperson's face is the product's trust signal. Built's own brand thesis is *"a partnership, built in the open"* — this is that thesis made functional.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 3.1 | Builder intro video (60–90 sec) | *As a buyer, I want to see and hear the person who'll build my piece before I contact them.* | ⭐ P1 |
+| 3.2 | Shop tour photo set | *As a buyer, I want to see the actual shop — it tells me more than any badge.* | P2 |
+| 3.3 | Response-time transparency | *As a buyer, I want to see typical response time before I invest effort in an inquiry.* | P2 |
+| 3.4 | Builder story / "why I build" | *As a buyer, I want the maker's story, because that's most of why I'm not buying from West Elm.* | P2 |
+
+## ⭐ EPIC 3.5: Builder Cold-Start & Onboarding *(new — added after deeper Whatnot research)*
+**Why:** two findings that the first pass missed, and both attack Built's actual binding constraint — builder supply.
+
+**Finding 1 — Whatnot solves new-seller cold-start with platform-driven promotion.** Whatnot promotes live sales on its **homepage and category pages**, so new sellers gain visibility "without needing external marketing," and the platform **rewards reliability by featuring active sellers more prominently.** Without this, growth concentrates around a handful of early sellers while new ones starve. This is the answer to "why would a builder with no reviews ever join?"
+
+**Finding 2 — Whatnot does unscalable, manual, white-glove seller onboarding.** An early seller reported that **a company rep proactively reached out before her first shows to offer tips and support** — a level of hands-on onboarding she hadn't seen elsewhere. This is unglamorous and doesn't scale, and it's one of the highest-leverage things Built can do at low volume. **Treat it as a feature, not a stopgap.**
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 3.5.1 | Platform-driven promotion for new builders | *As a new builder with no reviews, I want Built to actively surface me on city pages, so I'm not permanently stuck behind established makers.* | ⭐ P1 |
+| 3.5.2 | Reward consistency, not just sales | *As a builder who posts progress reliably, I want that to improve my placement, so being a good platform citizen pays before my first sale does.* | ⭐ P1 |
+| 3.5.3 | Concierge onboarding (manual) | *As a new builder, I want a real person to help me build my first profile, so I don't abandon it half-finished.* | ⭐ P1 |
+| 3.5.4 | Builder announcements to followers | *As a builder, I want to tell my followers I have capacity or a new piece, so I can fill a slow month without discounting.* | P2 |
+
+⚠️ **AB5 guardrail on 3.5.4:** builders announce *their own* availability. Built never schedules, assigns, or dispatches.
+
+---
+
+# PRIORITY 2 — Discovery & curation (Eater-derived)
+
+*Rationale: Built's competitive analysis found pure marketplaces (CustomMade, Handkrafted) stayed thin or exited. Eater's model is the proven alternative — curation and authority rather than exhaustive listing. Also: this is what makes Built rankable in search, which the SEO analysis showed is the actual acquisition channel (paid demand loses money in this category).*
+
+## EPIC 4: The Built List — curated, city-level, quarterly
+**Why:** the Eater 38 is the single most transferable idea in this document. It works because it's **curated by a named critic who staked their reputation**, is **city-scoped**, and is **updated quarterly** rather than frozen. It generates enormous inbound search traffic and confers status on those included — which makes builders want in.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 4.1 | City-scoped curated builder lists | *As a buyer in Sonoma, I want a short, opinionated list of who genuinely matters here — not 400 search results.* | ⭐ P1 |
+| 4.2 | Named curator + stated criteria | *As a buyer, I want to know who chose these and why, so the list means something.* | ⭐ P1 |
+| 4.3 | Quarterly refresh with changelog | *As a returning buyer, I want to see what changed — additions signal a living scene.* | P2 |
+| 4.4 | "Featured on The Built List" badge | *As a builder, I want inclusion to be a credential I can display anywhere.* | P2 |
+
+⚠️ **The hard part is editorial integrity.** Eater's authority comes from lists that are *not for sale*. The moment placement becomes purchasable, the asset dies. **This must be firewalled from any advertising or subscription revenue — decide that now, in writing, not later under revenue pressure.**
+
+### ⭐ Copy Eater's actual published mechanics — they're more specific than they look
+
+| Eater mechanic | What it does | Built equivalent |
+|---|---|---|
+| **Published eligibility rules** — must be open **6+ months**, or an existing entry that has "stepped up its game" | Makes inclusion legible and defensible; kills "why not me" disputes | Publish a minimum track record (e.g. N completed commissions, verified skills, 6 months active) |
+| **Quarterly review, with additions named** | The *changelog is the content*. A static list is dead weight | Announce each quarter's additions as a post — it's free recurring content |
+| ⭐ **Dual cadence: monthly heatmap + quarterly Essentials** | Two different jobs — freshness vs. authority. Never mix them | Monthly "new makers / notable recent work"; quarterly Essentials |
+| **Authority from documented effort** — the national critic **traveled 36 cities in 34 weeks** | Credibility comes from visible work, not from an algorithm | Publish the methodology: shops visited, pieces inspected, hours spent |
+| **Deliberately unranked** | Ranking 1-to-N invites gaming and resentment; a *set* does not | Number the list (it's a brand asset) but never rank within it |
+| **Guides become products** — city guides now sell as published books | Curation compounds into a durable asset, not a content treadmill | Long-horizon, but it shows the ceiling on this asset |
+
+## EPIC 5: Map-First Local Discovery
+**Why:** Eater is fundamentally a **local restaurant guide** organized by city, with map and visual features central to the platform. Built's own research found **"near me" search is the dominant discovery pattern** — over 800M monthly US searches. The live app already has `/builders` as a map; this is about making it the primary discovery surface rather than a tab.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 5.1 | City landing pages | *As a buyer, I want a "custom furniture in Sonoma County" page that actually ranks and is worth landing on.* | ⭐ P1 |
+| 5.2 | Map + list toggle with real filters | *As a buyer, I want to filter by what they make, material, price band, and lead time — not just location.* | P1 |
+| 5.3 | Neighborhood/region scoping | *As a buyer, I want to know who's genuinely local to me vs. a two-hour drive.* | P2 |
+| 5.4 | Radius-aware delivery display | *As a buyer, I want to know if delivery is included in my area before I inquire.* | P1 |
+
+**Strategic note:** city pages are the SEO asset. The economic model was blunt that paid acquisition kills furniture companies — Wayfair spends 11.4% of revenue on ads and still loses money. Organic local search is the only viable acquisition path, and city pages are how you earn it.
+
+## EPIC 6: Editorial Content Engine
+**Why:** Eater's authority is built on **local writers and editors who live and breathe their scenes** — 12 James Beard awards' worth of credibility, monetized through the audience it attracts. For Built this is both a trust asset and the SEO engine.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 6.1 | Builder profile features (long-form) | *As a buyer, I want to read about a maker's process, not just see photos.* | P2 |
+| 6.2 | "How much does a custom X cost?" guides | *As a buyer, I want honest pricing guidance before I embarrass myself asking.* | ⭐ P1 |
+| 6.3 | Material & wood species explainers | *As a buyer, I want to understand walnut vs. white oak vs. reclaimed before I choose.* | P2 |
+| 6.4 | Completed commission case studies | *As a buyer, I want to see a real project start to finish — brief, price band, timeline, result.* | ⭐ P1 |
+
+**6.2 is the highest-ROI content in the entire backlog.** "How much does a custom dining table cost" is a high-intent, low-competition query, and answering it honestly does the qualification work before a builder ever spends time on a lead.
+
+---
+
+# PRIORITY 3 — Engagement mechanics (adapted, not copied)
+
+*Rationale: real value, but only after trust and discovery work. Several of these are Whatnot mechanics deliberately reshaped, because copying them directly would break Built's model.*
+
+## EPIC 7: Build-in-Public Feed
+**Why:** Whatnot proves that **watching something happen creates engagement and urgency**. Built's version isn't a live auction — it's the build itself. Milestone photos already exist in the lifecycle; this surfaces them publicly (with consent) as marketing.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 7.1 | Opt-in public build feed | *As a browsing buyer, I want to see real work happening right now, so the platform feels alive.* | P2 |
+| 7.2 | Build progress → shareable content | *As a builder, I want my milestone photos to double as marketing without extra work.* | P2 |
+| 7.3 | Follow a builder | *As a buyer not ready to commission, I want to follow a maker and stay warm.* | P3 |
+| 7.4 | Time-lapse reel on completion | *As a builder, I want an automatic highlight reel of a finished piece.* | P3 |
+
+## EPIC 8: Scheduled Live Sessions ⚠️ *adapted, not copied*
+**Why:** Whatnot sellers **maintain a regular live schedule with a loyal audience.** For Built the format isn't selling — it's *consultation and shop-open-house*. This is a genuine differentiator versus every furniture retailer, but it's a Priority-3 experiment, not a foundation.
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 8.1 | Scheduled open-shop sessions | *As a buyer, I want to drop into a live shop session and ask questions with no commitment.* | P3 |
+| 8.2 | Live design consultation booking | *As a buyer with a real project, I want a scheduled video consult before committing.* | ⭐ P2 |
+| 8.3 | Session recordings as evergreen content | *As a buyer browsing later, I want to watch past sessions.* | P3 |
+
+**8.2 is the one to build.** It's straightforward, high-conversion, and doesn't require the live-streaming infrastructure the others do.
+
+## EPIC 9: Reputation & Reviews, Both Directions
+**Why:** OpenDesk's transferable idea — **makers rate design makeability; customers rate build quality.** Whatnot's equivalent is two-sided accountability. Built's own backlog already lists "two-way reviews (builders rate buyers too)."
+
+| # | Feature | Story | Priority |
+|---|---|---|---|
+| 9.1 | Buyer reviews of completed commissions | *As a buyer, I want reviews tied to verified completed jobs, not anonymous posts.* | ⭐ P1 |
+| 9.2 | Builder reviews of buyers | *As a builder, I want to know if a buyer is a scope-creep risk before accepting.* | P2 |
+| 9.3 | Verified-purchase-only reviews | *As a buyer, I want reviews I can actually trust.* | ⭐ P1 |
+| 9.4 | Reviews of the design, separate from the build | *As a builder, I want to flag a bad design file without blaming the maker.* | P3 |
+
+---
+
+# EXPLICITLY REJECTED — and why
+
+Documenting these so they don't resurface as "good ideas" later.
+
+| Mechanic | Source | Why not |
+|---|---|---|
+| **Live auction bidding** | Whatnot core | Custom furniture is commissioned, not scarce. Bidding down a craftsperson's price is directly hostile to "Invest, Don't Just Buy." **Reject outright.** |
+| **Artificial scarcity / urgency timers** | Whatnot | Manufactured urgency on a 6-week custom build is dishonest and buyers will see through it |
+| **Gamified impulse buying** | Whatnot | Wrong for a $4,000 considered purchase; would attract exactly the wrong buyer |
+| **Paid placement in curated lists** | (Eater's anti-pattern) | Destroys the editorial authority that makes the list valuable at all |
+| **Open seller signup** | Whatnot's opposite | Whatnot's vetting is a *feature*. Open signup would flood Built with unvetted builders and kill the trust thesis |
+| **Ad-supported model** | Eater's model | Eater monetizes via advertising. Built's revenue is commission + subscription — importing ads would compromise the curation asset |
+| **AI/ML personalized recommendations** | Whatnot | ⭐ **Deferred, not rejected — the lesson is timing.** Whatnot **acquired an ML company (Shaped) in July 2026** for real-time recommendations and search — at **$8B+ in seller sales**, not at launch. Personalization needs behavioral volume to function at all; built early it performs *worse* than a well-curated editorial list. **This is a direct argument for The Built List (Epic 4) being P1 and algorithmic discovery being P4.** |
+
+---
+
+# Suggested build order
+
+| Wave | Contents | Rationale |
+|---|---|---|
+| **Wave 1** | Epics 1, 2 — verification + buyer protection | Nothing else matters if buyers won't transact. Cheapest, highest-leverage trust work |
+| **Wave 2** | Epics 4, 5, 6.2, 6.4 — The Built List, city pages, pricing guides, case studies | The acquisition engine. Organic search is the only affordable channel in this category |
+| **Wave 3** | Epics 3, **3.5**, 9 — builder presence, cold-start promotion + concierge onboarding, two-way reviews | Deepens trust once there's volume — and 3.5 directly attacks the builder-supply constraint |
+| **Wave 4** | Epics 7, 8.2 — build-in-public, live consults | Engagement and differentiation, once the fundamentals hold |
+
+---
+
+# The three things worth doing regardless of everything else
+
+1. **The Built List** (4.1–4.2) — the single most differentiating asset available, cheap to start (one city, one curator, 20 builders), and it compounds. Eater has run this playbook for 20 years across 23 cities.
+2. **"How much does a custom X cost" guides** (6.2) — highest-intent, lowest-competition search terms in the category, and they pre-qualify leads before a builder spends a minute.
+3. **Explained verification** (1.2) — Whatnot's vetting is why a stranger will wire money to another stranger. Built has strictly higher transaction values and strictly longer delivery times, so it needs *more* trust infrastructure than Whatnot, not less.
+
+---
+
+*Analysis basis: Whatnot public product documentation and seller guides (2026) — **$8B+ seller sales**, 250+ categories, application-based seller vetting, homepage/category-page promotion of sellers, integrated prepaid shipping labels, and the **Shaped ML acquisition (July 2026)**. Eater: Vox Media property, launched 2005, 23 city sites, 13.5M monthly readers, quarterly-updated Eater 38 lists with published eligibility rules (6+ months open), monthly heatmap, national-critic methodology (36 cities in 34 weeks), city guides published as books, 12 James Beard awards. Cross-references: Furniture Value Chain Economic Model (Wayfair/Joybird DTC losses, paid-acquisition economics), Built Brainstorming & Backlog §8 (existing 51-item backlog), Built-Builder-Pathways (skill verification ladder).*
