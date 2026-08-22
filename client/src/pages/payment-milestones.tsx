@@ -22,6 +22,7 @@ import {
   Truck,
   Star
 } from 'lucide-react';
+import { BuyerProtectionPanel } from '@/components/buyer-protection-panel';
 
 // Initialize Stripe
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
@@ -120,54 +121,33 @@ export default function PaymentMilestones() {
     },
   });
 
-  const { data: paymentMilestones } = useQuery({
-    queryKey: ['/api/orders', orderId, 'milestones'],
+  const { data: paymentCheckpointRows = [] } = useQuery({
+    queryKey: ['/api/orders', orderId, 'payment-checkpoints'],
     queryFn: async () => {
-      const response = await fetch(`/api/orders/${orderId}/milestones`);
+      const response = await fetch(`/api/orders/${orderId}/payment-checkpoints`);
+      if (!response.ok) throw new Error("Could not load the payment schedule.");
       return response.json();
     },
-    initialData: [
-      {
-        id: 'deposit',
-        title: 'Project Deposit',
-        description: 'Initial payment to begin work on your custom furniture',
-        amount: 500,
-        percentage: 30,
-        status: 'ready',
-        dueDate: '2024-01-15',
-      },
-      {
-        id: 'materials',
-        title: 'Materials & Labor',
-        description: 'Payment for materials and construction labor',
-        amount: 800,
-        percentage: 50,
-        status: 'pending',
-        dueDate: '2024-02-01',
-      },
-      {
-        id: 'completion',
-        title: 'Final Payment',
-        description: 'Final payment upon completion and delivery',
-        amount: 300,
-        percentage: 20,
-        status: 'pending',
-        dueDate: '2024-02-15',
-      },
-    ],
   });
+
+  const rawPaymentMilestones = paymentCheckpointRows as Omit<PaymentMilestone, "percentage">[];
+  const quotedTotal = rawPaymentMilestones.reduce((sum, milestone) => sum + Number(milestone.amount), 0);
+  const paymentMilestones: PaymentMilestone[] = rawPaymentMilestones.map((milestone) => ({
+    ...milestone,
+    percentage: quotedTotal > 0 ? Math.round((Number(milestone.amount) / quotedTotal) * 100) : 0,
+  }));
 
   const createPaymentIntentMutation = useMutation({
     mutationFn: async (milestoneId: string) => {
       const response = await fetch('/api/create-payment-intent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId,
-          milestoneId,
-          amount: selectedMilestone?.amount || 0,
-        }),
+        body: JSON.stringify({ orderId, milestoneId }),
       });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || "Could not prepare this payment.");
+      }
       return response.json();
     },
     onSuccess: (data) => {
@@ -182,8 +162,11 @@ export default function PaymentMilestones() {
     createPaymentIntentMutation.mutate(milestone.id);
   };
 
-  const onPaymentSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['/api/orders', orderId, 'milestones'] });
+  const onPaymentSuccess = async () => {
+    if (selectedMilestone) {
+      await fetch(`/api/orders/${orderId}/payment-checkpoints/${selectedMilestone.id}/refresh`, { method: "POST" });
+    }
+    queryClient.invalidateQueries({ queryKey: ['/api/orders', orderId, 'payment-checkpoints'] });
     setSelectedMilestone(null);
     setClientSecret('');
   };
@@ -233,6 +216,10 @@ export default function PaymentMilestones() {
         </p>
       </div>
 
+      <div className="mb-8">
+        <BuyerProtectionPanel />
+      </div>
+
       {/* Progress Overview */}
       <Card className="mb-8">
         <CardHeader>
@@ -260,7 +247,13 @@ export default function PaymentMilestones() {
 
       {/* Milestones */}
       <div className="space-y-4">
-        {paymentMilestones?.map((milestone: PaymentMilestone, index: number) => (
+        {paymentMilestones.length === 0 ? (
+          <Card>
+            <CardContent className="p-6 text-sm text-muted-foreground">
+              Your payment schedule will appear here after a quote is accepted.
+            </CardContent>
+          </Card>
+        ) : paymentMilestones.map((milestone: PaymentMilestone, index: number) => (
           <Card key={milestone.id} className="relative">
             <CardContent className="p-6">
               <div className="flex items-start justify-between">
@@ -423,18 +416,18 @@ export default function PaymentMilestones() {
           <div>
             <p className="font-semibold text-orange-900 mb-1">Something wrong?</p>
             <p className="text-sm text-orange-800 mb-3 leading-relaxed">
-              If the piece doesn't match what was agreed, arrived damaged, or wasn't delivered — your
-              payment is protected. You can dispute any milestone before releasing funds to the builder.
+              If the piece does not match what was agreed, arrives damaged, is delayed, or you have a
+              payment question, report it from your order. A Built team member will review the project context.
             </p>
             <div className="flex flex-wrap gap-2">
               <a href={`/orders/${orderId}`}>
                 <button className="text-sm font-medium text-orange-700 underline underline-offset-2 hover:text-orange-900 transition-colors">
-                  Open a dispute on this order →
+                  View order and report a concern →
                 </button>
               </a>
             </div>
             <p className="text-xs text-orange-700 mt-2">
-              Our team typically responds within 24 hours. All payments remain in escrow during review.
+              A concern does not automatically cancel your order or promise a particular outcome.
             </p>
           </div>
         </div>

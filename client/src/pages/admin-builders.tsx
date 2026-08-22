@@ -116,6 +116,14 @@ interface Builder {
   nearestCity?: string | null;
   latitude?: string | null;
   longitude?: string | null;
+  verificationIdentityStatus?: string | null;
+  verificationWorkSamplesStatus?: string | null;
+  verificationReferencesStatus?: string | null;
+  verificationInsuranceStatus?: string | null;
+  verificationLicenseStatus?: string | null;
+  verificationInsuranceLabel?: string | null;
+  verificationLicenseLabel?: string | null;
+  verificationReviewedAt?: string | null;
 }
 
 interface BuilderDetail {
@@ -299,6 +307,17 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
     },
   });
 
+  const verificationMutation = useMutation({
+    mutationFn: (updates: Record<string, string | null>) =>
+      apiRequest('PUT', `/api/admin/builders/${builderId}`, updates),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders', builderId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
+      toast({ title: "Verification evidence updated" });
+    },
+    onError: () => toast({ title: "Could not update verification evidence", variant: "destructive" }),
+  });
+
   const b = data?.builder;
   const stats = data?.stats;
   const orders = data?.orders ?? [];
@@ -431,6 +450,76 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
                     <Clock className="h-4 w-4 text-gray-400" />
                     Joined {fmtDate(b.createdAt)}
                   </div>
+                </div>
+
+                <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 space-y-4">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">Buyer-facing verification evidence</p>
+                    <p className="text-xs text-blue-700 mt-1">
+                      Only mark an item reviewed after checking its source. This information is displayed on the public builder profile.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      ["Identity", "verificationIdentityStatus"],
+                      ["Work samples", "verificationWorkSamplesStatus"],
+                      ["Customer references", "verificationReferencesStatus"],
+                      ["Liability insurance", "verificationInsuranceStatus"],
+                      ["License", "verificationLicenseStatus"],
+                    ].map(([label, key]) => (
+                      <div key={key} className="space-y-1.5">
+                        <Label className="text-xs">{label}</Label>
+                        <Select
+                          value={(b as any)[key] || "not_provided"}
+                          onValueChange={(value) => verificationMutation.mutate({ [key]: value })}
+                          disabled={verificationMutation.isPending}
+                        >
+                          <SelectTrigger className="h-8 bg-white text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="not_provided">Not provided</SelectItem>
+                            <SelectItem value="pending">In review</SelectItem>
+                            <SelectItem value="verified">Reviewed</SelectItem>
+                            <SelectItem value="rejected">Not approved</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Insurance detail <span className="text-gray-400 font-normal">(optional)</span></Label>
+                      <Input
+                        key={`insurance-${b.id}-${b.verificationInsuranceLabel ?? ""}`}
+                        defaultValue={b.verificationInsuranceLabel ?? ""}
+                        placeholder="e.g. General liability on file"
+                        className="h-8 bg-white text-xs"
+                        onBlur={(event) => {
+                          const value = event.currentTarget.value.trim();
+                          if (value !== (b.verificationInsuranceLabel ?? "")) {
+                            verificationMutation.mutate({ verificationInsuranceLabel: value || null });
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">License detail <span className="text-gray-400 font-normal">(optional)</span></Label>
+                      <Input
+                        key={`license-${b.id}-${b.verificationLicenseLabel ?? ""}`}
+                        defaultValue={b.verificationLicenseLabel ?? ""}
+                        placeholder="e.g. CA C-6 license on file"
+                        className="h-8 bg-white text-xs"
+                        onBlur={(event) => {
+                          const value = event.currentTarget.value.trim();
+                          if (value !== (b.verificationLicenseLabel ?? "")) {
+                            verificationMutation.mutate({ verificationLicenseLabel: value || null });
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {b.verificationReviewedAt && (
+                    <p className="text-[11px] text-blue-700">Last evidence review: {fmtDate(b.verificationReviewedAt)}</p>
+                  )}
                 </div>
 
                 {/* Social & web links */}

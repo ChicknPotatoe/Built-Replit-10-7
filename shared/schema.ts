@@ -88,6 +88,15 @@ export const builders = pgTable("builders", {
   yearsExperience: integer("years_experience"),
   totalPiecesMade: integer("total_pieces_made"),
   estimatedLeadTimeWeeks: integer("estimated_lead_time_weeks"),
+  verificationIdentityStatus: varchar("verification_identity_status", { length: 30 }).default("not_provided"),
+  verificationWorkSamplesStatus: varchar("verification_work_samples_status", { length: 30 }).default("not_provided"),
+  verificationReferencesStatus: varchar("verification_references_status", { length: 30 }).default("not_provided"),
+  verificationInsuranceStatus: varchar("verification_insurance_status", { length: 30 }).default("not_provided"),
+  verificationLicenseStatus: varchar("verification_license_status", { length: 30 }).default("not_provided"),
+  verificationInsuranceLabel: varchar("verification_insurance_label", { length: 255 }),
+  verificationLicenseLabel: varchar("verification_license_label", { length: 255 }),
+  verificationReviewedAt: timestamp("verification_reviewed_at"),
+  verificationReviewedBy: varchar("verification_reviewed_by", { length: 255 }),
   isDisabled: boolean("is_disabled").default(false), // Admin control: completely disable builder from all results
   disabledReason: text("disabled_reason"), // Admin notes on why builder was disabled
   disabledAt: timestamp("disabled_at"), // When builder was disabled
@@ -152,6 +161,21 @@ export const orders = pgTable("orders", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Buyer or builder concerns are held for human admin review; they never change an order state automatically.
+export const orderDisputes = pgTable("order_disputes", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  reporterId: varchar("reporter_id", { length: 255 }).references(() => users.id, { onDelete: "cascade" }).notNull(),
+  reason: varchar("reason", { length: 100 }).notNull(),
+  details: text("details").notNull(),
+  status: varchar("status", { length: 30 }).notNull().default("open"),
+  adminNotes: text("admin_notes"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewedBy: varchar("reviewed_by", { length: 255 }).references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Formal quotes submitted by builders
 export const quotes = pgTable("quotes", {
   id: serial("id").primaryKey(),
@@ -163,6 +187,21 @@ export const quotes = pgTable("quotes", {
   notes: text("notes"),
   status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, accepted, declined
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Server-authoritative payment checkpoints generated from an accepted quote.
+export const orderPaymentCheckpoints = pgTable("order_payment_checkpoints", {
+  id: serial("id").primaryKey(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  quoteId: integer("quote_id").references(() => quotes.id, { onDelete: "cascade" }).notNull(),
+  checkpointKey: varchar("checkpoint_key", { length: 30 }).notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull().default("usd"),
+  status: varchar("status", { length: 30 }).notNull().default("pending"),
+  stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }).unique(),
+  paidAt: timestamp("paid_at"),
+  createdAt: timestamp("updated_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

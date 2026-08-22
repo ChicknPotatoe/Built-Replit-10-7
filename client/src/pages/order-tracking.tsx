@@ -28,6 +28,9 @@ import {
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { BuyerProtectionPanel } from "@/components/buyer-protection-panel";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 
 const STAGE_LABELS: Record<string, string> = {
   rough_lumber: "Rough Lumber",
@@ -208,6 +211,9 @@ export default function OrderTracking() {
   const { user } = useAuth();
   const [showMessages, setShowMessages] = useState(false);
   const [reviewDone, setReviewDone] = useState(false);
+  const [showDisputeDialog, setShowDisputeDialog] = useState(false);
+  const [disputeReason, setDisputeReason] = useState("work_does_not_match");
+  const [disputeDetails, setDisputeDetails] = useState("");
 
   const orderId = params.id as string;
 
@@ -252,6 +258,15 @@ export default function OrderTracking() {
   const declineQuote = useMutation({ mutationFn: () => apiRequest("POST", `/api/orders/${orderId}/decline-quote`, {}), onSuccess: () => { inv(); toast({ title: "Quote declined" }); },         onError: () => toast({ title: "Error", description: "Failed to decline quote.", variant: "destructive" }) });
   const confirmDel   = useMutation({ mutationFn: () => apiRequest("POST", `/api/orders/${orderId}/confirm-delivery`, {}), onSuccess: () => { inv(); toast({ title: "Delivery confirmed!" }); }, onError: () => toast({ title: "Error", variant: "destructive" }) });
   const complete     = useMutation({ mutationFn: () => apiRequest("POST", `/api/orders/${orderId}/complete`, {}),       onSuccess: () => { inv(); toast({ title: "Order marked complete!" }); }, onError: () => toast({ title: "Error", variant: "destructive" }) });
+  const createDispute = useMutation({
+    mutationFn: () => apiRequest("POST", `/api/orders/${orderId}/disputes`, { reason: disputeReason, details: disputeDetails }),
+    onSuccess: () => {
+      setShowDisputeDialog(false);
+      setDisputeDetails("");
+      toast({ title: "Concern sent for review", description: "The Built team has been notified and will review the order context." });
+    },
+    onError: (error: any) => toast({ title: "Could not send concern", description: error.message || "Please add more detail and try again.", variant: "destructive" }),
+  });
 
   if (isLoading) {
     return (
@@ -304,6 +319,11 @@ export default function OrderTracking() {
             <Button variant="outline" size="sm" onClick={() => setShowMessages(true)}>
               <MessageCircle className="h-4 w-4 mr-1.5" /> Message
             </Button>
+            {isBuyer && (
+              <Button variant="outline" size="sm" className="border-amber-200 text-amber-800 hover:bg-amber-50" onClick={() => setShowDisputeDialog(true)}>
+                <AlertCircle className="h-4 w-4 mr-1.5" /> Report concern
+              </Button>
+            )}
           </div>
         </div>
 
@@ -345,17 +365,7 @@ export default function OrderTracking() {
                     {/* Buyer action inline */}
                     {isPending && isBuyer && (
                       <div className="mt-3 space-y-3">
-                        {/* Build Guarantee banner */}
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 flex items-start gap-2.5">
-                          <span className="text-emerald-600 mt-0.5 flex-shrink-0">🛡️</span>
-                          <div>
-                            <p className="text-xs font-semibold text-emerald-800">Built In By For Guarantee</p>
-                            <p className="text-xs text-emerald-700 mt-0.5 leading-snug">
-                              Your payment is held in escrow until you confirm the piece meets expectations.
-                              If it doesn't arrive or doesn't match what was agreed, you're entitled to a full refund or free redo.
-                            </p>
-                          </div>
-                        </div>
+                        <BuyerProtectionPanel compact />
                         <div className="flex gap-2">
                           <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => acceptQuote.mutate()} disabled={acceptQuote.isPending}>
                             <ThumbsUp className="h-3.5 w-3.5 mr-1.5" /> Accept &amp; Lock In
@@ -498,6 +508,55 @@ export default function OrderTracking() {
       </div>
 
       {/* Messages modal */}
+      <Dialog open={showDisputeDialog} onOpenChange={setShowDisputeDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Report a concern</DialogTitle>
+            <DialogDescription>
+              Tell us what is wrong. This creates a private review task for the Built team and does not cancel your order automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="dispute-reason">What best describes the concern?</Label>
+              <select
+                id="dispute-reason"
+                value={disputeReason}
+                onChange={(event) => setDisputeReason(event.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="work_does_not_match">The work does not match the agreement</option>
+                <option value="missed_timeline">The timeline has been missed</option>
+                <option value="damage_or_delivery">Damage or delivery issue</option>
+                <option value="payment_question">Payment question</option>
+                <option value="other">Something else</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dispute-details">What happened?</Label>
+              <Textarea
+                id="dispute-details"
+                value={disputeDetails}
+                onChange={(event) => setDisputeDetails(event.target.value)}
+                placeholder="Include the agreed milestone, what you observed, and what you have already discussed."
+                className="min-h-[120px]"
+              />
+              <p className="text-xs text-muted-foreground">Please include at least 10 characters. Keep payment details out of this form.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDisputeDialog(false)}>Cancel</Button>
+            <Button
+              className="bg-amber-700 hover:bg-amber-800"
+              disabled={createDispute.isPending || disputeDetails.trim().length < 10}
+              onClick={() => createDispute.mutate()}
+            >
+              {createDispute.isPending ? "Sending…" : "Send for review"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {showMessages && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">

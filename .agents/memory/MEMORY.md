@@ -2,6 +2,8 @@
 - [Order status machine](order-status-machine.md) — 9-state lifecycle enforced server-side; legacy statuses (pending/accepted) handled as aliases; VALID_TRANSITIONS map in routes.ts.
 - [Schema sync issue](db-id-types.md) — Drizzle schema.ts defines users.id as serial but real DB has VARCHAR; run raw SQL for new table creation with VARCHAR FKs to users.
 - [Trust review model](trust-review-model.md) — Reviews replaced with 3-question model: quality BOOLEAN, timing BOOLEAN, recommend VARCHAR(10 yes/depends/no), body TEXT; no stars anywhere.
+- [Verification evidence](verification-evidence.md) — Public verification claims must reflect a Built admin review; insurance and licensing are explicitly reviewed, pending, or not provided.
+- [Payment checkpoints](payment-checkpoints.md) — Buyer payments are quote-derived server-side checkpoints; never infer paid state from an order status or accept a client amount.
 - [Build Story timeline](build-story-timeline.md) — order-tracking.tsx is a merged chronological feed; handshakeAt on orders stamped at accept-quote; milestone stage VARCHAR(50) shown as badge; builder profile URL is /builder/:id (singular).
 - [Builder journal](builder-journal.md) — builder_journal table; /api/journal GET+POST; 5th tab in builder-dashboard; categories: technique/material/lesson/inspiration.
 - [DB migration approach](db-id-types.md) — psql "$DATABASE_URL" is available in shell for raw SQL migrations. Neon WebSocket driver doesn't work in shell scripts (use psql instead).

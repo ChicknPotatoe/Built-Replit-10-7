@@ -461,6 +461,14 @@ export function setupAdminRoutes(app: Express) {
         totalPiecesMade: r.total_pieces_made,
         estimatedLeadTimeWeeks: r.estimated_lead_time_weeks,
         sourceStatus: r.source_status,
+        verificationIdentityStatus: r.verification_identity_status,
+        verificationWorkSamplesStatus: r.verification_work_samples_status,
+        verificationReferencesStatus: r.verification_references_status,
+        verificationInsuranceStatus: r.verification_insurance_status,
+        verificationLicenseStatus: r.verification_license_status,
+        verificationInsuranceLabel: r.verification_insurance_label,
+        verificationLicenseLabel: r.verification_license_label,
+        verificationReviewedAt: r.verification_reviewed_at,
       }));
       res.json({ builders });
     } catch (error) {
@@ -538,7 +546,30 @@ export function setupAdminRoutes(app: Express) {
         foundedYear: "founded_year",
         businessAddress: "business_address",
         sourceStatus: "source_status",
+        verificationIdentityStatus: "verification_identity_status",
+        verificationWorkSamplesStatus: "verification_work_samples_status",
+        verificationReferencesStatus: "verification_references_status",
+        verificationInsuranceStatus: "verification_insurance_status",
+        verificationLicenseStatus: "verification_license_status",
+        verificationInsuranceLabel: "verification_insurance_label",
+        verificationLicenseLabel: "verification_license_label",
       };
+
+      const hasVerificationUpdate = [
+        "verificationIdentityStatus",
+        "verificationWorkSamplesStatus",
+        "verificationReferencesStatus",
+        "verificationInsuranceStatus",
+        "verificationLicenseStatus",
+        "verificationInsuranceLabel",
+        "verificationLicenseLabel",
+      ].some((field) => field in updates);
+      if (hasVerificationUpdate) {
+        updates.verificationReviewedAt = new Date().toISOString();
+        updates.verificationReviewedBy = req.adminUser!.id?.toString() ?? null;
+        fieldMap.verificationReviewedAt = "verification_reviewed_at";
+        fieldMap.verificationReviewedBy = "verification_reviewed_by";
+      }
 
       if (updates.isDisabled === true) {
         updates.disabledAt = new Date().toISOString();
@@ -651,6 +682,14 @@ export function setupAdminRoutes(app: Express) {
         optedInAt: r.opted_in_at,
         builderMessagedAt: r.builder_messaged_at,
         sourceStatus: r.source_status,
+        verificationIdentityStatus: r.verification_identity_status,
+        verificationWorkSamplesStatus: r.verification_work_samples_status,
+        verificationReferencesStatus: r.verification_references_status,
+        verificationInsuranceStatus: r.verification_insurance_status,
+        verificationLicenseStatus: r.verification_license_status,
+        verificationInsuranceLabel: r.verification_insurance_label,
+        verificationLicenseLabel: r.verification_license_label,
+        verificationReviewedAt: r.verification_reviewed_at,
       };
 
       // Orders associated with this builder

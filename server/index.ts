@@ -1,7 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
-import { registerRoutes } from "./routes";
+import { registerRoutes, registerStripeWebhook } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { globalApiLimiter } from "./security";
 import { syncAdminPassword } from "./adminAuth";
@@ -17,6 +17,7 @@ app.use(
   })
 );
 
+registerStripeWebhook(app);
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: false, limit: "2mb" }));
 app.use(cookieParser());

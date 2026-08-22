@@ -161,7 +161,7 @@ const CheckoutForm = ({ orderData }: { orderData: any }) => {
                   <div className="flex items-center space-x-2">
                     <CheckCircle className="h-4 w-4 text-green-600" />
                     <span className="text-sm text-neutral-light">
-                      Payment will be held in escrow until project completion
+                      Your payment confirmation and project milestones will be recorded with your order
                     </span>
                   </div>
                 </div>

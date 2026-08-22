@@ -13,6 +13,7 @@ import { MapPin, DollarSign, Calendar, MessageCircle, Heart, CheckCircle2, XCirc
 import { LocationMap } from "@/components/location-map";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
+import { BuilderVerificationBadge, BuilderVerificationSummary } from "@/components/builder-verification-summary";
 
 // ─── Trust level badge ────────────────────────────────────────────────────────
 const TRUST_STYLES: Record<string, string> = {
@@ -195,36 +196,9 @@ export default function BuilderProfile() {
                       <BuilderTrustBadge builderId={builder.id} />
                     </TooltipProvider>
 
-                    {/* Verified badge with tooltip */}
+                    {/* Evidence-based verification badge */}
                     <TooltipProvider>
-                      {(trustStats?.n ?? 0) >= 3 && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="flex items-center gap-1 bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0">
-                              <BadgeCheck className="h-3.5 w-3.5" />
-                              Verified Builder
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="max-w-xs">
-                            <p className="font-semibold mb-0.5">Verified Builder</p>
-                            <p className="text-xs">Has completed 3+ reviewed orders on Built In By For. Identity and work quality confirmed.</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
-                      {builder.isInsured && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0">
-                              <ShieldCheck className="h-3.5 w-3.5" />
-                              Insured
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="max-w-xs">
-                            <p className="font-semibold mb-0.5">Insured & Liability Covered</p>
-                            <p className="text-xs">This builder carries general liability insurance. Your project is protected against accidental damage.</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
+                      <BuilderVerificationBadge builder={builder} />
                       {builder.yearsExperience && Number(builder.yearsExperience) >= 5 && (
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -410,6 +384,18 @@ export default function BuilderProfile() {
                     </div>
                   </>
                 )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-primary" />
+                  Verification details
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <BuilderVerificationSummary builder={builder} />
               </CardContent>
             </Card>
           </div>

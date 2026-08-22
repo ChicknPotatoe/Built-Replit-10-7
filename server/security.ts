@@ -68,6 +68,8 @@ const SENSITIVE_BUILDER_FIELDS = [
   "disabledBy",
   "claimedBy",
   "userId",
+  "verificationReviewedAt",
+  "verificationReviewedBy",
 ];
 
 export function scrubBuilderForPublic(builder: any): any {

@@ -25,6 +25,7 @@ import { setupInstagramRoutes } from "./instagramRoutes";
 const stripe = process.env.STRIPE_SECRET_KEY 
   ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-06-30.basil" })
   : null;
+const PAYMENT_CHECKPOINT_KEYS = ["deposit", "final"] as const;
 
 // Initialize Anthropic
 const anthropic = process.env.ANTHROPIC_API_KEY
@@ -67,6 +68,88 @@ function toCamel(row: Record<string, any>): Record<string, any> {
     out[camel] = v;
   }
   return out;
+}
+
+async function ensurePaymentCheckpoints(order: any, quote: any) {
+  const totalCents = Math.round(Number(quote.amount) * 100);
+  const depositPct = Math.min(100, Math.max(1, Number(quote.depositPct ?? quote.deposit_pct ?? 50)));
+  const depositCents = Math.round(totalCents * depositPct / 100);
+  const finalCents = totalCents - depositCents;
+
+  await pool.query(
+    `INSERT INTO order_payment_checkpoints (order_id, quote_id, checkpoint_key, amount_cents, status)
+     VALUES ($1, $2, 'deposit', $3, 'ready'),
+            ($1, $2, 'final', $4, 'pending')
+     ON CONFLICT (order_id, checkpoint_key) DO NOTHING`,
+    [order.id, quote.id, depositCents, finalCents]
+  );
+
+  if (["ready_to_ship", "delivered", "completed"].includes(order.status)) {
+    await pool.query(
+      `UPDATE order_payment_checkpoints
+       SET status = 'ready', updated_at = NOW()
+       WHERE order_id = $1 AND checkpoint_key = 'final' AND status = 'pending'`,
+      [order.id]
+    );
+  }
+}
+
+async function syncCheckpointPayment(checkpoint: any) {
+  if (!stripe || !checkpoint.stripe_payment_intent_id || checkpoint.status === "paid") return checkpoint;
+  const paymentIntent = await stripe.paymentIntents.retrieve(checkpoint.stripe_payment_intent_id);
+  if (paymentIntent.status === "succeeded") {
+    const { rows } = await pool.query(
+      `UPDATE order_payment_checkpoints
+       SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [checkpoint.id]
+    );
+    return rows[0];
+  }
+  return checkpoint;
+}
+
+function paymentCheckpointResponse(checkpoint: any) {
+  return {
+    id: checkpoint.checkpoint_key,
+    title: checkpoint.checkpoint_key === "deposit" ? "Project Deposit" : "Remaining Balance",
+    description: checkpoint.checkpoint_key === "deposit"
+      ? "The deposit percentage agreed in the accepted quote."
+      : "The remaining balance becomes payable when the project reaches its delivery checkpoint.",
+    amount: Number(checkpoint.amount_cents) / 100,
+    percentage: null,
+    status: checkpoint.status,
+    paidAt: checkpoint.paid_at,
+  };
+}
+
+// Registered before JSON parsing so Stripe can verify the untouched request body.
+export function registerStripeWebhook(app: Express) {
+  app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), async (req: any, res) => {
+    if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) {
+      return res.status(503).json({ message: "Stripe webhooks are not configured." });
+    }
+    const signature = req.headers["stripe-signature"];
+    if (typeof signature !== "string") return res.status(400).json({ message: "Missing Stripe signature." });
+
+    try {
+      const event = stripe.webhooks.constructEvent(req.body, signature, process.env.STRIPE_WEBHOOK_SECRET);
+      if (event.type === "payment_intent.succeeded") {
+        const paymentIntent = event.data.object as Stripe.PaymentIntent;
+        await pool.query(
+          `UPDATE order_payment_checkpoints
+           SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = NOW()
+           WHERE stripe_payment_intent_id = $1`,
+          [paymentIntent.id]
+        );
+      }
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Stripe webhook signature verification failed:", error);
+      res.status(400).json({ message: "Invalid Stripe webhook signature." });
+    }
+  });
 }
 
 // Configure multer for audio uploads
@@ -3655,6 +3738,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         status: 'deposit_pending',
         handshakeAt: new Date(),
       } as any);
+      await ensurePaymentCheckpoints(updated, quote);
       await notifyBuyer(orderId, order.buyerId, 'Quote Accepted', 'You accepted the quote. The builder will begin once deposit is confirmed.');
 
       res.json(updated);
@@ -3692,6 +3776,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!builder || order.builderId !== builder.id) return res.status(403).json({ message: "Access denied" });
       if (!isValidTransition(order.status, 'in_progress')) {
         return res.status(400).json({ message: `Cannot start build from status: ${order.status}` });
+      }
+      const { rows: paymentRows } = await pool.query(
+        `SELECT status FROM order_payment_checkpoints
+         WHERE order_id = $1 AND checkpoint_key = 'deposit' LIMIT 1`,
+        [orderId]
+      );
+      if (paymentRows[0]?.status !== "paid") {
+        return res.status(400).json({ message: "The accepted quote's deposit must be paid before work can begin." });
       }
 
       const updated = await storage.updateOrder(orderId, { status: 'in_progress' });
@@ -3737,6 +3829,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(milestones);
     } catch (error) {
       res.status(500).json({ message: 'Failed to fetch milestones' });
+    }
+  });
+
+  // A concern is always triaged by a person. Filing one never changes the order lifecycle automatically.
+  app.post('/api/orders/:id/disputes', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const reporterId = req.userId as string;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+
+      const builder = await storage.getBuilderByUserId(reporterId as any);
+      const isParticipant = String(order.buyerId) === reporterId || (builder && order.builderId === builder.id);
+      if (!isParticipant && !req.user?.isAdmin) return res.status(403).json({ message: "Access denied" });
+
+      const { reason, details } = req.body ?? {};
+      const allowedReasons = ["work_does_not_match", "missed_timeline", "damage_or_delivery", "payment_question", "other"];
+      if (!allowedReasons.includes(reason) || typeof details !== "string" || details.trim().length < 10) {
+        return res.status(400).json({ message: "Choose a reason and include at least 10 characters of detail." });
+      }
+
+      const { rows } = await pool.query(
+        `INSERT INTO order_disputes (order_id, reporter_id, reason, details)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, order_id, reporter_id, reason, details, status, created_at`,
+        [orderId, reporterId, reason, details.trim()]
+      );
+      const dispute = rows[0];
+
+      await pool.query(
+        `INSERT INTO admin_tasks (task_type, title, description, priority, status, user_id, builder_id, order_id, metadata)
+         VALUES ('order_dispute', $1, $2, 'high', 'pending', $3, $4, $5, $6)`,
+        [
+          `Order concern: ${order.title}`,
+          `A ${String(order.buyerId) === reporterId ? "buyer" : "builder"} reported “${reason.replace(/_/g, " ")}”. Review the order thread and follow up before the next payment checkpoint.`,
+          reporterId,
+          order.builderId,
+          orderId,
+          JSON.stringify({ disputeId: dispute.id, reason, reporterId }),
+        ]
+      );
+
+      res.status(201).json({ dispute });
+    } catch (error) {
+      console.error("Error creating order dispute:", error);
+      res.status(500).json({ message: "Could not send your concern for review." });
+    }
+  });
+
+  app.get('/api/orders/:id/disputes', isAuthenticated, async (req: any, res) => {
+    try {
+      const orderId = req.params.id;
+      const userId = req.userId as string;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      const builder = await storage.getBuilderByUserId(userId as any);
+      const isParticipant = String(order.buyerId) === userId || (builder && order.builderId === builder.id);
+      if (!isParticipant && !req.user?.isAdmin) return res.status(403).json({ message: "Access denied" });
+
+      const { rows } = await pool.query(
+        `SELECT id, reason, details, status, created_at, reviewed_at
+         FROM order_disputes WHERE order_id = $1 ORDER BY created_at DESC`,
+        [orderId]
+      );
+      res.json(rows.map(toCamel));
+    } catch (error) {
+      console.error("Error fetching order disputes:", error);
+      res.status(500).json({ message: "Failed to fetch order concerns." });
     }
   });
 
@@ -4158,21 +4318,121 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Payment routes
-  if (stripe) {
-    app.post("/api/create-payment-intent", isAuthenticated, async (req, res) => {
-      try {
-        const { amount } = req.body;
-        const paymentIntent = await stripe.paymentIntents.create({
-          amount: Math.round(amount * 100), // Convert to cents
-          currency: "usd",
-        });
-        res.json({ clientSecret: paymentIntent.client_secret });
-      } catch (error: any) {
-        res.status(500).json({ message: "Error creating payment intent: " + error.message });
+  // Payment checkpoints are derived from an accepted quote; amounts never come from the browser.
+  app.get("/api/orders/:id/payment-checkpoints", isAuthenticated, async (req: any, res) => {
+    try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      const userId = req.userId as string;
+      const builder = await storage.getBuilderByUserId(userId as any);
+      const isParticipant = String(order.buyerId) === userId || (builder && builder.id === order.builderId);
+      if (!isParticipant && !req.user?.isAdmin) return res.status(403).json({ message: "Access denied" });
+
+      const { rows: quoteRows } = await pool.query(
+        `SELECT * FROM quotes WHERE order_id = $1 AND status = 'accepted' LIMIT 1`,
+        [order.id]
+      );
+      if (!quoteRows[0]) return res.json([]);
+      await ensurePaymentCheckpoints(order, quoteRows[0]);
+      const { rows } = await pool.query(
+        `SELECT * FROM order_payment_checkpoints WHERE order_id = $1
+         ORDER BY CASE checkpoint_key WHEN 'deposit' THEN 1 WHEN 'final' THEN 2 ELSE 3 END`,
+        [order.id]
+      );
+      const synced = await Promise.all(rows.map(syncCheckpointPayment));
+      res.json(synced.map(paymentCheckpointResponse));
+    } catch (error) {
+      console.error("Error loading payment checkpoints:", error);
+      res.status(500).json({ message: "Failed to load payment checkpoints." });
+    }
+  });
+
+  app.post("/api/create-payment-intent", isAuthenticated, async (req: any, res) => {
+    try {
+      if (!stripe) return res.status(503).json({ message: "Payments are not configured." });
+      const { orderId, milestoneId } = req.body ?? {};
+      if (typeof orderId !== "string" || !PAYMENT_CHECKPOINT_KEYS.includes(milestoneId)) {
+        return res.status(400).json({ message: "A valid order and payment checkpoint are required." });
       }
-    });
-  }
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (String(order.buyerId) !== String(req.userId)) return res.status(403).json({ message: "Only the buyer can make this payment." });
+
+      const { rows: quoteRows } = await pool.query(
+        `SELECT * FROM quotes WHERE order_id = $1 AND status = 'accepted' LIMIT 1`,
+        [order.id]
+      );
+      if (!quoteRows[0]) return res.status(400).json({ message: "An accepted quote is required before payment." });
+      await ensurePaymentCheckpoints(order, quoteRows[0]);
+      const { rows } = await pool.query(
+        `SELECT * FROM order_payment_checkpoints
+         WHERE order_id = $1 AND checkpoint_key = $2
+         LIMIT 1`,
+        [order.id, milestoneId]
+      );
+      let checkpoint = rows[0];
+      if (!checkpoint || checkpoint.status !== "ready") {
+        return res.status(400).json({ message: "This payment checkpoint is not ready." });
+      }
+
+      if (checkpoint.stripe_payment_intent_id) {
+        checkpoint = await syncCheckpointPayment(checkpoint);
+        if (checkpoint.status === "paid") return res.status(409).json({ message: "This payment has already been completed." });
+        const existingIntent = await stripe.paymentIntents.retrieve(checkpoint.stripe_payment_intent_id);
+        if (existingIntent.status !== "canceled") {
+          return res.json({ clientSecret: existingIntent.client_secret, checkpoint: paymentCheckpointResponse(checkpoint) });
+        }
+        const { rows: clearedRows } = await pool.query(
+          `UPDATE order_payment_checkpoints
+           SET stripe_payment_intent_id = NULL, updated_at = NOW()
+           WHERE id = $1
+           RETURNING *`,
+          [checkpoint.id]
+        );
+        checkpoint = clearedRows[0];
+      }
+
+      const paymentIntent = await stripe.paymentIntents.create(
+        {
+          amount: checkpoint.amount_cents,
+          currency: checkpoint.currency,
+          metadata: { orderId: order.id, checkpoint: checkpoint.checkpoint_key },
+        },
+        { idempotencyKey: `order-checkpoint-${checkpoint.id}` }
+      );
+      const { rows: updatedRows } = await pool.query(
+        `UPDATE order_payment_checkpoints
+         SET stripe_payment_intent_id = $1, updated_at = NOW()
+         WHERE id = $2
+         RETURNING *`,
+        [paymentIntent.id, checkpoint.id]
+      );
+      res.json({ clientSecret: paymentIntent.client_secret, checkpoint: paymentCheckpointResponse(updatedRows[0]) });
+    } catch (error: any) {
+      console.error("Error creating payment intent:", error);
+      res.status(500).json({ message: "Could not prepare this payment." });
+    }
+  });
+
+  app.post("/api/orders/:id/payment-checkpoints/:checkpoint/refresh", isAuthenticated, async (req: any, res) => {
+    try {
+      if (!stripe) return res.status(503).json({ message: "Payments are not configured." });
+      const order = await storage.getOrder(req.params.id);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (String(order.buyerId) !== String(req.userId)) return res.status(403).json({ message: "Only the buyer can refresh this payment." });
+      if (!PAYMENT_CHECKPOINT_KEYS.includes(req.params.checkpoint)) return res.status(400).json({ message: "Unknown payment checkpoint." });
+      const { rows } = await pool.query(
+        `SELECT * FROM order_payment_checkpoints WHERE order_id = $1 AND checkpoint_key = $2 LIMIT 1`,
+        [order.id, req.params.checkpoint]
+      );
+      if (!rows[0]) return res.status(404).json({ message: "Payment checkpoint not found." });
+      const checkpoint = await syncCheckpointPayment(rows[0]);
+      res.json(paymentCheckpointResponse(checkpoint));
+    } catch (error) {
+      console.error("Error refreshing payment checkpoint:", error);
+      res.status(500).json({ message: "Could not refresh this payment." });
+    }
+  });
 
   // Serve uploaded files
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));

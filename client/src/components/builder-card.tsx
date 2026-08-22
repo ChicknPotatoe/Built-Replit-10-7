@@ -5,6 +5,7 @@ import { MapPin, Instagram, Shield, ThumbsUp, ShieldCheck, CheckCircle, XCircle,
 import { Link } from "wouter";
 import { StaticMapImage } from "@/components/location-map";
 import type { Builder } from "@shared/schema";
+import { BuilderVerificationBadge, isBuilderVerified } from "@/components/builder-verification-summary";
 
 function getQuickTrustLevel(builder: Builder): { label: string; color: string } | null {
   let score = 0;
@@ -27,7 +28,13 @@ const CARD_TRUST_STYLES: Record<string, string> = {
 };
 
 interface BuilderCardProps {
-  builder: Builder;
+  builder: Builder & {
+    user?: {
+      firstName?: string | null;
+      lastName?: string | null;
+      profileImageUrl?: string | null;
+    };
+  };
 }
 
 export function BuilderCard({ builder }: BuilderCardProps) {
@@ -72,10 +79,9 @@ export function BuilderCard({ builder }: BuilderCardProps) {
           </div>
 
           {/* Verified badge overlaid top-right */}
-          {(builder.verified || builder.status === "verified") && (
+          {isBuilderVerified(builder) && (
             <div className="absolute top-2 right-2 flex items-center gap-1 bg-white/90 backdrop-blur-sm rounded-full px-2 py-0.5 shadow-sm">
-              <Shield className="h-3 w-3 text-green-500" />
-              <span className="text-[10px] font-semibold text-green-600">Verified</span>
+              <BuilderVerificationBadge builder={builder} compact />
             </div>
           )}
         </div>
