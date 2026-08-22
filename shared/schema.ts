@@ -165,13 +165,41 @@ export const orders = pgTable("orders", {
 export const orderDisputes = pgTable("order_disputes", {
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
-  reporterId: varchar("reporter_id", { length: 255 }).references(() => users.id, { onDelete: "cascade" }).notNull(),
+  // Auth provider subjects are opaque strings; do not FK this to legacy users.id.
+  reporterId: varchar("reporter_id", { length: 255 }).notNull(),
   reason: varchar("reason", { length: 100 }).notNull(),
   details: text("details").notNull(),
   status: varchar("status", { length: 30 }).notNull().default("open"),
   adminNotes: text("admin_notes"),
   reviewedAt: timestamp("reviewed_at"),
-  reviewedBy: varchar("reviewed_by", { length: 255 }).references(() => users.id),
+  reviewedBy: varchar("reviewed_by", { length: 255 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Internal history for a concern. The buyer sees safe status updates; private staff notes stay private.
+export const orderDisputeEvents = pgTable("order_dispute_events", {
+  id: serial("id").primaryKey(),
+  disputeId: integer("dispute_id").references(() => orderDisputes.id, { onDelete: "cascade" }).notNull(),
+  actorType: varchar("actor_type", { length: 30 }).notNull(),
+  actorId: varchar("actor_id", { length: 255 }),
+  eventType: varchar("event_type", { length: 50 }).notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Private evidence submitted by builders for insurance or licence review.
+export const builderVerificationEvidence = pgTable("builder_verification_evidence", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").references(() => builders.id, { onDelete: "cascade" }).notNull(),
+  submittedBy: varchar("submitted_by", { length: 255 }).notNull(),
+  evidenceType: varchar("evidence_type", { length: 30 }).notNull(),
+  label: varchar("label", { length: 255 }),
+  fileUrl: varchar("file_url", { length: 1000 }),
+  status: varchar("status", { length: 30 }).notNull().default("in_review"),
+  adminNotes: text("admin_notes"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewedBy: varchar("reviewed_by", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -201,7 +229,7 @@ export const orderPaymentCheckpoints = pgTable("order_payment_checkpoints", {
   status: varchar("status", { length: 30 }).notNull().default("pending"),
   stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }).unique(),
   paidAt: timestamp("paid_at"),
-  createdAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

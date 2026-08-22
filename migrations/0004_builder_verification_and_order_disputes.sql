@@ -12,13 +12,16 @@ ALTER TABLE "builders"
 CREATE TABLE IF NOT EXISTS "order_disputes" (
   "id" serial PRIMARY KEY NOT NULL,
   "order_id" uuid NOT NULL REFERENCES "orders"("id") ON DELETE cascade,
-  "reporter_id" varchar(255) NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+  -- Auth provider subjects are strings while legacy users.id may be numeric.
+  -- Keep the reporter reference as an opaque subject; a SQL FK cannot safely
+  -- represent both existing identity schemes.
+  "reporter_id" varchar(255) NOT NULL,
   "reason" varchar(100) NOT NULL,
   "details" text NOT NULL,
   "status" varchar(30) NOT NULL DEFAULT 'open',
   "admin_notes" text,
   "reviewed_at" timestamp,
-  "reviewed_by" varchar(255) REFERENCES "users"("id"),
+  "reviewed_by" varchar(255),
   "created_at" timestamp NOT NULL DEFAULT now(),
   "updated_at" timestamp NOT NULL DEFAULT now()
 );--> statement-breakpoint

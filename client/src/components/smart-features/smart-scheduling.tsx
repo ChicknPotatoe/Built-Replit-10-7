@@ -29,6 +29,11 @@ interface TimeSlot {
   weatherSuitable?: boolean;
 }
 
+interface WeatherData {
+  suitable: boolean;
+  condition?: string;
+}
+
 interface SmartSchedulingProps {
   orderId: string;
   builderId: number;
@@ -50,13 +55,13 @@ export function SmartScheduling({
   const { toast } = useToast();
 
   // Fetch available time slots for the selected date
-  const { data: availableSlots } = useQuery({
+  const { data: availableSlots } = useQuery<TimeSlot[]>({
     queryKey: ['/api/scheduling/slots', builderId, selectedDate?.toISOString().split('T')[0]],
     enabled: !!selectedDate,
   });
 
   // Get weather data for delivery scheduling
-  const { data: weatherData } = useQuery({
+  const { data: weatherData } = useQuery<WeatherData>({
     queryKey: ['/api/weather', selectedDate?.toISOString().split('T')[0]],
     enabled: schedulingType === 'delivery' && !!selectedDate,
   });
@@ -185,7 +190,7 @@ export function SmartScheduling({
 
             {selectedDate ? (
               <div className="space-y-2 max-h-80 overflow-y-auto">
-                {availableSlots?.length > 0 ? (
+                {availableSlots && availableSlots.length > 0 ? (
                   availableSlots.map((slot: TimeSlot) => (
                     <Card
                       key={slot.id}
@@ -303,7 +308,7 @@ export function SmartScheduling({
         )}
 
         {/* Smart Recommendations */}
-        {selectedDate && availableSlots?.length > 0 && (
+        {selectedDate && availableSlots && availableSlots.length > 0 && (
           <div className="bg-blue-50 dark:bg-blue-950 p-4 rounded-lg">
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />

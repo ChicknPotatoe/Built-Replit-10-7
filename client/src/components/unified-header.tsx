@@ -4,6 +4,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { User, Settings, LogOut, Bell, Menu, ChevronDown, ChevronRight, Hammer } from "lucide-react";
 import { MobileNav } from "./mobile-nav";
 import { Link } from "wouter";
@@ -13,6 +15,17 @@ export function UnifiedHeader() {
   const { user, isAuthenticated } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [builderToolsOpen, setBuilderToolsOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const { data: notifications = [] } = useQuery<any[]>({
+    queryKey: ["/api/buyer-notifications"],
+    enabled: isAuthenticated,
+    refetchInterval: 30000,
+  });
+  const unreadCount = notifications.filter((notification: any) => !notification.isRead).length;
+  const markAllRead = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/buyer-notifications/read-all", {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/buyer-notifications"] }),
+  });
 
   const handleLogin = () => {
     window.location.href = "/auth";
@@ -38,7 +51,7 @@ export function UnifiedHeader() {
             <Link href="/about">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">About</span>
             </Link>
-            <Link href="/browse-furniture">
+            <Link href="/browse">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Get It Built</span>
             </Link>
             <Link href="/browse-built">
@@ -108,7 +121,7 @@ export function UnifiedHeader() {
                     <Link href="/about" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">About</span>
                     </Link>
-                    <Link href="/browse-furniture" onClick={() => setMobileMenuOpen(false)}>
+                    <Link href="/browse" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Get It Built</span>
                     </Link>
                     <Link href="/browse-built" onClick={() => setMobileMenuOpen(false)}>
@@ -238,10 +251,37 @@ export function UnifiedHeader() {
           {/* Desktop Right Side - authenticated user menu */}
           {isAuthenticated && (
             <div className="hidden md:flex items-center space-x-4">
-              {/* Notifications */}
-              <Button variant="ghost" size="sm">
-                <Bell className="h-4 w-4" />
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="relative" aria-label="Notifications">
+                    <Bell className="h-4 w-4" />
+                    {unreadCount > 0 && (
+                      <span className="absolute -right-1 -top-1 min-w-4 h-4 rounded-full bg-primary px-1 text-[10px] leading-4 text-white">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-80">
+                  <div className="flex items-center justify-between px-2 py-1.5">
+                    <p className="text-sm font-medium">Notifications</p>
+                    {unreadCount > 0 && (
+                      <button onClick={() => markAllRead.mutate()} className="text-xs text-primary hover:underline">
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <DropdownMenuSeparator />
+                  {notifications.length === 0 ? (
+                    <p className="px-2 py-4 text-sm text-muted-foreground">You’re all caught up.</p>
+                  ) : notifications.slice(0, 6).map((notification: any) => (
+                    <DropdownMenuItem key={notification.id} className="block whitespace-normal py-2">
+                      <p className={`text-sm ${notification.isRead ? "font-normal" : "font-semibold"}`}>{notification.title}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{notification.message}</p>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* User Menu */}
               <DropdownMenu>

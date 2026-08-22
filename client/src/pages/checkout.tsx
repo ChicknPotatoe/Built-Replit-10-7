@@ -15,7 +15,7 @@ import { ShoppingCart, CreditCard, Shield, CheckCircle } from 'lucide-react';
 // Initialize Stripe
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || '');
 
-const CheckoutForm = ({ orderData }: { orderData: any }) => {
+const CheckoutForm = ({ orderData, checkpoint }: { orderData: any; checkpoint: any }) => {
   const stripe = useStripe();
   const elements = useElements();
   const { toast } = useToast();
@@ -37,6 +37,7 @@ const CheckoutForm = ({ orderData }: { orderData: any }) => {
         confirmParams: {
           return_url: `${window.location.origin}/orders/${orderData.id}`,
         },
+        redirect: "if_required",
       });
 
       if (error) {
@@ -46,9 +47,12 @@ const CheckoutForm = ({ orderData }: { orderData: any }) => {
           variant: "destructive",
         });
       } else {
+        // The server is the source of truth. A webhook or this authenticated
+        // refresh records payment; the browser never marks a checkpoint paid.
+        await apiRequest("POST", `/api/orders/${orderData.id}/payment-checkpoints/${checkpoint.id}/refresh`);
         toast({
-          title: "Payment Successful",
-          description: "Your payment has been processed successfully!",
+          title: "Payment submitted",
+          description: "We are confirming your payment with Stripe.",
         });
         setLocation(`/orders/${orderData.id}`);
       }
@@ -105,17 +109,10 @@ const CheckoutForm = ({ orderData }: { orderData: any }) => {
               
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-light">Subtotal</span>
-                  <span className="font-semibold">${orderData.quotedPrice}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-neutral-light">Processing Fee</span>
-                  <span className="font-semibold">${(orderData.quotedPrice * 0.03).toFixed(2)}</span>
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between text-lg font-bold">
-                  <span>Total</span>
-                  <span>${(orderData.quotedPrice * 1.03).toFixed(2)}</span>
+                  <div className="flex items-center justify-between text-lg font-bold">
+                  <span>{checkpoint.title || "Payment due"}</span>
+                  <span>${Number(checkpoint.amount).toFixed(2)}</span>
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -154,7 +151,7 @@ const CheckoutForm = ({ orderData }: { orderData: any }) => {
                   <div className="flex items-center space-x-2">
                     <CheckCircle className="h-4 w-4 text-green-600" />
                     <span className="text-sm text-neutral-light">
-                      Your card will be charged ${(orderData.quotedPrice * 1.03).toFixed(2)}
+                      Your card will be charged ${Number(checkpoint.amount).toFixed(2)}
                     </span>
                   </div>
                   
@@ -172,7 +169,7 @@ const CheckoutForm = ({ orderData }: { orderData: any }) => {
                   className="w-full bg-primary hover:bg-primary/90"
                   size="lg"
                 >
-                  {isProcessing ? "Processing..." : `Pay $${(orderData.quotedPrice * 1.03).toFixed(2)}`}
+                  {isProcessing ? "Processing..." : `Pay $${Number(checkpoint.amount).toFixed(2)}`}
                 </Button>
               </form>
             </CardContent>
@@ -188,34 +185,37 @@ export default function Checkout() {
   const { toast } = useToast();
   const [clientSecret, setClientSecret] = useState("");
   const [orderData, setOrderData] = useState<any>(null);
+  const [checkpoint, setCheckpoint] = useState<any>(null);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    // Get order data from URL params or localStorage
     const urlParams = new URLSearchParams(window.location.search);
     const orderId = urlParams.get('orderId');
-    
-    if (orderId) {
-      // Fetch order data and create payment intent
-      fetch(`/api/orders/${orderId}`)
-        .then(res => res.json())
-        .then(order => {
-          setOrderData(order);
-          return apiRequest("POST", "/api/create-payment-intent", { 
-            amount: order.quotedPrice * 1.03 // Include processing fee
-          });
-        })
-        .then(res => res.json())
-        .then(data => {
-          setClientSecret(data.clientSecret);
-        })
-        .catch(error => {
-          toast({
-            title: "Error",
-            description: "Failed to load order data",
-            variant: "destructive",
-          });
-        });
+    const milestoneId = urlParams.get("checkpoint") || "deposit";
+    if (!orderId) {
+      setLoadError("Choose an order payment from its payment milestones.");
+      return;
     }
+    let cancelled = false;
+    (async () => {
+      try {
+        const orderResponse = await fetch(`/api/orders/${orderId}`);
+        if (!orderResponse.ok) throw new Error("We could not load this order.");
+        const order = await orderResponse.json();
+        const intentResponse = await apiRequest("POST", "/api/create-payment-intent", { orderId, milestoneId });
+        const intent = await intentResponse.json();
+        if (cancelled) return;
+        setOrderData(order);
+        setCheckpoint(intent.checkpoint);
+        setClientSecret(intent.clientSecret);
+      } catch (error: any) {
+        if (cancelled) return;
+        const message = error?.message || "Failed to prepare this payment.";
+        setLoadError(message);
+        toast({ title: "Payment unavailable", description: message, variant: "destructive" });
+      }
+    })();
+    return () => { cancelled = true; };
   }, [toast]);
 
   if (!user) {
@@ -235,7 +235,20 @@ export default function Checkout() {
     );
   }
 
-  if (!clientSecret || !orderData) {
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+          <h1 className="text-2xl font-bold text-neutral mb-3">Payment unavailable</h1>
+          <p className="text-neutral-light mb-6">{loadError}</p>
+          <Button variant="outline" onClick={() => window.history.back()}>Go back</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!clientSecret || !orderData || !checkpoint) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
@@ -263,7 +276,7 @@ export default function Checkout() {
           </div>
           
           <Elements stripe={stripePromise} options={{ clientSecret }}>
-            <CheckoutForm orderData={orderData} />
+            <CheckoutForm orderData={orderData} checkpoint={checkpoint} />
           </Elements>
         </div>
       </div>

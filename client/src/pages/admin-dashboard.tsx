@@ -60,10 +60,11 @@ interface AdminTask {
 function getTaskAction(task: AdminTask): { label: string; href: string } | null {
   switch (task.taskType) {
     case 'builder_verification':
+    case 'verification_evidence':
     case 'fraud_investigation':
-      return { label: 'Review Builder', href: '/admin/builders' };
+      return { label: 'Review trust queue', href: '/admin?tab=trust' };
     case 'order_dispute':
-      return { label: 'View Orders', href: '/admin?tab=orders' };
+      return { label: 'Review concern', href: '/admin?tab=trust' };
     case 'policy_review':
       return { label: 'Go to Settings', href: '/admin?tab=settings' };
     case 'content_moderation':
@@ -192,15 +193,52 @@ export default function AdminDashboard() {
   }, [location]);
 
   // Fetch dashboard data
-  const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
+  const { data: dashboardData = {} as any, isLoading: dashboardLoading } = useQuery<any>({
     queryKey: ['/api/admin/dashboard'],
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   // Fetch tasks
-  const { data: tasksData, isLoading: tasksLoading } = useQuery({
+  const { data: tasksData = {} as any, isLoading: tasksLoading } = useQuery<any>({
     queryKey: ['/api/admin/tasks'],
-    queryParams: { status: 'pending', limit: 20 },
+    queryFn: async () => {
+      const response = await fetch('/api/admin/tasks?status=pending&limit=20');
+      if (!response.ok) throw new Error('Could not load admin tasks.');
+      return response.json();
+    },
+  });
+
+  const { data: evidenceQueue = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/verification-evidence'],
+    enabled: activeTab === 'trust',
+  });
+  const { data: disputeQueue = [] } = useQuery<any[]>({
+    queryKey: ['/api/admin/order-disputes'],
+    enabled: activeTab === 'trust',
+  });
+  const reviewEvidenceMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: string }) =>
+      apiRequest('PATCH', `/api/admin/verification-evidence/${id}`, {
+        status,
+        adminNotes: window.prompt("Private review notes (optional)") || undefined,
+        publicLabel: window.prompt("Public verification label (only shown if reviewed)") || undefined,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/verification-evidence'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tasks'] });
+    },
+  });
+  const updateDisputeMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: string }) =>
+      apiRequest('PATCH', `/api/admin/order-disputes/${id}`, {
+        status,
+        adminNotes: window.prompt("Private case notes (optional)") || undefined,
+        publicNote: window.prompt("Safe update visible to the reporter (optional)") || undefined,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/order-disputes'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tasks'] });
+    },
   });
 
   // Complete task mutation
@@ -278,17 +316,68 @@ export default function AdminDashboard() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-9">
+          <TabsList className="grid w-full grid-cols-10">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             <TabsTrigger value="orders">Orders</TabsTrigger>
             <TabsTrigger value="builders">Builders</TabsTrigger>
+            <TabsTrigger value="trust">Trust queue</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
             <TabsTrigger value="flags">Feature Flags</TabsTrigger>
             <TabsTrigger value="regression">Testing</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="trust" className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Verification evidence</CardTitle>
+                  <CardDescription>Private files and notes remain staff-only. Publish a verification state only after review.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {evidenceQueue.length === 0 ? <p className="text-sm text-muted-foreground">No evidence waiting for review.</p> : evidenceQueue.map((evidence: any) => (
+                    <div key={evidence.id} className="rounded-md border p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-medium text-sm">{evidence.businessName}</p>
+                        <Badge>{String(evidence.evidenceType).replace(/^\w/, (letter: string) => letter.toUpperCase())}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{evidence.label}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <a className="text-xs text-primary underline" href={evidence.fileUrl} target="_blank" rel="noreferrer">Open private file</a>
+                        <Button size="sm" onClick={() => reviewEvidenceMutation.mutate({ id: evidence.id, status: 'reviewed' })}>Reviewed</Button>
+                        <Button size="sm" variant="outline" onClick={() => reviewEvidenceMutation.mutate({ id: evidence.id, status: 'not_approved' })}>Not approved</Button>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Order concerns</CardTitle>
+                  <CardDescription>Human review only—do not promise refunds or alter an order automatically.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {disputeQueue.length === 0 ? <p className="text-sm text-muted-foreground">No concerns waiting for review.</p> : disputeQueue.map((dispute: any) => (
+                    <div key={dispute.id} className="rounded-md border p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-medium text-sm">{dispute.orderTitle}</p>
+                        <Badge variant={dispute.status === 'resolved' ? 'secondary' : 'destructive'}>{String(dispute.status).replace(/_/g, " ")}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground capitalize">{String(dispute.reason).replace(/_/g, " ")}</p>
+                      <p className="text-sm">{dispute.details}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" onClick={() => updateDisputeMutation.mutate({ id: dispute.id, status: 'in_review' })}>Claim review</Button>
+                        <Button size="sm" onClick={() => updateDisputeMutation.mutate({ id: dispute.id, status: 'resolved' })}>Resolve</Button>
+                        {dispute.status === 'resolved' && <Button size="sm" variant="outline" onClick={() => updateDisputeMutation.mutate({ id: dispute.id, status: 'reopened' })}>Reopen</Button>}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
 
           <TabsContent value="overview" className="space-y-6">
             {/* Key Metrics */}

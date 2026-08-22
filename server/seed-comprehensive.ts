@@ -115,7 +115,7 @@ async function seedComprehensiveData() {
   }));
   
   console.log("Inserting users...");
-  await db.insert(users).values(builderUsers);
+  await db.insert(users).values(builderUsers as any);
   
   // Create builder records
   const buildersData = comprehensiveBuilders.map((builder, index) => ({
@@ -137,7 +137,7 @@ async function seedComprehensiveData() {
   }));
   
   console.log("Inserting builders...");
-  await db.insert(builders).values(buildersData);
+  await db.insert(builders).values(buildersData as any);
   
   console.log(`Successfully seeded ${builderUsers.length} users and ${buildersData.length} builders`);
   console.log("Comprehensive seeding completed");

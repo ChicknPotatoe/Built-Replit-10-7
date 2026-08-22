@@ -116,7 +116,7 @@ export function MessageThread({ orderId, messages, onMessageSent }: MessageThrea
           </div>
         ) : (
           messages.map((message) => {
-            const isCurrentUser = message.senderId === user?.id;
+            const isCurrentUser = message.senderId === String(user?.id);
             
             return (
               <div

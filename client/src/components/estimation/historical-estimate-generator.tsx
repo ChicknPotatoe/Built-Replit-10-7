@@ -32,6 +32,19 @@ interface HistoricalEstimateGeneratorProps {
   onEstimateGenerated?: (estimateId: number) => void;
 }
 
+interface HistoricalPlan {
+  id: number;
+  title?: string;
+  projectType?: string;
+}
+
+interface RateCard {
+  baseHourlyRate: number;
+  complexityMultipliers?: Record<string, number>;
+  designFee?: number;
+  bookingDepositPercent?: number;
+}
+
 interface HistoricalMatch {
   planId: number;
   title: string;
@@ -86,12 +99,12 @@ export function HistoricalEstimateGenerator({ onEstimateGenerated }: HistoricalE
   const queryClient = useQueryClient();
 
   // Get builder's completed design plans for historical data
-  const { data: historicalPlans = [] } = useQuery({
+  const { data: historicalPlans = [] } = useQuery<HistoricalPlan[]>({
     queryKey: ['/api/design-plans/completed'],
   });
 
   // Get builder's rate card
-  const { data: rateCard } = useQuery({
+  const { data: rateCard } = useQuery<RateCard>({
     queryKey: ['/api/builder/rate-card'],
   });
 

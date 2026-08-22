@@ -17,12 +17,35 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { User as UserType, Order, Builder } from "@shared/schema";
+import type { User as UserType } from "@shared/schema";
+
+interface AdminBuilder {
+  id: number;
+  businessName?: string | null;
+  specialties?: string[] | null;
+  city?: string | null;
+  state?: string | null;
+  averageRating?: number | null;
+  yearsExperience?: number | null;
+  insurance?: boolean | null;
+}
+
+interface AdminOrder {
+  id: string | number;
+  title: string;
+  status?: string | null;
+  description?: string | null;
+  finalPrice?: number | string | null;
+  budget?: number | string | null;
+  builderName?: string | null;
+  createdAt?: string | Date | null;
+  targetCompletion?: string | Date | null;
+}
 
 interface UserSearchResult {
   user: UserType;
-  builder?: Builder;
-  orders: Order[];
+  builder?: AdminBuilder;
+  orders: AdminOrder[];
   totalSpent: number;
   totalOrders: number;
   averageOrderValue: number;
@@ -189,14 +212,15 @@ export default function AdminConsole() {
     return user.email?.[0]?.toUpperCase() || "U";
   };
 
-  const formatCurrency = (amount: number | string) => {
+  const formatCurrency = (amount?: number | string | null) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-    }).format(Number(amount));
+    }).format(Number(amount ?? 0));
   };
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString?: string | Date | null) => {
+    if (!dateString) return "N/A";
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
@@ -291,7 +315,7 @@ export default function AdminConsole() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-3">
                   <Avatar className="h-12 w-12">
-                    <AvatarImage src={selectedUser.user.profileImageUrl} />
+                    <AvatarImage src={selectedUser.user.profileImageUrl ?? undefined} />
                     <AvatarFallback className="bg-blue-100 text-blue-600">
                       {getUserInitials(selectedUser.user)}
                     </AvatarFallback>

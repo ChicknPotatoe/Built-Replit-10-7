@@ -54,7 +54,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
   const [currentZoom, setCurrentZoom] = useState(11);
 
   // Load builders from API
-  const { data: builders = [], isLoading: buildersLoading } = useQuery({
+  const { data: builders = [], isLoading: buildersLoading } = useQuery<Builder[]>({
     queryKey: ['/api/builders'],
   });
 

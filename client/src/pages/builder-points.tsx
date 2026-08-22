@@ -44,6 +44,60 @@ const idVerificationSchema = z.object({
 
 type IdVerificationForm = z.infer<typeof idVerificationSchema>;
 
+interface PointsSummary {
+  currentTier: string;
+  lifetimePoints: string;
+  availablePoints: string;
+  votingPower: string;
+  piecesBuilt: number;
+  revenueGenerated: string;
+  activeMonths: number;
+}
+
+interface IdVerificationStatus {
+  verificationStatus: string;
+}
+
+interface PointsHistoryEntry {
+  id: number;
+  description: string;
+  awardedAt: string;
+  points: string;
+  pointType: string;
+  reversedAt?: string | null;
+  calculationMethod?: string | null;
+  multiplier?: string | null;
+}
+
+interface PointsReward {
+  id: number;
+  title: string;
+  category: string;
+  description: string;
+  pointsCost: string;
+  tierRequirement?: string | null;
+  rewardType?: string;
+}
+
+interface BuilderVote {
+  id: number;
+  title: string;
+  description: string;
+  hasVoted: boolean;
+  endDate: string;
+  minimumTier: string;
+  options: string;
+  userVote?: { selectedOption?: string; comment?: string } | null;
+}
+
+interface BuilderRedemption {
+  id: number;
+  redemptionCode: string;
+  pointsSpent: string;
+  createdAt: string;
+  status: string;
+}
+
 const tierColors = {
   Bronze: "bg-amber-600",
   Silver: "bg-gray-400", 
@@ -66,37 +120,37 @@ export default function BuilderPointsPage() {
   const [idVerificationOpen, setIdVerificationOpen] = useState(false);
 
   // Fetch points summary
-  const { data: pointsSummary, isLoading: summaryLoading, error: summaryError } = useQuery({
+  const { data: pointsSummary, isLoading: summaryLoading, error: summaryError } = useQuery<PointsSummary>({
     queryKey: ["/api/builder-points-summary"],
     retry: false,
   });
 
   // Fetch ID verification status
-  const { data: idVerification } = useQuery({
+  const { data: idVerification } = useQuery<IdVerificationStatus>({
     queryKey: ["/api/builder-id-verification"],
     retry: false,
   });
 
   // Fetch points history
-  const { data: pointsHistory } = useQuery({
+  const { data: pointsHistory } = useQuery<PointsHistoryEntry[]>({
     queryKey: ["/api/builder-points-history"],
     enabled: !!pointsSummary,
   });
 
   // Fetch rewards
-  const { data: rewards } = useQuery({
+  const { data: rewards } = useQuery<PointsReward[]>({
     queryKey: ["/api/points-rewards"],
     enabled: !!pointsSummary,
   });
 
   // Fetch votes
-  const { data: votes } = useQuery({
+  const { data: votes } = useQuery<BuilderVote[]>({
     queryKey: ["/api/builder-votes"],
     enabled: !!pointsSummary,
   });
 
   // Fetch redemptions
-  const { data: redemptions } = useQuery({
+  const { data: redemptions } = useQuery<BuilderRedemption[]>({
     queryKey: ["/api/builder-redemptions"],
     enabled: !!pointsSummary,
   });

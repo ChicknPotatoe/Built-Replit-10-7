@@ -449,7 +449,7 @@ async function seedUpdatedBuilders() {
       
       // First create or update the user account
       await db.insert(users).values({
-        id: userId,
+        id: userId as any,
         email: `${builder.businessName.toLowerCase().replace(/[^a-z0-9]/g, '')}@builders.local`,
         firstName: builder.businessName.split(' ')[0],
         lastName: builder.businessName.split(' ').slice(1).join(' ') || 'Builder',
@@ -458,7 +458,7 @@ async function seedUpdatedBuilders() {
 
       // Then create the builder profile
       await db.insert(builders).values({
-        userId: userId,
+        userId: userId as any,
         businessName: builder.businessName,
         bio: `Custom furniture maker specializing in handcrafted pieces. Founded in ${builder.foundedYear}.`,
         specialties: ["Custom Furniture", "Handcrafted Wood", "Artisan Work"],

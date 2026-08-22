@@ -224,6 +224,7 @@ export default function OrderTracking() {
       if (!r.ok) throw new Error("Order not found");
       return r.json();
     },
+    refetchInterval: 20000,
   });
 
   const { data: milestones = [] } = useQuery({
@@ -249,6 +250,16 @@ export default function OrderTracking() {
     enabled: !!orderId,
   });
 
+  const { data: disputes = [] } = useQuery<any[]>({
+    queryKey: ["/api/orders", orderId, "disputes"],
+    queryFn: async () => {
+      const r = await fetch(`/api/orders/${orderId}/disputes`);
+      return r.ok ? r.json() : [];
+    },
+    enabled: !!orderId,
+    refetchInterval: 20000,
+  });
+
   function inv() {
     queryClient.invalidateQueries({ queryKey: ["/api/orders", orderId] });
     queryClient.invalidateQueries({ queryKey: ["/api/orders", orderId, "quotes"] });
@@ -263,6 +274,7 @@ export default function OrderTracking() {
     onSuccess: () => {
       setShowDisputeDialog(false);
       setDisputeDetails("");
+      queryClient.invalidateQueries({ queryKey: ["/api/orders", orderId, "disputes"] });
       toast({ title: "Concern sent for review", description: "The Built team has been notified and will review the order context." });
     },
     onError: (error: any) => toast({ title: "Could not send concern", description: error.message || "Please add more detail and try again.", variant: "destructive" }),
@@ -463,6 +475,33 @@ export default function OrderTracking() {
             )}
           </div>
         </div>
+
+        {disputes.length > 0 && (
+          <Card className="mt-8 border-amber-200">
+            <CardContent className="p-5 space-y-4">
+              <div>
+                <p className="font-semibold text-neutral">Concern review</p>
+                <p className="text-sm text-neutral-light">A concern does not change your order automatically. The Built team reviews the order context and keeps this history updated.</p>
+              </div>
+              {disputes.map((dispute: any) => (
+                <div key={dispute.id} className="rounded-lg border border-gray-100 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium capitalize">{String(dispute.reason).replace(/_/g, " ")}</p>
+                    <Badge className={dispute.status === "resolved" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}>
+                      {String(dispute.status).replace(/_/g, " ")}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-neutral-light">{dispute.details}</p>
+                  {Array.isArray(dispute.events) && dispute.events.map((event: any, index: number) => (
+                    <p key={index} className="text-xs text-muted-foreground">
+                      {new Date(event.createdAt).toLocaleDateString()}: {event.note}
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Sidebar cards row */}
         <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">

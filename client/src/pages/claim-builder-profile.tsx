@@ -55,7 +55,7 @@ export default function ClaimBuilderProfile() {
   });
 
   // Get verified builders for claiming (only verified/identified builders, not pending)
-  const { data: availableBuilders, isLoading } = useQuery({
+  const { data: availableBuilders, isLoading } = useQuery<VerifiedBuilder[]>({
     queryKey: ["/api/available-builder-profiles"],
   });
 

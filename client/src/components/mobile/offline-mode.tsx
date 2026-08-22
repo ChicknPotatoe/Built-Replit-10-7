@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { WifiOff, Wifi, Download, Sync, CheckCircle, AlertCircle, Cloud } from "lucide-react";
+import { WifiOff, Wifi, Download, RefreshCw, CheckCircle, AlertCircle, Cloud } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 interface OfflineModeProps {
@@ -279,7 +279,7 @@ export function OfflineMode({ className }: OfflineModeProps) {
             >
               {isSyncing ? (
                 <>
-                  <Sync className="h-4 w-4 mr-2 animate-spin" />
+                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
                   Syncing...
                 </>
               ) : (

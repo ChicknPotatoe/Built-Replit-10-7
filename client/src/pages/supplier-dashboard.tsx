@@ -11,25 +11,53 @@ import { useToast } from "@/hooks/use-toast";
 import { SupplierInventoryManager } from "@/components/supplier-inventory-manager";
 import { SupplierRegistration } from "@/components/supplier-registration";
 
+interface SupplierProfile {
+  id: number;
+  businessName: string;
+  status: string;
+  verified?: boolean;
+  leadTime?: number;
+}
+
+interface SupplierInventoryItem {
+  id: number;
+  listingPrice: string;
+  quantityInStock: string;
+  isActive: boolean;
+}
+
+interface SupplierMaterialOrder {
+  id: number;
+  orderNumber: string;
+  status: string;
+  totalAmount: string;
+  createdAt: string;
+  builder?: {
+    businessName?: string;
+    firstName?: string;
+    lastName?: string;
+  };
+}
+
 export default function SupplierDashboard() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
 
   // Get supplier profile for current user
-  const { data: supplier, isLoading: supplierLoading } = useQuery({
+  const { data: supplier, isLoading: supplierLoading } = useQuery<SupplierProfile>({
     queryKey: ["/api/supplier", user?.id],
     enabled: !!user?.id,
   });
 
   // Get supplier inventory
-  const { data: inventory = [], isLoading: inventoryLoading } = useQuery({
+  const { data: inventory = [], isLoading: inventoryLoading } = useQuery<SupplierInventoryItem[]>({
     queryKey: ["/api/supplier/inventory", supplier?.id],
     enabled: !!supplier?.id,
   });
 
   // Get material orders
-  const { data: materialOrders = [], isLoading: ordersLoading } = useQuery({
+  const { data: materialOrders = [], isLoading: ordersLoading } = useQuery<SupplierMaterialOrder[]>({
     queryKey: ["/api/supplier/orders", supplier?.id],
     enabled: !!supplier?.id,
   });

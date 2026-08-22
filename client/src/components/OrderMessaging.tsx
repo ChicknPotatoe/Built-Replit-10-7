@@ -14,6 +14,13 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import type { Message } from "@shared/schema";
 
+// The messages API returns the stored message plus derived fields (attachments
+// resolved from metadata/imageUrl) and always-present timestamps.
+type OrderMessage = Omit<Message, "createdAt"> & {
+  createdAt: string | Date;
+  attachments?: string[] | null;
+};
+
 interface OrderMessagingProps {
   orderId: string;
   currentUserId: string;
@@ -27,7 +34,7 @@ export function OrderMessaging({ orderId, currentUserId }: OrderMessagingProps) 
   const { toast } = useToast();
 
   // Fetch messages for this order
-  const { data: messages = [], isLoading } = useQuery<Message[]>({
+  const { data: messages = [], isLoading } = useQuery<OrderMessage[]>({
     queryKey: ["/api/orders", orderId, "messages"],
     queryFn: async () => {
       const response = await apiRequest("GET", `/api/orders/${orderId}/messages`);

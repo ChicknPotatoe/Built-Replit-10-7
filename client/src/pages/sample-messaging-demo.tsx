@@ -79,7 +79,7 @@ export default function SampleMessagingDemo() {
               <CardContent>
                 <OrderMessaging 
                   orderId={selectedOrderId}
-                  currentUserId={user.id}
+                  currentUserId={String(user.id)}
                 />
               </CardContent>
             </Card>

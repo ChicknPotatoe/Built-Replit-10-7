@@ -61,7 +61,7 @@ export default function CreateMarketplaceListing() {
   const [materialInput, setMaterialInput] = useState("");
   const [materials, setMaterials] = useState<string[]>([]);
   const [deliveryMethods, setDeliveryMethods] = useState<Array<{
-    type: string;
+    type: "free_delivery" | "paid_delivery" | "flat_fee_delivery" | "pickup_only";
     radius?: number;
     fee?: number;
   }>>([]);
@@ -133,7 +133,7 @@ export default function CreateMarketplaceListing() {
     form.setValue("materials", newMaterials);
   };
 
-  const addDeliveryMethod = (type: string) => {
+  const addDeliveryMethod = (type: "free_delivery" | "paid_delivery" | "flat_fee_delivery" | "pickup_only") => {
     const newMethod = { type };
     const newMethods = [...deliveryMethods, newMethod];
     setDeliveryMethods(newMethods);

@@ -197,7 +197,7 @@ export async function seedComprehensiveBuilders() {
       const userId = `builder_${processed + 200}`; // Offset to avoid conflicts
       
       await db.insert(users).values({
-        id: userId,
+        id: userId as any,
         email: `${builderData.name.toLowerCase().replace(/[^a-z0-9]/g, '')}@example.com`,
         firstName: builderData.name.split(' ')[0],
         lastName: builderData.name.split(' ').slice(1).join(' ') || 'Woodworking',
@@ -211,7 +211,7 @@ export async function seedComprehensiveBuilders() {
       
       // Insert builder
       await db.insert(builders).values({
-        userId: userId,
+        userId: userId as any,
         businessName: builderData.name,
         bio: `Professional furniture maker specializing in custom woodwork and design. Located in ${builderData.city}, ${builderData.state}.`,
         specialties: ["Custom Furniture", "Woodworking", "Design"],

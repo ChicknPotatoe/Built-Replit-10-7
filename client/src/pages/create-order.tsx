@@ -401,7 +401,7 @@ export default function CreateOrder() {
   const category    = form.watch('category');
   const woodSpecies = form.watch('woodSpecies');
   const options     = form.watch('options') ?? [];
-  const estimate    = getPriceEstimate(category, woodSpecies, options);
+  const estimate    = getPriceEstimate(category ?? '', woodSpecies ?? '', options);
 
   // AI generation
   async function generateOrderFromAI() {

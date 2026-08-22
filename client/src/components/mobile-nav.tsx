@@ -16,7 +16,7 @@ export function MobileNav() {
   const navItems = [
     { href: "/", label: "Home", icon: Home },
     { href: "/marketplace/browse", label: "Browse Already Built", icon: ShoppingCart },
-    { href: "/browse-furniture", label: "Get It Built", icon: Search },
+    { href: "/browse", label: "Get It Built", icon: Search },
     { href: "/builders", label: "Browse Builders", icon: Hammer },
   ];
 

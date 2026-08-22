@@ -6,16 +6,21 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckCircle, XCircle, Clock, AlertCircle, User, Building, Phone, Mail, MapPin, Calendar, DollarSign, Star, Image as ImageIcon } from "lucide-react";
 import { getQueryFn } from "@/lib/queryClient";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/useAuth";
 import { Redirect, Link } from "wouter";
+
+interface ApplicationStatusResponse {
+  hasApplication: boolean;
+  application?: any;
+}
 
 function BuilderVerificationStatus() {
   const { user } = useAuth();
 
   // Fetch application status
-  const { data: applicationStatus, isLoading } = useQuery({
+  const { data: applicationStatus, isLoading } = useQuery<ApplicationStatusResponse>({
     queryKey: ["/api/builder-verification/status"],
-    queryFn: getQueryFn(),
+    queryFn: getQueryFn({ on401: "returnNull" }),
     enabled: !!user
   });
 

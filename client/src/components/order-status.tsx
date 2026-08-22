@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Clock, Truck, Package, Star } from "lucide-react";
+import { CheckCircle, Clock, Truck, Package, Star, AlertCircle } from "lucide-react";
 
 interface OrderStatusProps {
   status: string;

@@ -15,6 +15,13 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { HistoricalEstimateGenerator } from '@/components/estimation/historical-estimate-generator';
 
+interface CompletedPlan {
+  id: number;
+  projectType: string;
+  totalActualHours: number;
+  totalEstimatedHours: number;
+}
+
 interface EstimateHistory {
   id: number;
   projectTitle: string;
@@ -35,7 +42,7 @@ export default function ProjectEstimator() {
     queryKey: ['/api/estimates/history'],
   });
 
-  const { data: completedPlans = [] } = useQuery({
+  const { data: completedPlans = [] } = useQuery<CompletedPlan[]>({
     queryKey: ['/api/design-plans/completed'],
   });
 
@@ -242,7 +249,7 @@ export default function ProjectEstimator() {
                         </div>
                         <div>
                           <div className="font-medium">
-                            {[...new Set(completedPlans.map((plan: any) => plan.projectType))].length}
+                            {Array.from(new Set(completedPlans.map((plan) => plan.projectType))).length}
                           </div>
                           <div className="text-muted-foreground">Project Types</div>
                         </div>

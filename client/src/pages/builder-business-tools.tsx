@@ -18,7 +18,7 @@ import {
   DollarSign, TrendingUp, Users, Package, Star, Calendar,
   FileText, Download, Eye, Edit3, Plus, Trash2, Share2,
   Clock, MessageCircle, Target, Award, Briefcase, Settings,
-  BarChart3, PieChart as PieChartIcon, Activity, Bell
+  BarChart3, PieChart as PieChartIcon, Activity, Bell, AlertTriangle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -513,7 +513,7 @@ export default function BuilderBusinessTools() {
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <Alert className="h-5 w-5 text-yellow-600" />
+                    <AlertTriangle className="h-5 w-5 text-yellow-600" />
                     <span className="font-medium">Low Stock</span>
                   </div>
                   <p className="text-2xl font-bold text-yellow-700">

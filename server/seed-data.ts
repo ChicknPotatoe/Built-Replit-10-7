@@ -315,13 +315,13 @@ export async function seedBuilders() {
     // First, insert users
     console.log("Inserting users...");
     for (const userData of builderUsers) {
-      await db.insert(users).values(userData).onConflictDoNothing();
+      await db.insert(users).values(userData as any).onConflictDoNothing();
     }
     
     // Then, insert builders
     console.log("Inserting builders...");
     for (const builderData of buildersData) {
-      await db.insert(builders).values(builderData).onConflictDoNothing();
+      await db.insert(builders).values(builderData as any).onConflictDoNothing();
     }
     
     console.log(`Successfully seeded ${builderUsers.length} users and ${buildersData.length} builders`);

@@ -7,15 +7,15 @@ import {
 } from "lucide-react";
 
 interface Order {
-  id: number;
+  id: string | number;
   title: string;
-  status: string;
-  budget: string;
-  finalPrice?: string | null;
-  createdAt: string;
-  targetCompletion?: string | null;
+  status?: string | null;
+  budget?: number | string | null;
+  finalPrice?: number | string | null;
+  createdAt?: string | Date | null;
+  targetCompletion?: string | Date | null;
   builderName?: string | null;
-  description?: string;
+  description?: string | null;
 }
 
 interface OrderTimelineProps {
@@ -23,7 +23,7 @@ interface OrderTimelineProps {
 }
 
 export function OrderTimeline({ orders }: OrderTimelineProps) {
-  const getStatusIcon = (status: string) => {
+  const getStatusIcon = (status?: string | null) => {
     switch (status?.toLowerCase()) {
       case "completed":
         return <CheckCircle className="h-5 w-5 text-green-600" />;
@@ -40,7 +40,7 @@ export function OrderTimeline({ orders }: OrderTimelineProps) {
     }
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status?: string | null) => {
     switch (status?.toLowerCase()) {
       case "completed":
         return "bg-green-100 text-green-800 border-green-200";
@@ -57,7 +57,8 @@ export function OrderTimeline({ orders }: OrderTimelineProps) {
     }
   };
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString?: string | Date | null) => {
+    if (!dateString) return "N/A";
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
@@ -67,11 +68,11 @@ export function OrderTimeline({ orders }: OrderTimelineProps) {
     });
   };
 
-  const formatCurrency = (amount: string | number) => {
+  const formatCurrency = (amount?: string | number | null) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-    }).format(Number(amount));
+    }).format(Number(amount ?? 0));
   };
 
   if (orders.length === 0) {

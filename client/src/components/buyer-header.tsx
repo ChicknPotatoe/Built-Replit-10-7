@@ -48,7 +48,7 @@ export function BuyerHeader() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src={user?.profileImageUrl} alt={user?.firstName || ""} />
+                    <AvatarImage src={user?.profileImageUrl ?? undefined} alt={user?.firstName || ""} />
                     <AvatarFallback>
                       {user?.firstName?.[0]}{user?.lastName?.[0]}
                     </AvatarFallback>

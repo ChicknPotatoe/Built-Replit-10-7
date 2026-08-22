@@ -3,7 +3,7 @@ import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth0Auth, isAuthenticated } from "./auth0Auth";
-import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema, builders, users, portfolioItems, builderIdVerification, orders } from "@shared/schema";
+import { insertBuilderSchema, insertOrderSchema, insertPortfolioItemSchema, insertMessageSchema, insertOrderUpdateSchema, insertReviewSchema, insertBuilderNotificationSchema, insertMakerspaceVerificationSchema, insertBuilderApplicationSchema, insertApplicationPortfolioSchema, insertApplicationReferralSchema, builders, users, portfolioItems, builderIdVerification, orders, type InsertBuilderApplication, type InsertApplicationReferral } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and } from "drizzle-orm";
 import { publicReadLimiter, searchLimiter, botBlocker, scrubBuilderForPublic, scrubBuildersForPublic } from "./security";
@@ -59,6 +59,49 @@ const upload = multer({
     }
   }
 });
+
+// Verification records may be photos or a PDF. This is deliberately separate
+// from order-photo uploads so order attachments cannot become arbitrary files.
+const verificationEvidenceUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      const uploadDir = path.join(process.cwd(), "private-uploads", "verification-evidence");
+      fs.mkdirSync(uploadDir, { recursive: true });
+      cb(null, uploadDir);
+    },
+    filename: (_req, file, cb) => {
+      // Never preserve an untrusted filename extension. The verified signature
+      // below determines the final extension after upload completes.
+      cb(null, `evidence-${Date.now()}-${Math.round(Math.random() * 1e9)}.upload`);
+    },
+  }),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+    if (allowed.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Evidence must be a PDF, JPEG, PNG, or WebP image."));
+    }
+  },
+});
+
+function detectedEvidenceFileType(filePath: string): { extension: string; contentType: string } | null {
+  const bytes = fs.readFileSync(filePath);
+  if (bytes.length >= 5 && bytes.subarray(0, 5).toString("ascii") === "%PDF-") {
+    return { extension: "pdf", contentType: "application/pdf" };
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { extension: "jpg", contentType: "image/jpeg" };
+  }
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return { extension: "png", contentType: "image/png" };
+  }
+  if (bytes.length >= 12 && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP") {
+    return { extension: "webp", contentType: "image/webp" };
+  }
+  return null;
+}
 
 // snake_case → camelCase for raw pool query rows
 function toCamel(row: Record<string, any>): Record<string, any> {
@@ -394,7 +437,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { orderId } = req.params;
       // In real implementation, fetch from database
-      const files = []; // Mock empty array
+      const files: unknown[] = []; // Mock empty array
       res.json(files);
     } catch (error) {
       console.error('Files fetch error:', error);
@@ -464,7 +507,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const targetCategories = (analysisData.categories || []).map((cat: string) => cat.toLowerCase());
       const targetStyle = analysisData.style?.toLowerCase();
 
-      for (const builder of builders) {
+      for (const builderRow of builders) {
+        // The match feed reads a few presentation-only fields that are not part
+        // of the persisted builder row (portfolio previews, aggregate rating,
+        // etc.); type them as optional extras layered on the DB record.
+        const builder = builderRow as typeof builderRow & {
+          portfolioImages?: string[];
+          averageRating?: number;
+          totalProjects?: number;
+          profileImageUrl?: string | null;
+        };
         let matchScore = 0;
         const matchingImages: string[] = [];
 
@@ -472,7 +524,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (builder.specialties && targetCategories.length > 0) {
           const specialtyMatches = builder.specialties.filter((spec: string) => {
             const lowerSpec = spec.toLowerCase();
-            return targetCategories.some(cat => cat.includes(lowerSpec) || lowerSpec.includes(cat));
+            return targetCategories.some((cat: string) => cat.includes(lowerSpec) || lowerSpec.includes(cat));
           });
           matchScore += specialtyMatches.length * 20;
         }
@@ -1696,6 +1748,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         customFeatures = [],
         rushOrder = false,
         buyerId 
+      }: {
+        projectTitle?: string;
+        projectDescription?: string;
+        projectType?: string;
+        complexity?: string;
+        materials?: string[];
+        customFeatures?: string[];
+        rushOrder?: boolean;
+        buyerId?: string;
       } = req.body;
       
       const userId = req.user?.sub;
@@ -1819,11 +1880,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let estimatedHours = totalWeightedHours / totalWeight;
 
       // Apply complexity adjustments
-      const complexityMultipliers = { simple: 0.8, moderate: 1.0, complex: 1.3 };
-      estimatedHours *= complexityMultipliers[complexity];
+      const complexityMultipliers: Record<string, number> = { simple: 0.8, moderate: 1.0, complex: 1.3 };
+      estimatedHours *= (complexity ? complexityMultipliers[complexity] : undefined) ?? 1.0;
 
       // Apply material complexity adjustments
-      if (materials.some(m => ['metal', 'glass', 'exotic'].some(complex => m.toLowerCase().includes(complex)))) {
+      if (materials.some((m: string) => ['metal', 'glass', 'exotic'].some(complex => m.toLowerCase().includes(complex)))) {
         estimatedHours *= 1.15;
       }
 
@@ -1966,14 +2027,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         description: `Review makerspace verification request for ${verificationData.facilityName} located in ${verificationData.city}, ${verificationData.state}`,
         priority: 'medium',
         status: 'pending',
-        userId,
-        makerspaceVerificationId: verification.id,
-        metadata: {
-          facilityName: verificationData.facilityName,
-          city: verificationData.city,
-          state: verificationData.state,
-          businessEmail: verificationData.businessEmail
-        }
+        referenceId: String(verification.id),
       });
 
       // Update user type to makerspace
@@ -2010,9 +2064,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'Verification not found' });
       }
 
-      // Only allow access to verification owner or admin
+      // Only allow access to verification owner or admin. The verification's
+      // userId column stores the auth provider subject, so compare it against
+      // the authenticated subject rather than the numeric users.id.
       const user = await storage.getUserByAuth0Id(userId);
-      if (verification.userId !== user?.id && !user?.isAdmin) {
+      if (verification.userId !== userId && !user?.isAdmin) {
         return res.status(403).json({ error: 'Access denied' });
       }
 
@@ -2034,8 +2090,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'Verification not found' });
       }
 
-      const user = await storage.getUserByAuth0Id(userId);
-      if (verification.userId !== user?.id) {
+      // The verification's userId column stores the auth provider subject, so
+      // compare it against the authenticated subject rather than users.id.
+      if (verification.userId !== userId) {
         return res.status(403).json({ error: 'Access denied' });
       }
 
@@ -2159,7 +2216,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         latitude,
         longitude,
         radiusMiles = 50
-      } = req.query;
+      } = req.query as {
+        state?: string;
+        city?: string;
+        woodworkingFocus?: string;
+        maxMonthlyCost?: string;
+        cncRequired?: string;
+        access24_7Required?: string;
+        latitude?: string;
+        longitude?: string;
+        radiusMiles?: string | number;
+      };
 
       // Mock makerspace data based on the provided database
       const mockMakerspaces = [
@@ -2370,7 +2437,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Sort by distance if coordinates provided
       if (latitude && longitude) {
         filteredMakerspaces = filteredMakerspaces.filter(makerspace => 
-          makerspace.distance <= parseFloat(radiusMiles)
+          makerspace.distance <= parseFloat(String(radiusMiles))
         );
         filteredMakerspaces.sort((a, b) => a.distance - b.distance);
       }
@@ -2573,14 +2640,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Admin endpoint to update feature flags
   app.put('/api/admin/feature-flags/:key', async (req, res) => {
     try {
-      const flagKey = req.params.key;
+      const flagId = Number(req.params.key);
       const { enabled } = req.body;
       
+      if (Number.isNaN(flagId)) {
+        return res.status(400).json({ error: 'Invalid feature flag id' });
+      }
       if (typeof enabled !== 'boolean') {
         return res.status(400).json({ error: 'enabled must be a boolean' });
       }
       
-      const updatedFlag = await storage.updateFeatureFlag(flagKey, enabled);
+      const updatedFlag = await storage.updateFeatureFlag(flagId, enabled);
       res.json(updatedFlag);
     } catch (error) {
       console.error('Error updating feature flag:', error);
@@ -2672,17 +2742,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let allBuilders;
       if (search) {
-        allBuilders = await storage.searchBuilders(
-          search as string,
-          location as string,
-          maturity as string
-        );
+        allBuilders = await storage.searchBuilders({
+          search: search as string,
+          location: location as string,
+          maturity: maturity as string,
+        });
       } else {
-        allBuilders = await storage.getBuilders(
-          zipCode as string,
-          radius ? parseInt(radius as string) : undefined,
-          maturity as string
-        );
+        allBuilders = await storage.getBuilders({
+          zipCode: zipCode as string,
+          radius: radius ? parseInt(radius as string) : undefined,
+          maturity: maturity as string,
+        });
       }
 
       const page_builders = allBuilders.slice(offset, offset + limit);
@@ -2815,6 +2885,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const builderId = parseInt(req.params.id);
       const userId = req.user.claims.sub;
       
+      // NOTE: This legacy claim payload predates the current
+      // verificationApplications schema (no builderId/applicationType/
+      // instagramHandle/additionalInfo columns). Behavior is preserved as-is;
+      // the assertion narrows to the insert type without a broad any cast.
       const application = await storage.submitBuilderApplication({
         userId,
         builderId,
@@ -2825,7 +2899,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         instagramHandle: req.body.instagramHandle,
         websiteUrl: req.body.websiteUrl,
         additionalInfo: req.body.additionalInfo,
-      });
+      } as unknown as InsertBuilderApplication);
       
       res.json({ 
         message: "Profile claim submitted for review", 
@@ -2842,6 +2916,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       
+      // Legacy payload; see note on the /claim route above. Behavior preserved.
       const application = await storage.submitBuilderApplication({
         userId,
         builderId: null,
@@ -2852,7 +2927,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         instagramHandle: req.body.instagramHandle,
         websiteUrl: req.body.websiteUrl,
         additionalInfo: req.body.additionalInfo,
-      });
+      } as unknown as InsertBuilderApplication);
       
       res.json({ 
         message: "Builder application submitted for review", 
@@ -2886,7 +2961,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         foundedYear: req.body.foundedYear,
         hourlyRate: req.body.hourlyRate,
         maturity: req.body.maturity,
-        additionalInfo: req.body.additionalInfo,
         status: 'pending'
       });
       
@@ -2948,15 +3022,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Unauthorized" });
       }
       
+      // Map the request's customer-* aliases onto the referral schema columns
+      // (client*/projectDate). Fields without a column are not persisted.
       const referral = await storage.createApplicationReferral({
         applicationId,
-        customerName: req.body.customerName,
-        customerEmail: req.body.customerEmail,
-        customerPhone: req.body.customerPhone,
+        clientName: req.body.customerName,
+        clientEmail: req.body.customerEmail,
+        clientPhone: req.body.customerPhone,
         projectDescription: req.body.projectDescription,
-        customerRating: req.body.customerRating,
-        customerTestimonial: req.body.customerTestimonial,
-        projectCompletionDate: req.body.projectCompletionDate
+        projectDate: req.body.projectCompletionDate,
       });
       
       res.json({ 
@@ -3045,10 +3119,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const reviewedApplication = await storage.reviewBuilderApplication(
         applicationId,
-        status,
-        adminId,
-        adminNotes,
-        rejectionReason
+        {
+          status,
+          adminReviewerId: Number(adminId),
+          adminNotes,
+          rejectionReason,
+          reviewedAt: new Date(),
+        }
       );
       
       // If approved, create builder profile
@@ -3083,8 +3160,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const verifiedReferral = await storage.verifyApplicationReferral(
         referralId,
-        verified,
-        verificationNotes
+        { verified, verificationNotes }
       );
       
       res.json({ 
@@ -3264,10 +3340,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updatedApplication = await storage.reviewBuilderApplication(
         applicationId,
-        status,
-        adminReviewerId,
-        adminNotes,
-        rejectionReason
+        {
+          status,
+          adminReviewerId: Number(adminReviewerId),
+          adminNotes,
+          rejectionReason,
+          reviewedAt: new Date(),
+        }
       );
       
       // If approved, create the actual builder profile
@@ -3290,8 +3369,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updatedReferral = await storage.verifyApplicationReferral(
         referralId,
-        verified,
-        verificationNotes
+        { verified, verificationNotes }
       );
       
       res.json(updatedReferral);
@@ -3479,14 +3557,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let savedImageUrl = item.imageUrl || "";
 
         if (file) {
-          try {
-            const objStorage = new ObjectStorageService();
-            const key = `portfolio/${builder.id}/${Date.now()}-${file.originalname}`;
-            await objStorage.uploadFile(key, file.path, file.mimetype);
-            savedImageUrl = `/api/storage/${key}`;
-          } catch {
-            savedImageUrl = `/uploads/${file.filename}`;
-          }
+          // ObjectStorageService uses presigned upload URLs and exposes no
+          // direct server-side uploadFile(). Persist to the local uploads path,
+          // which is the effective result of the previous fallback path.
+          savedImageUrl = `/uploads/${file.filename}`;
         }
 
         if (!savedImageUrl) continue;
@@ -3566,12 +3640,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return allowed.includes(next);
   }
 
-  async function notifyBuyer(orderId: string, buyerId: string, title: string, message: string) {
+  async function notifyBuyer(orderId: string, buyerId: string | number, title: string, message: string) {
     try {
-      await storage.createBuyerNotification({ userId: buyerId as any, orderId, title, message });
+      await storage.createBuyerNotification({ userId: String(buyerId) as any, orderId, title, message });
     } catch (e) {
       console.error('Failed to create buyer notification:', e);
     }
+  }
+
+  /**
+   * Every order artifact (messages, quotes, updates, milestones, payments and
+   * concerns) uses the same visibility rule. Keeping it here avoids one route
+   * accidentally becoming an order-data backdoor.
+   */
+  async function canAccessOrder(req: any, order: any): Promise<boolean> {
+    if (req.user?.isAdmin) return true;
+    const userId = String(req.userId ?? req.user?.claims?.sub ?? "");
+    if (String(order.buyerId) === userId) return true;
+    const builder = await (storage as any).getBuilderByUserId(userId);
+    return Boolean(builder && String(order.builderId) === String(builder.id));
+  }
+
+  async function requireOrderAccess(req: any, res: any, order: any): Promise<boolean> {
+    if (await canAccessOrder(req, order)) return true;
+    res.status(403).json({ message: "Access denied" });
+    return false;
   }
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -3592,11 +3685,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!order) return res.status(404).json({ message: "Order not found" });
 
       // Ownership check — buyer or the assigned builder can see this order
-      const userId = req.userId;
-      const builder = await storage.getBuilderByUserId(userId);
-      const isOwner = order.buyerId === userId || (builder && order.builderId === builder.id);
-      const isAdmin = req.user?.isAdmin;
-      if (!isOwner && !isAdmin) return res.status(403).json({ message: "Access denied" });
+      if (!await requireOrderAccess(req, res, order)) return;
 
       res.json(order);
     } catch (error) {
@@ -3643,10 +3732,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
 
-      const userId = req.userId;
-      const builder = await storage.getBuilderByUserId(userId);
-      const isOwner = order.buyerId === userId || (builder && order.builderId === builder.id);
-      if (!isOwner && !req.user?.isAdmin) return res.status(403).json({ message: "Access denied" });
+      if (!await requireOrderAccess(req, res, order)) return;
 
       // If status is being updated, enforce transition
       if (req.body.status && req.body.status !== order.status) {
@@ -3675,6 +3761,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const builder = await storage.getBuilderByUserId(req.userId);
       if (!builder) return res.status(403).json({ message: "Builder profile required" });
+      if (order.builderId && String(order.builderId) !== String(builder.id)) {
+        return res.status(403).json({ message: "This order is already assigned to another builder." });
+      }
 
       const { amount, depositPct, leadTimeWeeks, notes } = req.body;
       if (!amount) return res.status(400).json({ message: "amount is required" });
@@ -3702,6 +3791,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all quotes for an order
   app.get('/api/orders/:id/quotes', isAuthenticated, async (req: any, res) => {
     try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (!await requireOrderAccess(req, res, order)) return;
       const quotes = await storage.getQuotesByOrder(req.params.id);
       res.json(quotes);
     } catch (error) {
@@ -3825,6 +3917,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get milestones for an order
   app.get('/api/orders/:id/milestones', isAuthenticated, async (req: any, res) => {
     try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (!await requireOrderAccess(req, res, order)) return;
       const milestones = await storage.getMilestonesByOrder(req.params.id);
       res.json(milestones);
     } catch (error) {
@@ -3857,6 +3952,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         [orderId, reporterId, reason, details.trim()]
       );
       const dispute = rows[0];
+      await pool.query(
+        `INSERT INTO order_dispute_events (dispute_id, actor_type, actor_id, event_type, note)
+         VALUES ($1, $2, $3, 'opened', 'Your concern was received and is awaiting human review.')`,
+        [dispute.id, String(order.buyerId) === reporterId ? "buyer" : "builder", reporterId]
+      );
 
       await pool.query(
         `INSERT INTO admin_tasks (task_type, title, description, priority, status, user_id, builder_id, order_id, metadata)
@@ -3889,8 +3989,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!isParticipant && !req.user?.isAdmin) return res.status(403).json({ message: "Access denied" });
 
       const { rows } = await pool.query(
-        `SELECT id, reason, details, status, created_at, reviewed_at
-         FROM order_disputes WHERE order_id = $1 ORDER BY created_at DESC`,
+        `SELECT d.id, d.reason, d.details, d.status, d.created_at, d.reviewed_at,
+          COALESCE((
+            SELECT json_agg(json_build_object(
+              'eventType', e.event_type, 'note', e.note, 'createdAt', e.created_at
+            ) ORDER BY e.created_at ASC)
+            FROM order_dispute_events e WHERE e.dispute_id = d.id
+          ), '[]'::json) AS events
+         FROM order_disputes d WHERE d.order_id = $1 ORDER BY d.created_at DESC`,
         [orderId]
       );
       res.json(rows.map(toCamel));
@@ -3991,7 +4097,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch('/api/buyer-notifications/:id/read', isAuthenticated, async (req: any, res) => {
     try {
-      await storage.markBuyerNotificationRead(Number(req.params.id));
+      const { rowCount } = await pool.query(
+        `UPDATE buyer_notifications SET is_read = TRUE
+         WHERE id = $1 AND user_id = $2`,
+        [Number(req.params.id), String(req.userId)]
+      );
+      if (!rowCount) return res.status(404).json({ message: "Notification not found" });
       res.json({ ok: true });
     } catch (error) {
       res.status(500).json({ message: 'Failed to mark read' });
@@ -4000,7 +4111,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/buyer-notifications/read-all', isAuthenticated, async (req: any, res) => {
     try {
-      await storage.markAllBuyerNotificationsRead(req.userId);
+      await pool.query(
+        `UPDATE buyer_notifications SET is_read = TRUE WHERE user_id = $1 AND is_read = FALSE`,
+        [String(req.userId)]
+      );
       res.json({ ok: true });
     } catch (error) {
       res.status(500).json({ message: 'Failed to mark all read' });
@@ -4100,11 +4214,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const orderId = req.params.id;
       const userId = req.user.claims.sub;
-      
-      const messages = await storage.getMessages(orderId);
-      
-      // Mark messages as read
-      await storage.markMessagesAsRead(orderId, userId);
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (!await requireOrderAccess(req, res, order)) return;
+      const messages = await storage.getMessagesByOrderId(orderId);
       
       res.json(messages);
     } catch (error) {
@@ -4117,6 +4230,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const orderId = req.params.id;
       const userId = req.user.claims.sub;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (!await requireOrderAccess(req, res, order)) return;
       
       const messageData = insertMessageSchema.parse({
         ...req.body,
@@ -4136,6 +4252,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/orders/:id/updates', isAuthenticated, async (req: any, res) => {
     try {
       const orderId = req.params.id;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (!await requireOrderAccess(req, res, order)) return;
       const updates = await storage.getOrderUpdates(orderId);
       res.json(updates);
     } catch (error) {
@@ -4148,6 +4267,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const orderId = req.params.id;
       const userId = req.user.claims.sub;
+      const order = await storage.getOrder(orderId);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (!await requireOrderAccess(req, res, order)) return;
       const imageUrls = req.files ? req.files.map((file: any) => `/uploads/${file.filename}`) : [];
       
       const updateData = insertOrderUpdateSchema.parse({
@@ -4180,6 +4302,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET existing review for an order
   app.get('/api/orders/:id/review', isAuthenticated, async (req: any, res) => {
     try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      if (!await requireOrderAccess(req, res, order)) return;
       const review = await storage.getOrderReview(req.params.id);
       if (!review) return res.status(404).json(null);
       res.json(review);
@@ -4196,7 +4321,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.userId as string;
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
-      if (order.buyerId !== userId) return res.status(403).json({ message: "Only the buyer can review" });
+      if (order.buyerId !== Number(userId)) return res.status(403).json({ message: "Only the buyer can review" });
       if (order.status !== 'completed') return res.status(400).json({ message: "Order must be completed before reviewing" });
 
       const existing = await storage.getOrderReview(orderId);
@@ -4264,54 +4389,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "No audio file provided" });
       }
 
-      // Audio transcription — requires a speech-to-text service
-      // Returning a stub response since audio transcription is not available in the current AI stack
+      // Audio transcription — requires a speech-to-text service.
+      // Returning a stub response since audio transcription is not available in
+      // the current AI stack. (The former text-analysis follow-up was
+      // unreachable and depended on a transcription result that is not produced
+      // here, so it has been removed.)
       return res.status(501).json({ error: "Speech transcription is not available. Please type your description instead." });
-
-      // Analyze the transcription to extract furniture details
-      const analysisPrompt = `
-        Analyze the following text to determine if it describes furniture or furniture-related items. 
-        If it does, extract the key details and return them in JSON format.
-        If it doesn't describe furniture, return {"error": "not_furniture"}.
-        
-        Text: "${transcription.text}"
-        
-        Extract these fields if possible:
-        - type: (table, chair, sofa, bed, cabinet, bookshelf, desk, etc.)
-        - material: (wood, metal, fabric, leather, etc.)
-        - color: (if mentioned)
-        - size: (dimensions or size description)
-        - style: (modern, traditional, rustic, etc.)
-        - description: (brief description)
-        
-        Return JSON only.
-      `;
-
-      if (!anthropic) {
-        return res.status(500).json({ error: 'AI service not available' });
-      }
-      const analysis = await anthropic.messages.create({
-        model: 'claude-opus-4-5',
-        max_tokens: 512,
-        system: 'You are a furniture analysis expert. Analyze text to extract furniture details or determine if it\'s not furniture-related. Respond with JSON only, no markdown.',
-        messages: [{ role: 'user', content: analysisPrompt }],
-      });
-
-      const analysisResult = JSON.parse((analysis.content[0] as { type: string; text: string }).text || '{}');
-      
-      if (analysisResult.error === 'not_furniture') {
-        return res.json({ 
-          error: "Try spelling it out for us",
-          transcription: transcription.text 
-        });
-      }
-
-      // Return successful analysis
-      res.json({
-        transcription: transcription.text,
-        furnitureDetails: analysisResult
-      });
-
     } catch (error) {
       console.error("Error analyzing speech:", error);
       res.status(500).json({ error: "Failed to analyze speech" });
@@ -4434,6 +4517,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ── Builder insurance / licence evidence ──────────────────────────────────
+  app.get("/api/builder/verification-evidence", isAuthenticated, async (req: any, res) => {
+    try {
+      const builder = await (storage as any).getBuilderByUserId(String(req.userId));
+      if (!builder) return res.status(404).json({ message: "Builder profile not found." });
+      const { rows } = await pool.query(
+        `SELECT id, evidence_type, label, status, created_at, reviewed_at
+         FROM builder_verification_evidence
+         WHERE builder_id = $1 ORDER BY created_at DESC`,
+        [builder.id]
+      );
+      res.json(rows.map(toCamel));
+    } catch (error) {
+      console.error("Error loading verification evidence:", error);
+      res.status(500).json({ message: "Could not load verification evidence." });
+    }
+  });
+
+  app.post("/api/builder/verification-evidence", isAuthenticated, verificationEvidenceUpload.single("evidence"), async (req: any, res) => {
+    try {
+      const builder = await (storage as any).getBuilderByUserId(String(req.userId));
+      if (!builder) return res.status(403).json({ message: "A builder profile is required." });
+      const evidenceType = String(req.body?.evidenceType ?? "");
+      const label = String(req.body?.label ?? "").trim();
+      if (!["insurance", "license"].includes(evidenceType)) {
+        return res.status(400).json({ message: "Choose insurance or license evidence." });
+      }
+      if (label.length < 2 || label.length > 255) {
+        return res.status(400).json({ message: "Give this evidence a short label (2–255 characters)." });
+      }
+      if (!req.file) return res.status(400).json({ message: "Attach a PDF or image of the evidence." });
+      const detected = detectedEvidenceFileType(req.file.path);
+      if (!detected) {
+        fs.unlinkSync(req.file.path);
+        return res.status(400).json({ message: "The file content must be a real PDF, JPEG, PNG, or WebP image." });
+      }
+      const safeFilename = `${path.basename(req.file.filename, ".upload")}.${detected.extension}`;
+      const safePath = path.join(path.dirname(req.file.path), safeFilename);
+      fs.renameSync(req.file.path, safePath);
+
+      const fileUrl = path.posix.join("verification-evidence", safeFilename);
+      const { rows } = await pool.query(
+        `INSERT INTO builder_verification_evidence
+          (builder_id, submitted_by, evidence_type, label, file_url, status)
+         VALUES ($1, $2, $3, $4, $5, 'in_review')
+         RETURNING id, evidence_type, label, status, created_at`,
+        [builder.id, String(req.userId), evidenceType, label, fileUrl]
+      );
+      await pool.query(
+        `INSERT INTO admin_tasks (task_type, title, description, priority, status, user_id, builder_id, metadata)
+         VALUES ('verification_evidence', $1, $2, 'high', 'pending', $3, $4, $5)`,
+        [
+          `Review ${evidenceType} evidence: ${builder.businessName}`,
+          "Review the submitted evidence and update the builder's public verification state only after checking it.",
+          String(req.userId),
+          builder.id,
+          JSON.stringify({ evidenceId: rows[0].id, evidenceType }),
+        ]
+      );
+      res.status(201).json(toCamel(rows[0]));
+    } catch (error) {
+      console.error("Error submitting verification evidence:", error);
+      res.status(500).json({ message: "Could not submit verification evidence." });
+    }
+  });
+
   // Serve uploaded files
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
@@ -4549,7 +4698,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Builder Dashboard Routes
   app.get('/api/builder-profile', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4565,7 +4715,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/builder-queue', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4576,14 +4727,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const builderOrders = await storage.getOrdersForBuilder(builder.id);
       const queueItems = builderOrders
         .filter(order => ['accepted', 'in_progress'].includes(order.status))
-        .map((order, index) => ({
-          ...order,
-          position: index + 1,
-          estimatedHours: order.estimatedHours || 40,
-          estimatedStartDate: order.estimatedStartDate || new Date().toISOString(),
-          estimatedCompletionDate: order.estimatedCompletionDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-          progressPercentage: order.progressPercentage || 0,
-        }));
+        .map((order, index) => {
+          // Queue scheduling fields live on the builder queue, not the order
+          // row itself; read them defensively with sensible fallbacks.
+          const queued = order as typeof order & {
+            estimatedHours?: number;
+            estimatedStartDate?: string;
+            estimatedCompletionDate?: string;
+            progressPercentage?: number;
+          };
+          return {
+            ...order,
+            position: index + 1,
+            estimatedHours: queued.estimatedHours || 40,
+            estimatedStartDate: queued.estimatedStartDate || new Date().toISOString(),
+            estimatedCompletionDate: queued.estimatedCompletionDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+            progressPercentage: queued.progressPercentage || 0,
+          };
+        });
       
       res.json(queueItems);
     } catch (error) {
@@ -4594,7 +4755,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/pending-orders', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4613,7 +4775,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/builder-orders', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
       const builder = await storage.getBuilderByUserId(userId);
       
       if (!builder) {
@@ -4658,7 +4821,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/update-order-progress', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
       const { orderId, progress, milestone } = req.body;
       
       const builder = await storage.getBuilderByUserId(userId);
@@ -4720,7 +4884,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/admin/applications/:id/approve', isAuthenticated, async (req, res) => {
     try {
       const applicationId = parseInt(req.params.id);
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
       
       const approvedApplication = await storage.approveApplication(applicationId, userId);
       
@@ -4738,7 +4903,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/admin/applications/:id/reject', isAuthenticated, async (req, res) => {
     try {
       const applicationId = parseInt(req.params.id);
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
       const { notes } = req.body;
       
       const rejectedApplication = await storage.rejectApplication(applicationId, userId, notes);
@@ -4969,66 +5135,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Marketplace API Routes
-  
-  // Create marketplace listing
-  app.post('/api/marketplace/listings', isAuthenticated, async (req, res) => {
-    try {
-      const userId = req.user?.claims?.sub;
-      const user = await storage.getUser(parseInt(userId));
-      
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-
-      const listingData = {
-        ...req.body,
-        sellerId: user.id,
-      };
-
-      const listing = await storage.createMarketplaceListing(listingData);
-      res.status(201).json(listing);
-    } catch (error) {
-      console.error('Error creating marketplace listing:', error);
-      res.status(500).json({ message: 'Failed to create listing' });
-    }
-  });
-
-  // Get marketplace listings with filters
-  app.get('/api/marketplace/listings', async (req, res) => {
-    try {
-      const { zipCode, radius, category, minPrice, maxPrice, search } = req.query;
-      const listings = await storage.getMarketplaceListings(
-        zipCode as string,
-        radius ? parseInt(radius as string) : undefined,
-        category as string
-      );
-      res.json(listings);
-    } catch (error) {
-      console.error('Error fetching marketplace listings:', error);
-      res.status(500).json({ message: 'Failed to fetch listings' });
-    }
-  });
-
-  // Get single marketplace listing
-  app.get('/api/marketplace/listings/:id', async (req, res) => {
-    try {
-      const listing = await storage.getMarketplaceListing(parseInt(req.params.id));
-      if (!listing) {
-        return res.status(404).json({ message: 'Listing not found' });
-      }
-      res.json(listing);
-    } catch (error) {
-      console.error('Error fetching marketplace listing:', error);
-      res.status(500).json({ message: 'Failed to fetch listing' });
-    }
-  });
-
   // Create marketplace inquiry (question or offer)
   app.post('/api/marketplace/inquiries', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
-      const user = await storage.getUser(parseInt(userId));
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ message: 'Unauthorized' });
+      const user = await storage.getUser(userId);
       
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
@@ -5056,14 +5168,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get completed orders for listing creation
   app.get('/api/orders/completed', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
-      const user = await storage.getUser(parseInt(userId));
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ message: 'Unauthorized' });
+      const user = await storage.getUser(userId);
       
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
 
-      const orders = await storage.getOrders(user.id.toString());
+      const orders = await storage.getOrdersByUser(user.id.toString());
       const completedOrders = orders.filter(order => order.status === 'completed');
       res.json(completedOrders);
     } catch (error) {
@@ -5075,8 +5188,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user's marketplace listings
   app.get('/api/marketplace/my-listings', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
-      const user = await storage.getUser(parseInt(userId));
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ message: 'Unauthorized' });
+      const user = await storage.getUser(userId);
       
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
@@ -5095,19 +5209,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertBuilderNotificationSchema.parse({
         ...req.body,
-        userId: req.user.claims.sub
+        userId: req.userId,
       });
       
-      // First check if builders are actually available in the area
-      const availability = await storage.checkBuilderAvailability(
-        validatedData.zipCode, 
-        validatedData.radius || 25
-      );
+      // First check if builders are actually available in the area. The
+      // area filters come from the raw request body (they are not part of the
+      // notification insert schema).
+      const zipCode: string = req.body.zipCode ?? "";
+      const radius: number = Number(req.body.radius) || 25;
+      const availability = await storage.checkBuilderAvailability(zipCode, radius);
       
-      if (availability.hasBuilders) {
+      if (availability.length > 0) {
         return res.status(400).json({ 
           message: "Builders are available in this area",
-          builderCount: availability.builderCount
+          builderCount: availability.length
         });
       }
       
@@ -5251,10 +5366,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/points-rewards", isAuthenticated, async (req: any, res) => {
     try {
       const { category, isSpecialEvent } = req.query;
-      const rewards = await storage.getPointsRewards(
-        category as string,
-        isSpecialEvent === 'true' ? true : isSpecialEvent === 'false' ? false : undefined
-      );
+      const rewards = await storage.getPointsRewards({
+        category: category as string | undefined,
+        isSpecialEvent: isSpecialEvent === 'true' ? true : isSpecialEvent === 'false' ? false : undefined,
+      });
       
       res.json(rewards);
     } catch (error: any) {
@@ -5282,7 +5397,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Points summary or reward not found" });
       }
 
-      const availablePoints = parseFloat(summary.availablePoints);
+      const availablePoints = parseFloat(summary.availablePoints ?? "0");
       const rewardCost = parseFloat(reward.pointsCost);
 
       if (availablePoints < rewardCost) {
@@ -5293,17 +5408,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Check tier requirement
-      if (reward.tierRequirement && summary.currentTier) {
+      // Check tier requirement. tierRequirement is not a persisted reward
+      // column; read it as an optional extra so the guard stays type-safe.
+      const tierRequirement = (reward as typeof reward & { tierRequirement?: string }).tierRequirement;
+      if (tierRequirement && summary.currentTier) {
         const tierOrder = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
         const builderTierIndex = tierOrder.indexOf(summary.currentTier);
-        const requiredTierIndex = tierOrder.indexOf(reward.tierRequirement);
+        const requiredTierIndex = tierOrder.indexOf(tierRequirement);
         
         if (builderTierIndex < requiredTierIndex) {
           return res.status(400).json({ 
-            message: `${reward.tierRequirement} tier required`,
+            message: `${tierRequirement} tier required`,
             currentTier: summary.currentTier,
-            requiredTier: reward.tierRequirement
+            requiredTier: tierRequirement
           });
         }
       }
@@ -5355,7 +5472,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Add user's vote status to each vote
       const votesWithStatus = await Promise.all(
         votes.map(async (vote) => {
-          const response = await storage.getBuilderVoteResponse(vote.voteId, builder.id);
+          const response = await storage.getBuilderVoteResponse(vote.id, builder.id);
           return {
             ...vote,
             hasVoted: !!response,
@@ -5394,7 +5511,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Points summary not found" });
       }
 
-      const votingPower = parseFloat(summary.votingPower);
+      const votingPower = parseFloat(summary.votingPower ?? "0");
       if (votingPower <= 0) {
         return res.status(400).json({ message: "Insufficient voting power" });
       }
@@ -5636,7 +5753,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const builderId = req.query.builderId ? parseInt(req.query.builderId as string) : undefined;
-      const assignments = await storage.getBuilderVestingAssignments(builderId);
+      // getBuilderVestingAssignments requires a specific builder; without a
+      // builderId filter there is nothing to scope the query to.
+      const assignments = builderId === undefined
+        ? []
+        : await storage.getBuilderVestingAssignments(builderId);
       res.json(assignments);
     } catch (error) {
       console.error("Error fetching vesting assignments:", error);
@@ -6042,10 +6163,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Add inventory item
   app.post("/api/supplier/inventory", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: "Unauthorized" });
       const user = await storage.getUser(userId);
-      const builder = await storage.getBuilderByUserId(user?.id);
-      const supplier = await storage.getSupplierByBuilderId(builder?.id);
+      const builder = user?.id !== undefined ? await storage.getBuilderByUserId(user.id) : undefined;
+      const supplier = builder?.id !== undefined ? await storage.getSupplierByBuilderId(builder.id) : undefined;
       
       if (!supplier) {
         return res.status(403).json({ error: "Not authorized as supplier" });
@@ -6071,12 +6193,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/supplier/inventory/:itemId", isAuthenticated, async (req: any, res) => {
     try {
       const { itemId } = req.params;
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: "Unauthorized" });
       
       // Verify ownership
       const user = await storage.getUser(userId);
-      const builder = await storage.getBuilderByUserId(user?.id);
-      const supplier = await storage.getSupplierByBuilderId(builder?.id);
+      const builder = user?.id !== undefined ? await storage.getBuilderByUserId(user.id) : undefined;
+      const supplier = builder?.id !== undefined ? await storage.getSupplierByBuilderId(builder.id) : undefined;
       
       if (!supplier) {
         return res.status(403).json({ error: "Not authorized as supplier" });
@@ -6098,12 +6221,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/supplier/inventory/:itemId", isAuthenticated, async (req: any, res) => {
     try {
       const { itemId } = req.params;
-      const userId = req.user?.claims?.sub;
+      const userId = req.userId;
+      if (userId === undefined) return res.status(401).json({ error: "Unauthorized" });
       
       // Verify ownership
       const user = await storage.getUser(userId);
-      const builder = await storage.getBuilderByUserId(user?.id);
-      const supplier = await storage.getSupplierByBuilderId(builder?.id);
+      const builder = user?.id !== undefined ? await storage.getBuilderByUserId(user.id) : undefined;
+      const supplier = builder?.id !== undefined ? await storage.getSupplierByBuilderId(builder.id) : undefined;
       
       if (!supplier) {
         return res.status(403).json({ error: "Not authorized as supplier" });
@@ -6190,7 +6314,7 @@ Business: ${b.businessName}
 Location: ${b.location}
 Specialties: ${b.specialties}
 Rating: ${b.rating}/5 (${b.reviewCount} reviews)
-Experience: ${b.experienceYears} years
+Experience: ${b.yearsExperience} years
 `).join('\n')}
 
 For each builder, provide a match score (0-100) and 2-3 specific reasons why they match or don't match. Focus on:
@@ -6226,8 +6350,15 @@ Only include builders with scores above 60.`;
       
       // Enhance the results with full builder data
       const enhancedMatches = aiResult.matches?.map((match: any) => {
-        const builder = allBuilders.find(b => b.id === match.builderId);
-        if (!builder) return null;
+        const found = allBuilders.find(b => b.id === match.builderId);
+        if (!found) return null;
+
+        // responseTime / certifications are presentation-only extras that are
+        // not part of the persisted builder row.
+        const builder = found as typeof found & {
+          responseTime?: string;
+          certifications?: string[];
+        };
 
         return {
           ...builder,
@@ -6330,8 +6461,11 @@ Only include items with similarity scores above 50. Sort by similarity descendin
       
       // Enhance results with full portfolio item data
       const enhancedResults = aiResult.results?.map((match: any) => {
-        const item = portfolioItems.find(p => p.id === match.portfolioId);
-        if (!item) return null;
+        const found = portfolioItems.find(p => p.id === match.portfolioId);
+        if (!found) return null;
+
+        // style is a presentation-only extra not stored on portfolio_items.
+        const item = found as typeof found & { style?: string };
 
         return {
           id: item.id,

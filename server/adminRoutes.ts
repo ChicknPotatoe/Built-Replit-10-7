@@ -1,5 +1,6 @@
 import { Express, Request, Response } from "express";
 import { z } from "zod";
+import path from "path";
 import { pool } from "./db";
 import {
   AdminAuthService,
@@ -367,6 +368,170 @@ export function setupAdminRoutes(app: Express) {
     } catch (error) {
       console.error("Create task error:", error);
       res.status(500).json({ error: "Failed to create task" });
+    }
+  });
+
+  // ── Trust evidence review ─────────────────────────────────────────────────
+  app.get("/api/admin/verification-evidence", requireAdminAuth, async (_req: Request, res: Response) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT e.id, e.evidence_type AS "evidenceType", e.label,
+                e.status, e.admin_notes AS "adminNotes", e.created_at AS "createdAt",
+                e.reviewed_at AS "reviewedAt", b.id AS "builderId",
+                b.business_name AS "businessName"
+         FROM builder_verification_evidence e
+         JOIN builders b ON b.id = e.builder_id
+         ORDER BY CASE WHEN e.status = 'in_review' THEN 0 ELSE 1 END, e.created_at ASC`
+      );
+      res.json(rows.map((row: any) => ({
+        ...row,
+        fileUrl: `/api/admin/verification-evidence/${row.id}/file`,
+      })));
+    } catch (error) {
+      console.error("Error loading verification evidence queue:", error);
+      res.status(500).json({ error: "Could not load the evidence queue" });
+    }
+  });
+
+  app.get("/api/admin/verification-evidence/:id/file", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const evidenceId = Number(req.params.id);
+      if (!Number.isInteger(evidenceId)) return res.status(400).json({ error: "Invalid evidence id" });
+      const { rows } = await pool.query(
+        `SELECT file_url, label FROM builder_verification_evidence WHERE id = $1 LIMIT 1`,
+        [evidenceId]
+      );
+      const evidence = rows[0];
+      if (!evidence?.file_url || typeof evidence.file_url !== "string") {
+        return res.status(404).json({ error: "Evidence file not found" });
+      }
+      const privateRoot = path.resolve(process.cwd(), "private-uploads");
+      const filePath = path.resolve(privateRoot, evidence.file_url);
+      if (!filePath.startsWith(`${privateRoot}${path.sep}`)) {
+        return res.status(400).json({ error: "Invalid evidence file" });
+      }
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.download(filePath, `verification-evidence-${evidenceId}${path.extname(filePath)}`, (error) => {
+        if (error && !res.headersSent) res.status((error as any).statusCode || 404).json({ error: "Evidence file not found" });
+      });
+    } catch (error) {
+      console.error("Error serving private evidence file:", error);
+      res.status(500).json({ error: "Could not load evidence file" });
+    }
+  });
+
+  app.patch("/api/admin/verification-evidence/:id", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const evidenceId = Number(req.params.id);
+      const status = String(req.body?.status ?? "");
+      const adminNotes = typeof req.body?.adminNotes === "string" ? req.body.adminNotes.trim().slice(0, 4000) : null;
+      const publicLabel = typeof req.body?.publicLabel === "string" ? req.body.publicLabel.trim().slice(0, 255) : null;
+      if (!Number.isInteger(evidenceId) || !["reviewed", "not_approved", "in_review"].includes(status)) {
+        return res.status(400).json({ error: "Use a valid evidence status." });
+      }
+      const { rows } = await pool.query(
+        `UPDATE builder_verification_evidence
+         SET status = $1, admin_notes = $2, reviewed_at = NOW(), reviewed_by = $3, updated_at = NOW()
+         WHERE id = $4
+         RETURNING builder_id, evidence_type, label`,
+        [status, adminNotes || null, String(req.adminUser!.id), evidenceId]
+      );
+      const evidence = rows[0];
+      if (!evidence) return res.status(404).json({ error: "Evidence not found" });
+
+      const statusColumn = evidence.evidence_type === "insurance"
+        ? "verification_insurance_status"
+        : "verification_license_status";
+      const labelColumn = evidence.evidence_type === "insurance"
+        ? "verification_insurance_label"
+        : "verification_license_label";
+      await pool.query(
+        `UPDATE builders SET ${statusColumn} = $1, ${labelColumn} = $2, verification_reviewed_at = NOW(),
+           verification_reviewed_by = $3, updated_at = NOW() WHERE id = $4`,
+        [status, status === "reviewed" ? (publicLabel || evidence.label) : null, String(req.adminUser!.id), evidence.builder_id]
+      );
+      await pool.query(
+        `UPDATE admin_tasks SET status = $1, assigned_to = $2, updated_at = NOW()
+         WHERE task_type = 'verification_evidence' AND metadata->>'evidenceId' = $3`,
+        [status === "in_review" ? "in_progress" : "completed", req.adminUser!.id, String(evidenceId)]
+      );
+      await AdminAuthService.logActivity(
+        req.adminUser!.id, "review_verification_evidence", "builder_verification_evidence",
+        String(evidenceId), { status, evidenceType: evidence.evidence_type }, req
+      );
+      res.json({ ok: true, status });
+    } catch (error) {
+      console.error("Error reviewing verification evidence:", error);
+      res.status(500).json({ error: "Could not update verification evidence" });
+    }
+  });
+
+  // ── Human-led order concern workflow ──────────────────────────────────────
+  app.get("/api/admin/order-disputes", requireAdminAuth, async (_req: Request, res: Response) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT d.id, d.order_id AS "orderId", d.reason, d.details, d.status,
+                d.admin_notes AS "adminNotes", d.created_at AS "createdAt",
+                d.reviewed_at AS "reviewedAt", o.title AS "orderTitle",
+                b.business_name AS "builderName"
+         FROM order_disputes d
+         JOIN orders o ON o.id = d.order_id
+         LEFT JOIN builders b ON b.id = o.builder_id
+         ORDER BY CASE WHEN d.status IN ('open', 'in_review', 'reopened') THEN 0 ELSE 1 END, d.created_at ASC`
+      );
+      res.json(rows);
+    } catch (error) {
+      console.error("Error loading order concern queue:", error);
+      res.status(500).json({ error: "Could not load order concerns" });
+    }
+  });
+
+  app.patch("/api/admin/order-disputes/:id", requireAdminAuth, async (req: Request, res: Response) => {
+    try {
+      const disputeId = Number(req.params.id);
+      const status = String(req.body?.status ?? "");
+      const adminNotes = typeof req.body?.adminNotes === "string" ? req.body.adminNotes.trim().slice(0, 4000) : null;
+      const publicNote = typeof req.body?.publicNote === "string" ? req.body.publicNote.trim().slice(0, 1000) : "";
+      if (!Number.isInteger(disputeId) || !["open", "in_review", "resolved", "reopened"].includes(status)) {
+        return res.status(400).json({ error: "Use a valid concern status." });
+      }
+      const { rows } = await pool.query(
+        `UPDATE order_disputes
+         SET status = $1, admin_notes = $2, reviewed_at = NOW(), reviewed_by = $3, updated_at = NOW()
+         WHERE id = $4
+         RETURNING order_id, reporter_id, reason`,
+        [status, adminNotes || null, String(req.adminUser!.id), disputeId]
+      );
+      const dispute = rows[0];
+      if (!dispute) return res.status(404).json({ error: "Order concern not found" });
+      const note = publicNote || (
+        status === "resolved"
+          ? "A support team member completed their review. Check your order messages for any next steps."
+          : "A support team member updated the review status of your concern."
+      );
+      await pool.query(
+        `INSERT INTO order_dispute_events (dispute_id, actor_type, actor_id, event_type, note)
+         VALUES ($1, 'admin', $2, $3, $4)`,
+        [disputeId, String(req.adminUser!.id), status, note]
+      );
+      await pool.query(
+        `INSERT INTO buyer_notifications (user_id, order_id, title, message)
+         VALUES ($1, $2, 'Order concern update', $3)`,
+        [dispute.reporter_id, dispute.order_id, note]
+      );
+      await pool.query(
+        `UPDATE admin_tasks SET status = $1, assigned_to = $2, updated_at = NOW()
+         WHERE task_type = 'order_dispute' AND metadata->>'disputeId' = $3`,
+        [status === "resolved" ? "completed" : "in_progress", req.adminUser!.id, String(disputeId)]
+      );
+      await AdminAuthService.logActivity(
+        req.adminUser!.id, "update_order_dispute", "order_dispute", String(disputeId),
+        { status, hasPublicNote: Boolean(publicNote) }, req
+      );
+      res.json({ ok: true, status });
+    } catch (error) {
+      console.error("Error updating order concern:", error);
+      res.status(500).json({ error: "Could not update order concern" });
     }
   });
 
@@ -1386,7 +1551,7 @@ export function setupAdminRoutes(app: Express) {
       const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
       // ── Tool: validate_url ──
-      async function validateUrl(url: string): Promise<{ live: boolean; httpStatus: number; finalUrl: string; error?: string }> {
+      const validateUrl = async (url: string): Promise<{ live: boolean; httpStatus: number; finalUrl: string; error?: string }> => {
         try {
           const ctrl = new AbortController();
           const t = setTimeout(() => ctrl.abort(), 8000);
@@ -1399,10 +1564,10 @@ export function setupAdminRoutes(app: Express) {
         } catch (e: any) {
           return { live: false, httpStatus: 0, finalUrl: url, error: e.message };
         }
-      }
+      };
 
       // ── Tool: scrape_url ──
-      async function scrapeUrl(url: string): Promise<{ success: boolean; content?: string; finalUrl?: string; instagramActivity?: any; error?: string }> {
+      const scrapeUrl = async (url: string): Promise<{ success: boolean; content?: string; finalUrl?: string; instagramActivity?: any; error?: string }> => {
         try {
           const ctrl = new AbortController();
           const t = setTimeout(() => ctrl.abort(), 12000);
@@ -1444,10 +1609,10 @@ export function setupAdminRoutes(app: Express) {
         } catch (e: any) {
           return { success: false, error: e.message };
         }
-      }
+      };
 
       // ── Tool: search_web (DuckDuckGo) ──
-      async function searchWeb(query: string): Promise<{ results: { title: string; url: string }[]; error?: string }> {
+      const searchWeb = async (query: string): Promise<{ results: { title: string; url: string }[]; error?: string }> => {
         try {
           const ctrl = new AbortController();
           const t = setTimeout(() => ctrl.abort(), 10000);
@@ -1475,7 +1640,7 @@ export function setupAdminRoutes(app: Express) {
         } catch (e: any) {
           return { results: [], error: e.message };
         }
-      }
+      };
 
       // ── Tool schema ──
       const tools: any[] = [

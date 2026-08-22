@@ -41,18 +41,18 @@ export function SupplierInventoryManager({ supplierId }: SupplierInventoryManage
   const [editingItem, setEditingItem] = useState<any>(null);
 
   // Get inventory for this supplier
-  const { data: inventory = [], isLoading: inventoryLoading, refetch: refetchInventory } = useQuery({
+  const { data: inventory = [], isLoading: inventoryLoading, refetch: refetchInventory } = useQuery<any[]>({
     queryKey: ["/api/supplier/inventory", supplierId],
     enabled: !!supplierId,
   });
 
   // Get available materials
-  const { data: materials = [] } = useQuery({
+  const { data: materials = [] } = useQuery<any[]>({
     queryKey: ["/api/materials"],
   });
 
   // Get material categories
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [] } = useQuery<any[]>({
     queryKey: ["/api/material-categories"],
   });
 

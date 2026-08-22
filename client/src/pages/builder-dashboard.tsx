@@ -121,10 +121,40 @@ export default function BuilderDashboard() {
   // Production minutes state (per-order)
   const [prodMinOrderId,    setProdMinOrderId]    = useState<string | null>(null);
   const [prodMinutes,       setProdMinutes]       = useState("");
+  const [evidenceType, setEvidenceType] = useState<"insurance" | "license">("insurance");
+  const [evidenceLabel, setEvidenceLabel] = useState("");
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
 
   // Get builder profile
-  const { data: builder } = useQuery({
+  const { data: builder } = useQuery<any>({
     queryKey: ["/api/builder-profile"],
+  });
+
+  const { data: verificationEvidence = [] } = useQuery<any[]>({
+    queryKey: ["/api/builder/verification-evidence"],
+  });
+
+  const submitEvidenceMutation = useMutation({
+    mutationFn: async () => {
+      if (!evidenceFile) throw new Error("Choose a PDF or image first.");
+      const form = new FormData();
+      form.append("evidenceType", evidenceType);
+      form.append("label", evidenceLabel);
+      form.append("evidence", evidenceFile);
+      const response = await fetch("/api/builder/verification-evidence", { method: "POST", body: form });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || "Could not submit evidence.");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Evidence submitted", description: "A team member will review it before anything is shown publicly." });
+      setEvidenceLabel("");
+      setEvidenceFile(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/verification-evidence"] });
+    },
+    onError: (error: any) => toast({ title: "Could not submit evidence", description: error.message, variant: "destructive" }),
   });
 
   // Instagram posts for this builder
@@ -157,17 +187,17 @@ export default function BuilderDashboard() {
   });
 
   // Get builder queue
-  const { data: queue, isLoading: queueLoading } = useQuery({
+  const { data: queue = [], isLoading: queueLoading } = useQuery<any[]>({
     queryKey: ["/api/builder-queue"],
   });
 
   // Get pending orders (available for bidding)
-  const { data: pendingOrders, isLoading: ordersLoading } = useQuery({
+  const { data: pendingOrders = [], isLoading: ordersLoading } = useQuery<any[]>({
     queryKey: ["/api/pending-orders"],
   });
 
   // Get builder's accepted orders
-  const { data: builderOrders } = useQuery({
+  const { data: builderOrders = [] } = useQuery<any[]>({
     queryKey: ["/api/builder-orders"],
   });
 
@@ -353,6 +383,44 @@ export default function BuilderDashboard() {
 
         {/* Profile Trust Score */}
         <BuilderTrustScore />
+
+        <Card className="mt-6 border-sky-200 bg-sky-50/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <FileText className="h-5 w-5 text-sky-700" />
+              Insurance & licence evidence
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Submit a PDF or image for private review. It is not public until the Built team verifies it.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-[160px_1fr_1fr_auto]">
+              <Select value={evidenceType} onValueChange={(value: "insurance" | "license") => setEvidenceType(value)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="insurance">Insurance</SelectItem>
+                  <SelectItem value="license">Licence</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input value={evidenceLabel} onChange={(event) => setEvidenceLabel(event.target.value)} placeholder="e.g. General liability 2026" />
+              <Input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(event) => setEvidenceFile(event.target.files?.[0] ?? null)} />
+              <Button onClick={() => submitEvidenceMutation.mutate()} disabled={!evidenceFile || evidenceLabel.trim().length < 2 || submitEvidenceMutation.isPending}>
+                {submitEvidenceMutation.isPending ? "Submitting…" : "Submit"}
+              </Button>
+            </div>
+            {verificationEvidence.length > 0 && (
+              <div className="space-y-2">
+                {verificationEvidence.slice(0, 4).map((evidence) => (
+                  <div key={evidence.id} className="flex items-center justify-between rounded-md border bg-white px-3 py-2 text-sm">
+                    <span><strong className="capitalize">{evidence.evidenceType}</strong> · {evidence.label}</span>
+                    <Badge variant={evidence.status === "reviewed" ? "default" : "secondary"}>{String(evidence.status).replace(/_/g, " ")}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Welcome Section */}
         <div className="mb-8">

@@ -9,30 +9,68 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { CheckCircle, XCircle, User, Building, Phone, Mail, MapPin, Calendar, DollarSign, Star, Clock, Eye } from "lucide-react";
 import { getQueryFn, queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { BuilderApplication, ApplicationPortfolio, ApplicationReferral } from "@shared/schema";
+
+// The admin verification API returns application records in a UI-oriented shape
+// that differs from the raw DB schema (e.g. customer-facing referral fields and
+// an aggregated additionalInfo). These view types describe what this page reads.
+interface ApplicationPortfolioView {
+  id: number;
+  title: string;
+  description?: string | null;
+  imageUrl: string;
+  category?: string | null;
+  approximatePrice?: string | number | null;
+  timeToComplete?: string | null;
+}
+
+interface ApplicationReferralView {
+  id: number;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string | null;
+  projectDescription: string;
+  customerRating?: number | null;
+  customerTestimonial?: string | null;
+  verified?: boolean | null;
+}
+
+interface BuilderApplication {
+  id: number;
+  businessName: string;
+  status: string;
+  location: string;
+  zipCode: string;
+  businessPhone: string;
+  websiteUrl?: string | null;
+  hourlyRate?: string | number | null;
+  bio: string;
+  specialties?: string[] | null;
+  additionalInfo?: string | null;
+  createdAt: string;
+}
 
 type ApplicationWithDetails = BuilderApplication & {
-  portfolioItems: ApplicationPortfolio[];
-  referrals: ApplicationReferral[];
+  portfolioItems: ApplicationPortfolioView[];
+  referrals: ApplicationReferralView[];
 };
 
 function BuilderVerificationAdmin() {
-  const [selectedApplication, setSelectedApplication] = useState<ApplicationWithDetails | null>(null);
+  const [selectedApplication, setSelectedApplication] = useState<BuilderApplication | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [selectedTab, setSelectedTab] = useState("pending");
   const { toast } = useToast();
 
   // Fetch applications by status
-  const { data: applications = [], isLoading } = useQuery({
+  const { data: applications = [], isLoading } = useQuery<BuilderApplication[]>({
     queryKey: ["/api/admin/builder-verification", selectedTab],
-    queryFn: getQueryFn()
+    queryFn: getQueryFn<BuilderApplication[]>({ on401: "throw" })
   });
 
   // Fetch detailed application data
-  const { data: applicationDetails } = useQuery({
+  const { data: applicationDetails } = useQuery<ApplicationWithDetails>({
     queryKey: ["/api/admin/builder-verification", selectedApplication?.id],
-    queryFn: getQueryFn(),
+    queryFn: getQueryFn<ApplicationWithDetails>({ on401: "throw" }),
     enabled: !!selectedApplication?.id
   });
 
@@ -485,7 +523,7 @@ function BuilderVerificationAdmin() {
                                     verified: true,
                                     verificationNotes: "Verified via admin review"
                                   })}
-                                  disabled={referral.verified}
+                                  disabled={referral.verified ?? undefined}
                                   data-testid={`button-verify-referral-${referral.id}`}
                                 >
                                   <CheckCircle className="h-4 w-4" />

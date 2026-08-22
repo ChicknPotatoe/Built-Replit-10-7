@@ -104,7 +104,7 @@ export default function Profile() {
               <div className="flex items-center gap-6">
                 <div className="relative">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src={user?.profileImageUrl} alt={user?.firstName || ""} />
+                    <AvatarImage src={user?.profileImageUrl ?? undefined} alt={user?.firstName || ""} />
                     <AvatarFallback className="text-2xl">
                       {user?.firstName?.[0]}{user?.lastName?.[0]}
                     </AvatarFallback>

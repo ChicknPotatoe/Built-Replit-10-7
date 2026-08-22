@@ -10,7 +10,19 @@ import connectPg from "connect-pg-simple";
 
 declare global {
   namespace Express {
-    interface User extends SelectUser {}
+    interface User extends SelectUser {
+      // Legacy Replit Auth / OIDC identity claims. Present on requests that
+      // authenticate via the OIDC session rather than the local strategy.
+      claims?: {
+        sub?: string;
+        email?: string;
+        [key: string]: unknown;
+      };
+    }
+    interface Request {
+      // Numeric users.id attached by isAuthenticated for authenticated requests.
+      userId?: number;
+    }
   }
 }
 
@@ -59,7 +71,7 @@ export function setupCustomAuth(app: Express) {
     new LocalStrategy({ usernameField: "email" }, async (email, password, done) => {
       try {
         const user = await storage.getUserByEmail(email);
-        if (!user || !(await comparePasswords(password, user.password))) {
+        if (!user || !user.password || !(await comparePasswords(password, user.password))) {
           return done(null, false, { message: "Invalid email or password" });
         }
         return done(null, user);

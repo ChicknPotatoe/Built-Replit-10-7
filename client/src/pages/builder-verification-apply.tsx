@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { CheckCircle, XCircle, Plus, User, Building, Phone, Mail, MapPin, Calendar, DollarSign, Upload, Image as ImageIcon, Trash2, AlertCircle } from "lucide-react";
 import { getQueryFn, queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/useAuth";
 import { Redirect } from "wouter";
 
 // Form validation schemas
@@ -91,9 +91,9 @@ function BuilderVerificationApply() {
   const { user } = useAuth();
 
   // Check if user already has an application
-  const { data: applicationStatus } = useQuery({
+  const { data: applicationStatus } = useQuery<{ hasApplication?: boolean }>({
     queryKey: ["/api/builder-verification/status"],
-    queryFn: getQueryFn(),
+    queryFn: getQueryFn({ on401: "returnNull" }),
     enabled: !!user
   });
 

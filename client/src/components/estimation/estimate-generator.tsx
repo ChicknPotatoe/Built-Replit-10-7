@@ -30,6 +30,13 @@ interface EstimateGeneratorProps {
   onEstimateGenerated?: (estimateId: number) => void;
 }
 
+interface RateCard {
+  baseHourlyRate: number;
+  complexityMultipliers?: Record<string, number>;
+  designFee?: number;
+  bookingDepositPercent?: number;
+}
+
 interface GeneratedEstimate {
   id: number;
   projectTitle: string;
@@ -70,7 +77,7 @@ export function EstimateGenerator({ onEstimateGenerated }: EstimateGeneratorProp
   const queryClient = useQueryClient();
 
   // Get builder's rate card
-  const { data: rateCard } = useQuery({
+  const { data: rateCard } = useQuery<RateCard>({
     queryKey: ['/api/builder/rate-card'],
   });
 

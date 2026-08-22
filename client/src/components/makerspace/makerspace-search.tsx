@@ -87,12 +87,12 @@ export function MakerspaceSearch({
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: makerspaces = [], isLoading } = useQuery({
+  const { data: makerspaces = [], isLoading } = useQuery<Makerspace[]>({
     queryKey: ['/api/makerspaces/search', searchFilters],
     enabled: true
   });
 
-  const { data: builderMemberships = [] } = useQuery({
+  const { data: builderMemberships = [] } = useQuery<any[]>({
     queryKey: ['/api/builder/makerspaces'],
     enabled: builderView
   });

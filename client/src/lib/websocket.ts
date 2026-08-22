@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 
 interface WebSocketMessage {
   type: 'message' | 'notification' | 'order_update' | 'location_update' | 'collaboration_update' | 'typing' | 'heartbeat';
+  action?: string;
   data: any;
   targetUserId?: string;
   orderId?: string;
@@ -58,8 +59,8 @@ export function useWebSocket(options: WebSocketHookOptions = {}) {
         reconnectCountRef.current = 0;
 
         // Authenticate immediately after connection
-        if (user?.sub) {
-          authenticate(user.sub);
+        if (user?.id != null) {
+          authenticate(String(user.id));
         }
       };
 
@@ -264,7 +265,7 @@ export function useWebSocket(options: WebSocketHookOptions = {}) {
 
   // Auto-connect when user is available
   useEffect(() => {
-    if (autoConnect && user?.sub && !isConnected) {
+    if (autoConnect && user?.id != null && !isConnected) {
       connect();
     }
 
@@ -381,7 +382,7 @@ export function useProjectCollaboration(projectId: string) {
     const removeHandler = ws.addMessageHandler('collaboration_update', (data) => {
       if (data.projectId === projectId) {
         setUpdates(prev => [...prev, data]);
-        setCollaborators(prev => new Set([...prev, data.userId]));
+        setCollaborators(prev => new Set([...Array.from(prev), data.userId]));
       }
     });
 

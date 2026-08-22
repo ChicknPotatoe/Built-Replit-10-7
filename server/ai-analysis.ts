@@ -262,7 +262,7 @@ export async function generateTradeoffAnalysis(
     alternative: bestAlternative ? bestAlternative.overallMatchScore * 0.8 : 0,
   };
 
-  const bestOption = Object.entries(scores).reduce((a, b) => scores[a[0]] > scores[b[0]] ? a : b)[0] as 'builder' | 'hub' | 'alternative';
+  const bestOption = Object.entries(scores).reduce((a, b) => scores[a[0] as keyof typeof scores] > scores[b[0] as keyof typeof scores] ? a : b)[0] as 'builder' | 'hub' | 'alternative';
   comparison.recommendation = bestOption;
 
   if (bestOption === 'builder') {

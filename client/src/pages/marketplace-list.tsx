@@ -44,7 +44,6 @@ export default function MarketplaceList() {
       category: "",
       condition: "excellent",
       zipCode: "",
-      deliveryOptions: [],
       deliveryPickup: true,
       deliveryShipping: false,
     },
@@ -56,7 +55,7 @@ export default function MarketplaceList() {
       const fetchOrder = async () => {
         try {
           const response = await apiRequest("GET", `/api/orders/${orderId}`);
-          const orderData = response;
+          const orderData: Order = await response.json();
           setOrder(orderData);
           
           // Pre-populate form with order data
@@ -67,7 +66,7 @@ export default function MarketplaceList() {
             askingPrice: Math.round(parseFloat(orderData.finalPrice || '0') * 0.7).toString(),
             category: orderData.category || "",
             condition: "excellent",
-            zipCode: orderData.zipCode || "",
+            zipCode: "",
             deliveryPickup: true,
             deliveryShipping: false,
           });
@@ -82,19 +81,17 @@ export default function MarketplaceList() {
 
   const createListingMutation = useMutation({
     mutationFn: async (data: ListingFormData) => {
-      const deliveryOptions = [];
+      const deliveryOptions: string[] = [];
       if (data.deliveryPickup) deliveryOptions.push('pickup');
       if (data.deliveryShipping) deliveryOptions.push('delivery');
-      
+
+      const { deliveryPickup, deliveryShipping, ...listingFields } = data;
       const listingData = {
-        ...data,
+        ...listingFields,
         deliveryOptions,
         originalOrderId: orderId ? parseInt(orderId) : null,
       };
-      
-      delete listingData.deliveryPickup;
-      delete listingData.deliveryShipping;
-      
+
       return apiRequest("POST", "/api/marketplace/listings", listingData);
     },
     onSuccess: () => {
@@ -260,7 +257,7 @@ export default function MarketplaceList() {
                         <FormControl>
                           <div className="relative">
                             <DollarSign className="h-4 w-4 absolute left-3 top-3 text-gray-400" />
-                            <Input className="pl-10" placeholder="3500" {...field} />
+                            <Input className="pl-10" placeholder="3500" {...field} value={field.value ?? ""} />
                           </div>
                         </FormControl>
                         <FormDescription>What you originally paid</FormDescription>

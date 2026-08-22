@@ -54,7 +54,6 @@ import BuilderFeed from "@/pages/builder-feed";
 import AdminInstagramQueue from "@/pages/admin-instagram-queue";
 import PiecesCatalog from "@/pages/pieces-catalog";
 import PieceDetail from "@/pages/piece-detail";
-import NewHome from "@/pages/new-home";
 import GetStarted from "@/pages/get-started";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
@@ -73,7 +72,7 @@ function Router() {
       <Route path="/browse-furniture">{() => <Redirect to="/browse" />}</Route>
 
       <Route path="/explore" component={Explore} />
-      <Route path="/builders" component={Builders} />
+      <Route path="/builders">{() => <Builders />}</Route>
 
       <Route path="/builder/business-tools" component={BuilderBusinessTools} />
       <Route path="/builder/profitability" component={BuilderProfitability} />
@@ -101,7 +100,7 @@ function Router() {
       <Route path="/claim-pending" component={ClaimPending} />
       <Route path="/browse-built" component={BrowseBuilt} />
 
-      <Route path="/marketplace/browse" component={() => <MarketplaceBrowse />} />
+      <Route path="/marketplace/browse">{() => <MarketplaceBrowse />}</Route>
       <Route path="/marketplace/list" component={MarketplaceList} />
       <Route path="/marketplace/create" component={CreateMarketplaceListing} />
       <Route path="/marketplace/list-item" component={MarketplaceListItem} />
@@ -117,7 +116,8 @@ function Router() {
       <Route path="/builder-feed" component={BuilderFeed} />
       <Route path="/catalog" component={PiecesCatalog} />
       <Route path="/pieces/:id" component={PieceDetail} />
-      <Route path="/new-home" component={NewHome} />
+      {/* Redirect legacy paths */}
+      <Route path="/new-home">{() => <Redirect to="/" />}</Route>
       <Route path="/get-started" component={GetStarted} />
 
       {/* Admin routes — inside the main switch but SitePasswordGuard bypasses them */}

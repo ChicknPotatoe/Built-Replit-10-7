@@ -1,14 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
 import { AnalyticsService } from './analyticsService';
 
-interface AuthenticatedRequest extends Request {
+// Use a separate type rather than extending Request to avoid user property conflict
+type AuthenticatedRequest = Omit<Request, 'user'> & {
   user?: {
     claims?: {
       sub?: string;
       email?: string;
     };
   };
-}
+};
 
 // Middleware to track user activities
 export const trackUserActivity = (eventType: string) => {
@@ -24,7 +25,7 @@ export const trackUserActivity = (eventType: string) => {
 
       await AnalyticsService.logEventFromRequest(
         eventType,
-        req,
+        req as unknown as Request,
         {
           userId,
           metadata,
@@ -86,7 +87,7 @@ export const trackActivity = (eventType: string, getMetadata?: (req: Authenticat
 
       await AnalyticsService.logEventFromRequest(
         eventType,
-        req,
+        req as unknown as Request,
         {
           userId,
           metadata,

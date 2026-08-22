@@ -22,7 +22,7 @@ interface MockUser {
   firstName: string;
   lastName: string;
   userType: string;
-  profileImageUrl?: string;
+  profileImageUrl?: string | null;
 }
 
 interface MockOrder {
@@ -167,7 +167,7 @@ export default function AdminConsole() {
   };
 
   // Fetch feature flags
-  const { data: featureFlagsData } = useQuery({
+  const { data: featureFlagsData } = useQuery<{ flags?: FeatureFlag[] }>({
     queryKey: ["/api/feature-flags"],
     enabled: isAuthenticated
   });

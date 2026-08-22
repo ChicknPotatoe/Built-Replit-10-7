@@ -24,7 +24,7 @@ class WebSocketManager {
     this.wss = new WebSocketServer({ 
       server, 
       path: '/ws',
-      verifyClient: (info) => {
+      verifyClient: (_info: any) => {
         // Basic verification - we'll authenticate after connection
         return true;
       }
@@ -45,7 +45,7 @@ class WebSocketManager {
 
       ws.on('message', async (data: Buffer) => {
         try {
-          const message: WebSocketMessage & { action?: string; auth?: { userId: string } } = JSON.parse(data.toString());
+          const message: WebSocketMessage & { action?: string } = JSON.parse(data.toString());
           await this.handleMessage(ws, message);
         } catch (error) {
           console.error('WebSocket message error:', error);
@@ -76,10 +76,13 @@ class WebSocketManager {
     });
   }
 
-  private async handleMessage(ws: AuthenticatedWebSocket, message: WebSocketMessage & { action?: string; auth?: { userId: string } }) {
+  private async handleMessage(ws: AuthenticatedWebSocket, message: WebSocketMessage & { action?: string }) {
     switch (message.action || message.type) {
       case 'authenticate':
-        await this.authenticateClient(ws, message.auth?.userId);
+        // Do not accept an identity supplied by a WebSocket message. This
+        // service has no verified session/token hand-off yet, so polling-backed
+        // notifications remain the safe delivery channel.
+        this.sendError(ws, 'Live socket authentication is unavailable; use the secure notification feed.');
         break;
       
       case 'join_order_room':
@@ -123,35 +126,6 @@ class WebSocketManager {
     }
   }
 
-  private async authenticateClient(ws: AuthenticatedWebSocket, userId?: string) {
-    if (!userId) {
-      this.sendError(ws, 'User ID required for authentication');
-      return;
-    }
-
-    try {
-      // Verify user exists in database
-      const user = await storage.getUserById(userId);
-      if (user) {
-        ws.userId = userId;
-        ws.isAuthenticated = true;
-        this.clients.set(userId, ws);
-        
-        this.sendToClient(ws, {
-          type: 'notification',
-          data: { status: 'authenticated', userId }
-        });
-
-        console.log(`User ${userId} authenticated via WebSocket`);
-      } else {
-        this.sendError(ws, 'Invalid user credentials');
-      }
-    } catch (error) {
-      console.error('Authentication error:', error);
-      this.sendError(ws, 'Authentication failed');
-    }
-  }
-
   private async joinRoom(ws: AuthenticatedWebSocket, roomId: string) {
     if (!ws.userId) return;
 
@@ -177,8 +151,8 @@ class WebSocketManager {
       const order = await storage.getOrder(message.orderId);
       if (!order) return;
 
-      const builder = await storage.getBuilderByUserId(ws.userId);
-      const hasAccess = order.buyerId === ws.userId || (builder && order.builderId === builder.id);
+      const builder = await storage.getBuilderByUserId(parseInt(ws.userId!, 10));
+      const hasAccess = order.buyerId === parseInt(ws.userId!, 10) || (builder && order.builderId === builder.id);
       
       if (!hasAccess) return;
 
@@ -209,7 +183,7 @@ class WebSocketManager {
       const order = await storage.getOrder(message.orderId);
       if (!order) return;
 
-      const builder = await storage.getBuilderByUserId(ws.userId);
+      const builder = await storage.getBuilderByUserId(parseInt(ws.userId!, 10));
       if (!builder || order.builderId !== builder.id) return;
 
       // Broadcast location update to order participants
@@ -305,15 +279,15 @@ class WebSocketManager {
       const order = await storage.getOrder(orderId);
       if (!order) return;
 
-      const recipients = [order.buyerId];
+      const recipientIds: number[] = [order.buyerId];
       const builder = order.builderId ? await storage.getBuilder(order.builderId) : null;
       if (builder) {
-        recipients.push(builder.userId);
+        recipientIds.push(builder.userId);
       }
 
-      for (const recipientId of recipients) {
-        if (recipientId !== senderId) {
-          const client = this.clients.get(recipientId);
+      for (const recipientId of recipientIds) {
+        if (String(recipientId) !== senderId) {
+          const client = this.clients.get(String(recipientId));
           if (client && client.readyState === WebSocket.OPEN) {
             this.sendToClient(client, {
               type: 'notification',

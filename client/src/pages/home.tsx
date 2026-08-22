@@ -102,7 +102,7 @@ export default function Home() {
           
           {/* Show timeline if orders exist, otherwise show empty state */}
           {orders.length > 0 ? (
-            <OrderTimeline orders={orders} />
+            <OrderTimeline orders={orders as any} />
           ) : (
             /* Empty State for Orders */
             <Card className="border-0 shadow-sm">
