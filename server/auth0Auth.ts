@@ -25,10 +25,15 @@ export function setupAuth0Auth(app: Express) {
     authRequired: false,
     auth0Logout: true,
     secret: process.env.AUTH0_SECRET!,
+    clientSecret: process.env.AUTH0_SECRET!,
     baseURL,
     clientID: process.env.AUTH0_CLIENT_ID!,
     issuerBaseURL: formattedIssuerURL,
     legacySameSiteCookie: true,
+    authorizationParams: {
+      response_type: "code",
+      scope: "openid profile email",
+    },
     routes: {
       login: '/api/login',
       callback: '/api/callback',

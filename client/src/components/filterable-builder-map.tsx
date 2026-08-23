@@ -91,7 +91,13 @@ export default function FilterableBuilderMap({
   const activeMaterialsList = isControlled ? (controlledMaterials ?? []) : Array.from(internalMaterials);
 
   const { data: buildersData } = useQuery<any>({ queryKey: ["/api/builders"] });
-  const allBuilders: any[] = useMemo(() => buildersData?.builders || [], [buildersData]);
+  // The public builders endpoint returns an array. Preserve support for the
+  // older wrapped response during the transition so maps never silently show
+  // an empty maker set.
+  const allBuilders: any[] = useMemo(
+    () => Array.isArray(buildersData) ? buildersData : buildersData?.builders || [],
+    [buildersData]
+  );
 
   // Geocode controlled ZIP when it changes
   useEffect(() => {
