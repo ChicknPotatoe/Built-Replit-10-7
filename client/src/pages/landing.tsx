@@ -395,23 +395,23 @@ export default function Landing() {
             <div className="grid grid-cols-3 gap-3">
               {[
                 {
-                  photo: "https://images.unsplash.com/photo-1565372195458-9de0b320ef04?w=600&q=80",
+                  photo: "https://thumbs.dreamstime.com/b/carpenter-laptop-people-workshop-handshake-cooperation-production-process-shaking-hands-furniture-carpenter-laptop-443225559.jpg",
                   title: "Keep it local.",
                   body: "Your maker is your neighbor — not an algorithm.",
                   cta: "Meet the makers →",
                   href: "/builders",
                 },
                 {
-                  photo: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&q=80",
+                  photo: "https://i.etsystatic.com/38842234/r/il/d62f31/7557537101/il_794xN.7557537101_gwcg.jpg",
                   title: "Buy once. Keep forever.",
                   body: "Handcrafted earns stories and outlasts trends.",
                   cta: "See work →",
                   href: "/browse-built",
                 },
                 {
-                  photo: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&q=80",
-                  title: "Better for the planet.",
-                  body: "No flat-pack. Made to order means made to last.",
+                  photo: "https://woodnbits.com/wp-content/uploads/2026/04/eco_friendly_reclaimed_wood_use_h7ay0.jpg",
+                  title: "Less waste.",
+                  body: "Less waste of materials — and your money.",
                   cta: "How it works →",
                   href: "#what-do-you-need",
                 },
@@ -447,17 +447,17 @@ export default function Landing() {
                 {
                   num: "1", label: "Design",
                   desc: "Tell us what you want — type it, say it, or show a photo.",
-                  photo: "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=600&q=80",
+                  photo: "https://woodworkingplanshq.com/wp-content/uploads/2024/09/draw-furniture-plans.png",
                 },
                 {
                   num: "2", label: "Build",
                   desc: "A local craftsperson creates your piece with care.",
-                  photo: "https://images.unsplash.com/photo-1567016432779-094069958ea5?w=600&q=80",
+                  photo: "https://images.pexels.com/photos/6790065/pexels-photo-6790065.jpeg?auto=compress&cs=tinysrgb&w=900",
                 },
                 {
                   num: "3", label: "Deliver",
                   desc: "Your finished piece arrives, ready for your home.",
-                  photo: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600&q=80",
+                  photo: "https://media.istockphoto.com/id/1193079766/photo/loading-furniture-into-removal-truck.jpg?s=612x612&w=0&k=20&c=EKHZ70dKjC8DtBOMwi01SeQXBcnH3tFvJuQKtT4oL_Y=",
                 },
               ].map((step) => (
                 <div key={step.label}
