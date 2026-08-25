@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useQuery } from '@tanstack/react-query';
 import { X, MapPin, ThumbsUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import L from 'leaflet';
