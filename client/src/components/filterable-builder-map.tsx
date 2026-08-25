@@ -91,6 +91,10 @@ export default function FilterableBuilderMap({
   const activeMaterialsList = isControlled ? (controlledMaterials ?? []) : Array.from(internalMaterials);
 
   const { data: buildersData } = useQuery<any>({ queryKey: ["/api/builders"] });
+  const { data: selectedDetails } = useQuery<any>({
+    queryKey: ["/api/builders", selectedBuilder?.id],
+    enabled: !!selectedBuilder?.id,
+  });
   // The public builders endpoint returns an array. Preserve support for the
   // older wrapped response during the transition so maps never silently show
   // an empty maker set.
@@ -302,36 +306,39 @@ export default function FilterableBuilderMap({
 
         {/* Builder popup */}
         {selectedBuilder && (
-          <div className="absolute top-3 left-3 right-3 sm:right-auto sm:w-72 z-[1000] bg-white rounded-2xl shadow-xl border border-gray-100 p-4">
+          <div className="absolute inset-x-3 top-3 bottom-3 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[360px] z-[1000] bg-white rounded-2xl sm:rounded-none sm:border-l border border-gray-100 shadow-xl p-5 overflow-y-auto">
             <div className="flex items-start justify-between gap-2">
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-stone-800 text-sm leading-tight truncate" style={{ fontFamily: "Playfair Display, serif" }}>
-                  {selectedBuilder.businessName}
+                  {selectedDetails?.businessName || selectedBuilder.businessName}
                 </p>
                 <p className="text-xs text-stone-500 mt-0.5 flex items-center gap-1">
                   <MapPin className="h-2.5 w-2.5 shrink-0" />
-                  {selectedBuilder.nearestCity || selectedBuilder.location || "—"}
+                  {selectedDetails?.location || selectedBuilder.nearestCity || selectedBuilder.location || "—"}
                 </p>
               </div>
-              <button onClick={() => setSelectedBuilder(null)} className="text-gray-300 hover:text-gray-500 shrink-0">
-                <X className="h-4 w-4" />
+              <button aria-label="Close builder details" onClick={() => setSelectedBuilder(null)} className="text-gray-400 hover:text-gray-700 shrink-0 rounded-full p-1 hover:bg-gray-100">
+                <X className="h-5 w-5" />
               </button>
             </div>
-            {selectedBuilder.bio && (
-              <p className="text-xs text-stone-400 mt-2 line-clamp-2 leading-relaxed">{selectedBuilder.bio}</p>
-            )}
+            <div className="mt-5 border-t-2 border-teal-600 pt-3">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-stone-400 mb-2">About the maker</p>
+              {(selectedDetails?.bio || selectedBuilder.bio) ? (
+                <p className="text-sm text-stone-600 leading-6 whitespace-pre-wrap">{selectedDetails?.bio || selectedBuilder.bio}</p>
+              ) : <p className="text-sm text-stone-400">This maker has not added a bio yet.</p>}
+            </div>
             <div className="flex gap-1 flex-wrap mt-2">
-              {(selectedBuilder.specialties || []).slice(0, 3).map((s: string) => (
+              {(selectedDetails?.specialties || selectedBuilder.specialties || []).map((s: string) => (
                 <span key={s} className="text-[10px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">{s}</span>
               ))}
-              {selectedBuilder.verified && (
+              {(selectedDetails?.verified ?? selectedBuilder.verified) && (
                 <span className="text-[10px] bg-stone-100 text-stone-500 px-2 py-0.5 rounded-full">✓ Verified</span>
               )}
             </div>
-            <a href={`/builder/${selectedBuilder.id}`}
-              className="mt-3 block text-center text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-full py-2 transition-colors">
-              View profile →
-            </a>
+            <div className="mt-5 space-y-2 text-xs text-stone-500">
+              {(selectedDetails?.websiteUrl || selectedDetails?.instagramUrl) && <p>Online: {[selectedDetails.websiteUrl, selectedDetails.instagramUrl].filter(Boolean).join(" · ")}</p>}
+              {selectedDetails?.hourlyRate && <p>Starting rate: ${selectedDetails.hourlyRate}/hr</p>}
+            </div>
           </div>
         )}
 

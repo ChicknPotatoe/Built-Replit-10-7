@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useQuery } from '@tanstack/react-query';
@@ -179,6 +180,10 @@ function ClusterMarkers({ clusters, zoom, onSelect }: {
 export default function BuilderMap() {
   const [zoom, setZoom] = useState(4);
   const [selected, setSelected] = useState<Builder | null>(null);
+  const { data: selectedDetails } = useQuery<any>({
+    queryKey: ['/api/builders', selected?.id],
+    enabled: !!selected?.id,
+  });
 
   const { data: builders = [], isLoading } = useQuery<Builder[]>({
     queryKey: ['/api/builders', { limit: 500 }],
@@ -225,31 +230,29 @@ export default function BuilderMap() {
 
       {/* Builder detail panel */}
       {selected && (
-        <div className="absolute top-4 right-4 bg-white rounded-xl shadow-lg p-4 max-w-[260px] w-full z-[1000]">
+        <div className="absolute inset-x-3 top-3 bottom-3 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[360px] bg-white rounded-xl sm:rounded-none shadow-lg border-l border-gray-100 p-5 z-[1000] overflow-y-auto">
           <div className="flex justify-between items-start mb-2">
-            <h3 className="font-semibold text-sm leading-tight pr-2">{selected.businessName}</h3>
-            <button onClick={() => setSelected(null)} className="text-gray-400 hover:text-gray-600 flex-shrink-0">
-              <X className="h-4 w-4" />
+            <div>
+              <h3 className="font-semibold text-sm leading-tight pr-2">{selectedDetails?.businessName || selected.businessName}</h3>
+              <p className="text-xs text-gray-500 mt-1"><MapPin className="inline h-3 w-3 mr-1" />{selectedDetails?.location || selected.location}</p>
+            </div>
+            <button aria-label="Close builder details" onClick={() => setSelected(null)} className="text-gray-400 hover:text-gray-700 flex-shrink-0 rounded-full p-1 hover:bg-gray-100">
+              <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-gray-500">
-              <MapPin className="h-3 w-3" />{selected.location}
-            </div>
-            {(selected.reviewCount ?? 0) > 0 && (
-              <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                <ThumbsUp className="h-3 w-3 text-primary" />{selected.reviewCount} reviews
-              </div>
+          <div className="mt-5 border-t-2 border-teal-600 pt-3 space-y-3">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-gray-400">About the maker</p>
+            <p className="text-sm text-gray-600 leading-6 whitespace-pre-wrap">{selectedDetails?.bio || selected.bio || 'This maker has not added a bio yet.'}</p>
+            {(selectedDetails?.reviewCount ?? selected.reviewCount ?? 0) > 0 && (
+              <div className="flex items-center gap-1.5 text-xs text-gray-500"><ThumbsUp className="h-3 w-3 text-primary" />{selectedDetails?.reviewCount || selected.reviewCount} reviews</div>
             )}
-            <div className="flex gap-1 flex-wrap mt-1">
-              <Badge variant={selected.maturity === 'Expert' ? 'default' : 'secondary'} className="text-[10px]">
-                {selected.maturity}
+            <div className="flex gap-1 flex-wrap">
+              {(selectedDetails?.specialties || selected.specialties || []).map((s: string) => <Badge key={s} variant="secondary" className="text-[10px]">{s}</Badge>)}
+              <Badge variant={selectedDetails?.maturity === 'Expert' || selected.maturity === 'Expert' ? 'default' : 'secondary'} className="text-[10px]">
+                {selectedDetails?.maturity || selected.maturity}
               </Badge>
-              {selected.verified && <Badge variant="outline" className="text-[10px]">Verified</Badge>}
+              {(selectedDetails?.verified ?? selected.verified) && <Badge variant="outline" className="text-[10px]">Verified</Badge>}
             </div>
-            {selected.bio && (
-              <p className="text-[11px] text-gray-500 leading-relaxed line-clamp-3 mt-1">{selected.bio}</p>
-            )}
           </div>
         </div>
       )}
