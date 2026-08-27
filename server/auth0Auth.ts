@@ -3,6 +3,14 @@ import { auth, requiresAuth } from "express-openid-connect";
 import { storage } from "./storage";
 
 function getBaseURL(): string {
+  // In the Replit development workflow, use the preview host so the
+  // transaction cookie and callback remain on the same origin. Deployed
+  // environments use the configured public Auth0 URL below.
+  if (process.env.NODE_ENV !== "production" && process.env.REPLIT_DOMAINS) {
+    const domain = process.env.REPLIT_DOMAINS.split(',')[0].trim();
+    return `https://${domain}`;
+  }
+
   const configuredBaseURL = process.env.AUTH0_BASE_URL?.trim();
   if (configuredBaseURL) {
     try {

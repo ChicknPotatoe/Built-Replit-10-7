@@ -51,7 +51,7 @@ export function UnifiedHeader() {
             <Link href="/about">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">About</span>
             </Link>
-            <Link href="/browse">
+            <Link href="/create-order">
               <span className="text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium">Get It Built</span>
             </Link>
             <Link href="/browse-built">
@@ -121,7 +121,7 @@ export function UnifiedHeader() {
                     <Link href="/about" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">About</span>
                     </Link>
-                    <Link href="/browse" onClick={() => setMobileMenuOpen(false)}>
+                    <Link href="/create-order" onClick={() => setMobileMenuOpen(false)}>
                       <span className="text-lg text-neutral-light hover:text-neutral transition-colors cursor-pointer font-medium block py-2">Get It Built</span>
                     </Link>
                     <Link href="/browse-built" onClick={() => setMobileMenuOpen(false)}>
