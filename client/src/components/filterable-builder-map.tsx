@@ -43,7 +43,21 @@ function makePinIcon(highlighted = false) {
 function MapController({ center, zoom }: { center: [number, number] | null; zoom?: number }) {
   const map = useMap();
   useEffect(() => {
-    if (center) map.flyTo(center, zoom ?? 9, { animate: true, duration: 1.2 });
+    const mapSize = map.getSize();
+    if (
+      center &&
+      Number.isFinite(center[0]) &&
+      Number.isFinite(center[1]) &&
+      mapSize.x > 0 &&
+      mapSize.y > 0
+    ) {
+      try {
+        map.flyTo(center, zoom ?? 9, { animate: true, duration: 1.2 });
+      } catch {
+        // A geocoder or browser location provider can return malformed
+        // coordinates. Keep the map usable instead of unmounting the page.
+      }
+    }
   }, [center, zoom, map]);
   return null;
 }
@@ -112,8 +126,12 @@ export default function FilterableBuilderMap({
       .then(r => r.json())
       .then(data => {
         if (data?.[0]) {
-          setMapCenter([parseFloat(data[0].lat), parseFloat(data[0].lon)]);
-          setMapZoom(9);
+          const lat = Number.parseFloat(data[0].lat);
+          const lon = Number.parseFloat(data[0].lon);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            setMapCenter([lat, lon]);
+            setMapZoom(9);
+          }
         }
       })
       .catch(() => {});
@@ -150,9 +168,14 @@ export default function FilterableBuilderMap({
     filtered.filter(b => {
       const lat = parseFloat(b.latitude);
       const lng = parseFloat(b.longitude);
-      return !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+      return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
     }),
   [filtered]);
+  const validMapCenter = mapCenter &&
+    Number.isFinite(mapCenter[0]) &&
+    Number.isFinite(mapCenter[1])
+    ? mapCenter
+    : null;
 
   function handleGeo() {
     if (!navigator.geolocation) return;
@@ -177,8 +200,12 @@ export default function FilterableBuilderMap({
       );
       const data = await res.json();
       if (data?.[0]) {
-        setMapCenter([parseFloat(data[0].lat), parseFloat(data[0].lon)]);
-        setMapZoom(9);
+        const lat = Number.parseFloat(data[0].lat);
+        const lon = Number.parseFloat(data[0].lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          setMapCenter([lat, lon]);
+          setMapZoom(9);
+        }
       }
     } catch (_) {}
   }
@@ -293,7 +320,7 @@ export default function FilterableBuilderMap({
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <ZoomTracker onChange={setZoom} />
-          {mapCenter && <MapController center={mapCenter} zoom={mapZoom} />}
+          {validMapCenter && <MapController center={validMapCenter} zoom={mapZoom} />}
 
           {mappable.map(b => (
             <Marker key={b.id}

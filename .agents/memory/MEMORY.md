@@ -7,3 +7,4 @@
 - [Build Story timeline](build-story-timeline.md) — order-tracking.tsx is a merged chronological feed; handshakeAt on orders stamped at accept-quote; milestone stage VARCHAR(50) shown as badge; builder profile URL is /builder/:id (singular).
 - [Builder journal](builder-journal.md) — builder_journal table; /api/journal GET+POST; 5th tab in builder-dashboard; categories: technique/material/lesson/inspiration.
 - [DB migration approach](db-id-types.md) — psql "$DATABASE_URL" is available in shell for raw SQL migrations. Neon WebSocket driver doesn't work in shell scripts (use psql instead).
+- [Mobile map rendering](mobile-map-rendering.md) — Leaflet maps must not animate while mounted in hidden or zero-size mobile tabs; validate geocoder coordinates before recentering.

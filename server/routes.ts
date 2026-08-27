@@ -2812,6 +2812,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const location = businessAddress || zipCode;
       const adminNotes = email ? `Contact email: ${email}` : null;
 
+      // The placeholder is intentionally created lazily so this public flow
+      // also works in databases restored before the initial seed ran.
+      await pool.query(
+        `INSERT INTO users (id, email, user_type)
+         VALUES ('system_pending', 'pending@builtinbyfor.com', 'buyer')
+         ON CONFLICT (id) DO NOTHING`
+      );
+
       // Insert directly into the builders table with status "requested"
       const insertResult = await pool.query(
         `INSERT INTO builders

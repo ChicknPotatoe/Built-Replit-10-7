@@ -19,9 +19,13 @@ export default function GetStarted() {
   const [budget, setBudget] = useState<string | null>(null);
   const [mapH, setMapH]   = useState(600);
   const [showMap, setShowMap] = useState(false); // mobile toggle
+  const [isNarrow, setIsNarrow] = useState(() => window.innerWidth < 1024);
 
   useEffect(() => {
-    function update() { setMapH(window.innerHeight - 80); }
+    function update() {
+      setMapH(window.innerHeight - 80);
+      setIsNarrow(window.innerWidth < 1024);
+    }
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
@@ -160,14 +164,16 @@ export default function GetStarted() {
 
         {/* ── Right panel: map (desktop always visible, mobile on tab) ── */}
         <div className={`flex-1 ${showMap ? "block" : "hidden lg:block"}`} style={{ height: mapH }}>
-          <FilterableBuilderMap
-            mapHeight={mapH}
-            controlledType={activeType}
-            controlledSubtype={activeSubtype}
-            controlledMaterials={activeMaterials}
-            controlledZip={urlZip}
-            hideFilterBar
-          />
+          {(!isNarrow || showMap) && (
+            <FilterableBuilderMap
+              mapHeight={mapH}
+              controlledType={activeType}
+              controlledSubtype={activeSubtype}
+              controlledMaterials={activeMaterials}
+              controlledZip={urlZip}
+              hideFilterBar
+            />
+          )}
         </div>
 
       </div>

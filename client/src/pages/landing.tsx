@@ -348,6 +348,12 @@ export default function Landing() {
   // Builder count near entered ZIP
   const { data: nearbyBuilders } = useQuery<any[]>({
     queryKey: ['/api/builders', zipCode],
+    queryFn: async () => {
+      const response = await fetch(`/api/builders?zipCode=${encodeURIComponent(zipCode)}`);
+      if (!response.ok) throw new Error("Failed to find nearby makers");
+      const data = await response.json();
+      return Array.isArray(data) ? data : (data.builders || []);
+    },
     enabled: zipCode.length === 5,
   });
   const localBuilderCount = nearbyBuilders?.length ?? 0;
