@@ -148,7 +148,7 @@ export default function GetStarted() {
 
             {/* ── Divider ── */}
             <div className="border-t border-gray-100 pt-6 space-y-3">
-              <a href="/create-order"
+              <a href={urlZip ? `/create-order?zipCode=${encodeURIComponent(urlZip)}` : "/create-order"}
                 className="flex items-center justify-center gap-2 w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold py-3 rounded-xl transition-colors"
               >
                 Start a custom order <ArrowRight className="h-4 w-4" />

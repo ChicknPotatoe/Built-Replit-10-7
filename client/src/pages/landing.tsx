@@ -201,14 +201,13 @@ export default function Landing() {
       return;
     }
     
-    // Navigate to create order page with pre-filled data
+    // Let visitors complete the request before authentication.
     const params = new URLSearchParams({
-      type: selectedFurniture,
+      type: selectedFurniture.replace(/-/g, '_'),
       zipCode: zipCode,
       method: 'form'
     });
-    const redirectUrl = `/create-order?${params.toString()}`;
-    window.location.href = `/api/login?returnTo=${encodeURIComponent(redirectUrl)}`;
+    navigate(`/create-order?${params.toString()}`);
   };
 
   const startRecording = async () => {
@@ -276,8 +275,7 @@ export default function Landing() {
           zipCode: zipCode,
           method: 'voice'
         });
-        const redirectUrl = `/create-order?${params.toString()}`;
-        window.location.href = `/api/login?returnTo=${encodeURIComponent(redirectUrl)}`;
+        navigate(`/create-order?${params.toString()}`);
       }
     },
     onError: () => {
@@ -320,14 +318,13 @@ export default function Landing() {
       return;
     }
     
-    // Navigate to create order page with uploaded images
+    // Let visitors complete the request before authentication.
     const params = new URLSearchParams({
       type: "photo_upload",
       zipCode: zipCode,
       method: 'upload'
     });
-    const redirectUrl = `/create-order?${params.toString()}`;
-    window.location.href = `/api/login?returnTo=${encodeURIComponent(redirectUrl)}`;
+    navigate(`/create-order?${params.toString()}`);
   };
 
   const handleBrowseAndLikeContinue = () => {

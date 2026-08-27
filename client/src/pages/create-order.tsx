@@ -32,6 +32,7 @@ import {
 
 // ── Form schema ─────────────────────────────────────────────────────────────
 const orderFormSchema = z.object({
+  zipCode:     z.string().regex(/^\d{5}(?:-\d{4})?$/, 'Enter a valid ZIP code'),
   title:       z.string().min(1, 'Title is required'),
   description: z.string().min(10, 'Describe your piece in at least 10 characters'),
   category:    z.string().min(1, 'Category is required'),
@@ -131,13 +132,32 @@ function StepIndicator({ current, total }: { current: number; total: number }) {
 
 // ── Step 1: Category picker ──────────────────────────────────────────────────
 function Step1Category({
-  value, onChange, onNext,
-}: { value: string; onChange: (v: string) => void; onNext: () => void }) {
+  value, zipCode, onChange, onZipChange, onNext,
+}: {
+  value: string;
+  zipCode: string;
+  onChange: (v: string) => void;
+  onZipChange: (v: string) => void;
+  onNext: () => void;
+}) {
   return (
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold text-neutral mb-1">What are you building?</h2>
-        <p className="text-sm text-neutral-light">Choose the type of furniture you want made.</p>
+        <p className="text-sm text-neutral-light">Start with the piece and where it will be delivered.</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="zipCode">Delivery ZIP code *</Label>
+        <Input
+          id="zipCode"
+          inputMode="numeric"
+          autoComplete="postal-code"
+          maxLength={10}
+          placeholder="e.g., 90210"
+          value={zipCode}
+          onChange={e => onZipChange(e.target.value.replace(/[^\d-]/g, '').slice(0, 10))}
+        />
+        <p className="text-xs text-neutral-light">We use this to connect you with nearby builders.</p>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {categories.map(c => (
@@ -158,7 +178,7 @@ function Step1Category({
       </div>
       <Button
         className="w-full mt-2"
-        disabled={!value}
+        disabled={!value || !/^\d{5}(?:-\d{4})?$/.test(zipCode)}
         onClick={onNext}
       >
         Continue <ArrowRight className="h-4 w-4 ml-1.5" />
@@ -279,8 +299,15 @@ function Step3Options({
 
 // ── Step 4: Details + Estimate + Submit ───────────────────────────────────────
 function Step4Details({
-  form, onBack, onSubmit, isPending, estimate,
-}: { form: any; onBack: () => void; onSubmit: () => void; isPending: boolean; estimate: [number, number] | null }) {
+  form, onBack, onSubmit, isPending, estimate, isAuthenticated,
+}: {
+  form: any;
+  onBack: () => void;
+  onSubmit: () => void;
+  isPending: boolean;
+  estimate: [number, number] | null;
+  isAuthenticated: boolean;
+}) {
   return (
     <div className="space-y-5">
       <div>
@@ -343,10 +370,15 @@ function Step4Details({
           <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
         </Button>
         <Button onClick={onSubmit} disabled={isPending} className="flex-1">
-          {isPending ? 'Submitting…' : 'Submit Request'}
+          {isPending ? 'Submitting…' : isAuthenticated ? 'Submit Request' : 'Sign in to submit'}
           {!isPending && <ChevronRight className="h-4 w-4 ml-1.5" />}
         </Button>
       </div>
+      {!isAuthenticated && (
+        <p className="text-xs text-center text-neutral-light">
+          You can complete your request first. We’ll ask you to sign in before sending it to builders.
+        </p>
+      )}
     </div>
   );
 }
@@ -371,7 +403,7 @@ export default function CreateOrder() {
   const form = useForm<OrderFormData>({
     resolver: zodResolver(orderFormSchema),
     defaultValues: {
-      title: '', description: '', category: '', budget: '',
+      zipCode: '', title: '', description: '', category: '', budget: '',
       widthIn: '', heightIn: '', depthIn: '',
       woodSpecies: '', finish: '', options: [],
     },
@@ -380,11 +412,24 @@ export default function CreateOrder() {
   // Pre-populate from URL params
   useEffect(() => {
     const p          = new URLSearchParams(window.location.search);
+    const resume     = p.get('resume') === '1';
     const method     = p.get('method');
     const zip        = p.get('zipCode');
     const type       = p.get('type');
     const transcript = p.get('transcription');
-    if (method === 'form' && type) {
+    const draftRaw   = resume ? sessionStorage.getItem('orderDraft') : null;
+
+    if (draftRaw) {
+      try {
+        const draft = JSON.parse(draftRaw);
+        if (draft.form) form.reset(draft.form);
+        if (draft.activeTab) setActiveTab(draft.activeTab);
+        setStep(typeof draft.step === 'number' ? draft.step : 3);
+        sessionStorage.removeItem('orderDraft');
+      } catch {
+        sessionStorage.removeItem('orderDraft');
+      }
+    } else if (method === 'form' && type) {
       form.setValue('category', type);
       form.setValue('title', `Custom ${type.replace(/_/g, ' ')}`);
       setStep(1); // Skip to step 2 if category is already known
@@ -394,7 +439,10 @@ export default function CreateOrder() {
     } else if (method === 'upload') {
       setActiveTab('photo');
     }
-    if (zip) setCurrentZipCode(zip);
+    if (zip) {
+      setCurrentZipCode(zip);
+      form.setValue('zipCode', zip);
+    }
   }, []);
 
   // Live estimate
@@ -442,6 +490,7 @@ export default function CreateOrder() {
   const createOrderMutation = useMutation({
     mutationFn: async (data: OrderFormData) => {
       const formData = new FormData();
+      formData.append('zipCode',     data.zipCode);
       formData.append('title',       data.title);
       formData.append('description', data.description);
       formData.append('category',    data.category);
@@ -461,6 +510,7 @@ export default function CreateOrder() {
       if (data.finish)      params.finish        = data.finish;
       if (data.options?.length) params.options   = data.options;
       if (data.budget)      params.target_budget = data.budget;
+      params.zip_code = data.zipCode;
       if (Object.keys(params).length) formData.append('parameters', JSON.stringify(params));
 
       selectedImages.forEach(img => formData.append('images', img));
@@ -480,11 +530,18 @@ export default function CreateOrder() {
   });
 
   function handleFormSubmit() {
-    if (!isAuthenticated) {
-      toast({ title: 'Sign in required', description: 'Please sign in to create an order.', variant: 'destructive' });
-      return;
-    }
-    form.handleSubmit((data) => createOrderMutation.mutate(data))();
+    form.handleSubmit((data) => {
+      if (!isAuthenticated) {
+        sessionStorage.setItem('orderDraft', JSON.stringify({
+          form: data,
+          activeTab,
+          step,
+        }));
+        window.location.href = `/api/login?returnTo=${encodeURIComponent('/create-order?resume=1')}`;
+        return;
+      }
+      createOrderMutation.mutate(data);
+    })();
   }
 
   const TOTAL_STEPS = 4;
@@ -521,7 +578,12 @@ export default function CreateOrder() {
                 {step === 0 && (
                   <Step1Category
                     value={form.watch('category')}
+                    zipCode={form.watch('zipCode')}
                     onChange={v => form.setValue('category', v)}
+                    onZipChange={v => {
+                      form.setValue('zipCode', v, { shouldValidate: true });
+                      setCurrentZipCode(v);
+                    }}
                     onNext={() => setStep(1)}
                   />
                 )}
@@ -549,6 +611,7 @@ export default function CreateOrder() {
                     onSubmit={handleFormSubmit}
                     isPending={createOrderMutation.isPending}
                     estimate={estimate}
+                    isAuthenticated={isAuthenticated}
                   />
                 )}
               </CardContent>
