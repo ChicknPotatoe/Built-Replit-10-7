@@ -3,6 +3,21 @@ import { auth, requiresAuth } from "express-openid-connect";
 import { storage } from "./storage";
 
 function getBaseURL(): string {
+  const configuredBaseURL = process.env.AUTH0_BASE_URL?.trim();
+  if (configuredBaseURL) {
+    try {
+      const configuredURL = new URL(configuredBaseURL);
+      const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(
+        configuredURL.hostname
+      );
+      if (!isLocalHost) {
+        return configuredURL.toString().replace(/\/+$/, "");
+      }
+    } catch {
+      // Fall through to the Replit domain when the optional URL is invalid.
+    }
+  }
+
   if (process.env.REPLIT_DOMAINS) {
     const domain = process.env.REPLIT_DOMAINS.split(',')[0].trim();
     return `https://${domain}`;
@@ -35,7 +50,8 @@ export function setupAuth0Auth(app: Express) {
       scope: "openid profile email",
     },
     routes: {
-      login: '/api/login',
+      // The custom route below preserves a requested return path.
+      login: false as const,
       callback: '/api/callback',
       logout: '/api/logout'
     }
@@ -81,9 +97,26 @@ export function setupAuth0Auth(app: Express) {
   });
 
   app.get('/api/login', (req, res) => {
-    res.oidc.login({
-      returnTo: req.query.returnTo as string || '/dashboard'
-    });
+    const requestedReturnTo = typeof req.query.returnTo === "string"
+      ? req.query.returnTo
+      : "/dashboard";
+    const returnTo = requestedReturnTo.startsWith("/") &&
+      !requestedReturnTo.startsWith("//")
+      ? requestedReturnTo
+      : "/dashboard";
+
+    // Auth0's transaction cookie must be created on the same host that
+    // receives the callback. This matters when a preview/custom domain
+    // forwards into a deployment with a different canonical base URL.
+    const canonicalOrigin = new URL(baseURL).origin;
+    const requestOrigin = `${req.protocol}://${req.get("host")}`;
+    if (requestOrigin !== canonicalOrigin) {
+      return res.redirect(
+        `${baseURL}/api/login?returnTo=${encodeURIComponent(returnTo)}`
+      );
+    }
+
+    res.oidc.login({ returnTo });
   });
 }
 

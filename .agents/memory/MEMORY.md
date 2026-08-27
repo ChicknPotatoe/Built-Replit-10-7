@@ -8,3 +8,4 @@
 - [Builder journal](builder-journal.md) — builder_journal table; /api/journal GET+POST; 5th tab in builder-dashboard; categories: technique/material/lesson/inspiration.
 - [DB migration approach](db-id-types.md) — psql "$DATABASE_URL" is available in shell for raw SQL migrations. Neon WebSocket driver doesn't work in shell scripts (use psql instead).
 - [Mobile map rendering](mobile-map-rendering.md) — Leaflet maps must not animate while mounted in hidden or zero-size mobile tabs; validate geocoder coordinates before recentering.
+- [Auth0 callback host](auth0-callback-host.md) — Auth0 transaction cookies require login and callback to use the same canonical host; preview/custom-host handoff must happen before login.
