@@ -371,9 +371,9 @@ export default function Landing() {
 
       {/* Hero Section — shorter banner, no steps */}
       <section className="relative">
-        <div className="h-[280px] relative">
+        <div className="min-h-[340px] relative">
           <VideoBackground />
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center">
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[340px] flex items-center">
             <div className="text-white max-w-2xl">
               <h1 className="text-4xl md:text-6xl font-display mb-3 leading-tight">
                 Furniture Built for You
@@ -381,6 +381,41 @@ export default function Landing() {
               <p className="text-base md:text-lg text-gray-200 font-light leading-relaxed">
                 Custom pieces from local craftspeople — designed, built, and delivered.
               </p>
+              <div className="mt-6 max-w-md">
+                <p className="text-xs font-semibold uppercase tracking-widest text-white/75 mb-2">Start your custom order</p>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 pointer-events-none" />
+                    <Input
+                      aria-label="Delivery ZIP code"
+                      placeholder="Enter your ZIP code"
+                      value={zipCode}
+                      onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && zipCode.length === 5) {
+                          navigate(`/create-order?zipCode=${zipCode}`);
+                        }
+                      }}
+                      className="pl-9 h-11 text-sm rounded-xl border-white/20 bg-white text-neutral placeholder:text-gray-400 focus:bg-white"
+                      maxLength={5}
+                    />
+                  </div>
+                  <Button
+                    onClick={() => {
+                      if (zipCode.length === 5) navigate(`/create-order?zipCode=${zipCode}`);
+                    }}
+                    disabled={zipCode.length < 5}
+                    className="h-11 px-5 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-50 shrink-0"
+                  >
+                    Build It <ArrowRight className="h-4 w-4 ml-1.5" />
+                  </Button>
+                </div>
+                {zipCode.length === 5 && localBuilderCount > 0 && (
+                  <p className="text-xs text-white/80 mt-2">
+                    {localBuilderCount} maker{localBuilderCount !== 1 ? 's' : ''} near you
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -484,35 +519,6 @@ export default function Landing() {
               ))}
             </div>
 
-            {/* Get started — simple ZIP + button */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 max-w-sm">
-              <p className="text-xs font-semibold text-neutral mb-3">Where are you?</p>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-                  <Input
-                    placeholder="Your ZIP code"
-                    value={zipCode}
-                    onChange={(e) => setZipCode(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                    onKeyDown={(e) => e.key === 'Enter' && zipCode.length === 5 && navigate(`/get-started?zip=${zipCode}`)}
-                    className="pl-9 h-10 text-sm rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
-                    maxLength={5}
-                  />
-                </div>
-                <Button
-                  onClick={() => { if (zipCode.length === 5) navigate(`/get-started?zip=${zipCode}`); }}
-                  disabled={zipCode.length < 5}
-                  className="h-10 px-4 text-sm rounded-xl bg-primary hover:bg-primary/90 text-white disabled:opacity-40 shrink-0"
-                >
-                  Get Started
-                </Button>
-              </div>
-              {zipCode.length === 5 && localBuilderCount > 0 && (
-                <p className="text-xs text-primary mt-2 font-medium">
-                  {localBuilderCount} maker{localBuilderCount !== 1 ? 's' : ''} near you
-                </p>
-              )}
-            </div>
           </div>
 
         </div>

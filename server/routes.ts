@@ -3711,6 +3711,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.body.parameters) {
         try { parameters = JSON.parse(req.body.parameters); } catch {}
       }
+      let imageItemIds: string[] = [];
+      if (req.body.imageItemIds) {
+        try {
+          const parsed = JSON.parse(req.body.imageItemIds);
+          if (Array.isArray(parsed)) imageItemIds = parsed.map(String);
+        } catch {}
+      }
+      if (parameters?.items && Array.isArray(parameters.items) && imageItemIds.length) {
+        const photoUrlsByItem = new Map<string, string[]>();
+        imageItemIds.forEach((itemId, index) => {
+          const url = imageUrls[index];
+          if (!url) return;
+          const urls = photoUrlsByItem.get(itemId) ?? [];
+          urls.push(url);
+          photoUrlsByItem.set(itemId, urls);
+        });
+        parameters.items = parameters.items.map((item: any) => ({
+          ...item,
+          photoUrls: photoUrlsByItem.get(String(item.id)) ?? [],
+        }));
+      }
 
       const orderData = {
         buyerId,

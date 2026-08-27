@@ -138,6 +138,8 @@ export const orders = pgTable("orders", {
   dimensions: text("dimensions"),
   // Structured commission parameters — required for dataset export
   parameters: jsonb("parameters").$type<{
+    zipCode?: string;
+    items?: Array<Record<string, any>>;
     widthIn?: number;
     heightIn?: number;
     depthIn?: number;
