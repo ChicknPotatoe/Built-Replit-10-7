@@ -57,7 +57,6 @@ import PieceDetail from "@/pages/piece-detail";
 import GetStarted from "@/pages/get-started";
 
 import { PWAInstaller } from "./components/mobile/pwa-installer";
-import { MobileNavigation } from "./components/mobile/mobile-navigation";
 import { useEffect } from "react";
 
 function Router() {
@@ -159,7 +158,6 @@ function App() {
           <Toaster />
           <div className="relative">
             <Router />
-            <MobileNavigation />
             <PWAInstaller />
           </div>
         </TooltipProvider>

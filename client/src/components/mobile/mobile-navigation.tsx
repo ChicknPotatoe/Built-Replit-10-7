@@ -185,17 +185,17 @@ export function MobileHeader({
   return (
     <div className={`sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200 ${className}`}>
       <div className="flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
           {showBack && (
-            <button
-              onClick={() => window.history.back()}
+            <Link
+              href="/"
+              aria-label="Exit to home"
+              title="Exit to home"
               className="p-2 -ml-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-full transition-colors"
-              data-testid="button-back"
+              data-testid="button-home"
             >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
+              <Home className="h-5 w-5" />
+            </Link>
           )}
           <h1 className="text-lg font-semibold text-gray-900 truncate">{title}</h1>
         </div>

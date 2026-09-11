@@ -16,10 +16,23 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Camera,
   ChevronRight,
+  Coffee,
   DollarSign,
+  Archive,
+  Armchair,
+  Bed,
+  BookOpen,
+  Home,
+  Minus,
+  Monitor,
+  Package,
+  PenTool,
   Plus,
   Ruler,
+  Sparkles,
+  Table,
   Trash2,
+  Trees,
   ArrowLeft,
   ArrowRight,
   TrendingUp,
@@ -112,17 +125,17 @@ async function clearDraftImages() {
 }
 
 const categories = [
-  { value: 'dining_table', label: 'Dining Table', emoji: '🍽️' },
-  { value: 'coffee_table', label: 'Coffee Table', emoji: '☕' },
-  { value: 'desk', label: 'Desk / Workstation', emoji: '💻' },
-  { value: 'bed_frame', label: 'Bed Frame', emoji: '🛏️' },
-  { value: 'shelving', label: 'Shelving / Bookcase', emoji: '📚' },
-  { value: 'cabinet', label: 'Cabinet / Storage', emoji: '🗄️' },
-  { value: 'chair', label: 'Dining Chair / Seating', emoji: '🪑' },
-  { value: 'bench', label: 'Bench', emoji: '🪵' },
-  { value: 'outdoor', label: 'Outdoor Furniture', emoji: '🌿' },
-  { value: 'custom_built_in', label: 'Custom Built-in', emoji: '🏠' },
-  { value: 'other', label: 'Other', emoji: '✨' },
+  { value: 'dining_table', label: 'Dining Table', icon: Table },
+  { value: 'coffee_table', label: 'Coffee Table', icon: Coffee },
+  { value: 'desk', label: 'Desk / Workstation', icon: Monitor },
+  { value: 'bed_frame', label: 'Bed Frame', icon: Bed },
+  { value: 'shelving', label: 'Shelving / Bookcase', icon: BookOpen },
+  { value: 'cabinet', label: 'Cabinet / Storage', icon: Archive },
+  { value: 'chair', label: 'Dining Chair / Seating', icon: Armchair },
+  { value: 'bench', label: 'Bench', icon: Package },
+  { value: 'outdoor', label: 'Outdoor Furniture', icon: Trees },
+  { value: 'custom_built_in', label: 'Custom Built-in', icon: Home },
+  { value: 'other', label: 'Other', icon: Sparkles },
 ];
 
 const woodSpeciesOptions = [
@@ -162,6 +175,24 @@ const BASE_PRICE: Record<string, [number, number]> = {
 };
 
 const PREMIUM_WOODS = new Set(['Walnut', 'Cherry', 'Teak', 'Mahogany']);
+const MAX_ESTIMATE_RANGE_RATIO = 2;
+const REFERENCE_DIMENSIONS: Record<string, [number, number, number]> = {
+  dining_table: [72, 30, 36],
+  coffee_table: [48, 18, 24],
+  desk: [60, 30, 30],
+  bed_frame: [80, 14, 60],
+  shelving: [36, 72, 14],
+  cabinet: [48, 36, 18],
+  chair: [20, 36, 22],
+  bench: [48, 18, 16],
+  outdoor: [72, 30, 36],
+  custom_built_in: [60, 84, 24],
+};
+
+type EstimateResult = {
+  range: [number, number] | null;
+  reason: 'missing-details' | 'wide-range' | null;
+};
 
 function newItem(index = 0): OrderItem {
   return {
@@ -180,21 +211,94 @@ function categoryLabel(category: string) {
   return categories.find(item => item.value === category)?.label || category;
 }
 
-function getPriceEstimate(items: OrderItem[], options: string[]): [number, number] | null {
-  if (!items.some(item => item.category)) return null;
+function categoryIcon(category: string) {
+  return categories.find(item => item.value === category)?.icon || PenTool;
+}
+
+function CountStepper({
+  value,
+  min,
+  max,
+  label,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  label: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="flex items-center rounded-lg border border-gray-200 bg-white overflow-hidden">
+      <button
+        type="button"
+        aria-label={`Decrease ${label}`}
+        disabled={value <= min}
+        onClick={() => onChange(Math.max(min, value - 1))}
+        className="h-10 w-9 flex items-center justify-center text-neutral-light hover:bg-gray-50 hover:text-neutral disabled:opacity-30 transition-colors"
+      >
+        <Minus className="h-4 w-4" />
+      </button>
+      <span aria-label={label} className="min-w-9 text-center text-sm font-semibold text-neutral tabular-nums">{value}</span>
+      <button
+        type="button"
+        aria-label={`Increase ${label}`}
+        disabled={value >= max}
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className="h-10 w-9 flex items-center justify-center text-neutral-light hover:bg-gray-50 hover:text-neutral disabled:opacity-30 transition-colors"
+      >
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function getPriceEstimate(
+  items: OrderItem[],
+  options: string[],
+  finish: string,
+  description: string,
+): EstimateResult {
+  const hasRequiredDetails = Boolean(description.trim()) &&
+    Boolean(finish) &&
+    items.length > 0 &&
+    items.every(item =>
+      item.category &&
+      item.category !== 'other' &&
+      item.quantity > 0 &&
+      Number(item.widthIn) > 0 &&
+      Number(item.heightIn) > 0 &&
+      Number(item.depthIn) > 0 &&
+      Boolean(item.woodSpecies)
+    );
+
+  if (!hasRequiredDetails) {
+    return { range: null, reason: 'missing-details' };
+  }
+
   const multiplier = 1 + options.length * 0.06;
   let low = 0;
   let high = 0;
 
   for (const item of items) {
     const [itemLow, itemHigh] = BASE_PRICE[item.category] ?? [500, 3000];
+    const referenceDimensions = REFERENCE_DIMENSIONS[item.category] ?? [48, 30, 24];
+    const requestedVolume = Number(item.widthIn) * Number(item.heightIn) * Number(item.depthIn);
+    const referenceVolume = referenceDimensions[0] * referenceDimensions[1] * referenceDimensions[2];
+    const sizeMultiplier = Math.min(1.75, Math.max(0.65, Math.cbrt(requestedVolume / referenceVolume)));
     const woodMultiplier = PREMIUM_WOODS.has(item.woodSpecies) ? 1.35 : 1;
-    low += itemLow * woodMultiplier * item.quantity;
-    high += itemHigh * woodMultiplier * item.quantity;
+    const detailedBasePrice = ((itemLow + itemHigh) / 2) * sizeMultiplier * woodMultiplier;
+    low += detailedBasePrice * 0.7 * item.quantity;
+    high += detailedBasePrice * 1.3 * item.quantity;
   }
 
   const round100 = (value: number) => Math.round((value * multiplier) / 100) * 100;
-  return [round100(low), round100(high)];
+  const range: [number, number] = [round100(low), round100(high)];
+  if (range[0] <= 0 || range[1] / range[0] > MAX_ESTIMATE_RANGE_RATIO) {
+    return { range: null, reason: 'wide-range' };
+  }
+
+  return { range, reason: null };
 }
 
 function StepIndicator({ current, total }: { current: number; total: number }) {
@@ -257,14 +361,12 @@ function Step1Items({
           <p className="text-sm font-semibold text-neutral">Different pieces in this request</p>
           <p className="text-xs text-neutral-light">For example, a table and a set of chairs.</p>
         </div>
-        <Input
-          aria-label="Number of different pieces"
-          type="number"
+        <CountStepper
+          value={items.length}
           min={1}
           max={MAX_ITEMS}
-          value={items.length}
-          onChange={event => onCountChange(Number(event.target.value))}
-          className="w-20 bg-white text-center"
+          label="Number of different pieces"
+          onChange={onCountChange}
         />
       </div>
 
@@ -293,23 +395,28 @@ function Step1Items({
                   >
                     <SelectTrigger><SelectValue placeholder="Select furniture type" /></SelectTrigger>
                     <SelectContent>
-                      {categories.map(category => (
-                        <SelectItem key={category.value} value={category.value}>
-                          <span className="mr-1.5">{category.emoji}</span>{category.label}
-                        </SelectItem>
-                      ))}
+                      {categories.map(category => {
+                        const Icon = category.icon;
+                        return (
+                          <SelectItem key={category.value} value={category.value}>
+                            <span className="flex items-center gap-2">
+                              <Icon className="h-4 w-4 text-neutral-light" />
+                              {category.label}
+                            </span>
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor={`quantity-${item.id}`}>Quantity *</Label>
-                  <Input
-                    id={`quantity-${item.id}`}
-                    type="number"
+                  <CountStepper
+                    value={item.quantity}
                     min={1}
                     max={999}
-                    value={item.quantity}
-                    onChange={event => onUpdate(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })}
+                    label={`Quantity for ${item.name || categoryLabel(item.category)}`}
+                    onChange={value => onUpdate(item.id, { quantity: value })}
                   />
                 </div>
               </div>
@@ -479,7 +586,7 @@ function Step3Details({
   onBack: () => void;
   onSubmit: () => void;
   isPending: boolean;
-  estimate: [number, number] | null;
+  estimate: EstimateResult;
   isAuthenticated: boolean;
 }) {
   const watchedOptions = form.watch('options') ?? [];
@@ -491,13 +598,25 @@ function Step3Details({
         <p className="text-sm text-neutral-light">Add project-wide preferences, then review and send your complete request.</p>
       </div>
 
-      {estimate && (
+      {estimate.range ? (
         <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 flex items-start gap-3">
           <TrendingUp className="h-5 w-5 text-teal-600 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-teal-900">Fair Price Estimate</p>
-            <p className="text-2xl font-bold text-teal-800 mt-0.5">${estimate[0].toLocaleString()} – ${estimate[1].toLocaleString()}</p>
-            <p className="text-xs text-teal-700 mt-1">Ballpark based on your pieces, quantities, materials, and options. Builder quotes may vary.</p>
+            <p className="text-sm font-semibold text-teal-900">Planning Estimate</p>
+            <p className="text-2xl font-bold text-teal-800 mt-0.5">${estimate.range[0].toLocaleString()} – ${estimate.range[1].toLocaleString()}</p>
+            <p className="text-xs text-teal-700 mt-1">A planning range based on the details you provided. This is not a builder quote.</p>
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 flex items-start gap-3">
+          <Ruler className="h-5 w-5 text-gray-500 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold text-neutral">No planning estimate yet</p>
+            <p className="text-xs text-neutral-light mt-1">
+              {estimate.reason === 'wide-range'
+                ? 'The possible range is too broad to be useful. Builders will review the complete request and provide quotes.'
+                : 'Add dimensions, a preferred material, a finish, and a project description for a useful planning range.'}
+            </p>
           </div>
         </div>
       )}
@@ -635,7 +754,9 @@ export default function CreateOrder() {
   }, []);
 
   const options = form.watch('options') ?? [];
-  const estimate = getPriceEstimate(items, options);
+  const finish = form.watch('finish') ?? '';
+  const description = form.watch('description') ?? '';
+  const estimate = getPriceEstimate(items, options, finish, description);
 
   function updateItem(id: string, changes: Partial<OrderItem>) {
     setItems(current => current.map(item => item.id === id ? { ...item, ...changes } : item));
@@ -762,9 +883,11 @@ export default function CreateOrder() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <button
           onClick={() => step > 0 ? setStep(current => current - 1) : setLocation('/')}
-          className="flex items-center gap-1 text-sm text-neutral-light hover:text-neutral mb-6 transition-colors"
+          aria-label={step > 0 ? 'Back to previous step' : 'Exit order flow to home'}
+          title={step > 0 ? 'Back to previous step' : 'Exit order flow to home'}
+          className="flex items-center justify-center h-9 w-9 rounded-full text-neutral-light hover:text-neutral hover:bg-gray-100 mb-6 transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" /> Back
+          {step > 0 ? <ArrowLeft className="h-4 w-4" /> : <Home className="h-4 w-4" />}
         </button>
 
         <div className="mb-8">
