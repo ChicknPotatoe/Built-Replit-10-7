@@ -10,14 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
+import { VisualChoice } from '@/components/order/visual-choice';
 import { useToast } from '@/hooks/use-toast';
 import {
   Camera,
   ChevronRight,
   Coffee,
-  DollarSign,
   Archive,
   Armchair,
   Bed,
@@ -37,6 +36,10 @@ import {
   ArrowRight,
   TrendingUp,
   X,
+  DoorOpen,
+  Layers3,
+  CircleDot,
+  SquareStack,
 } from 'lucide-react';
 
 const orderFormSchema = z.object({
@@ -143,11 +146,39 @@ const woodSpeciesOptions = [
   'Ash', 'Hickory', 'Pine', 'Cedar', 'Teak', 'Mahogany', 'Other',
 ];
 
+const woodDetails: Record<string, { description: string; detail: string; swatch: string }> = {
+  'White Oak': { description: 'Light, calm grain with a modern feel.', detail: 'A dependable hardwood with visible grain and excellent everyday durability. It takes clear finishes beautifully.', swatch: 'bg-[#d9bb83]' },
+  'Red Oak': { description: 'Warm, expressive grain and a classic look.', detail: 'A strong, familiar hardwood with a little more pink warmth than white oak. A practical choice for larger pieces.', swatch: 'bg-[#bc8053]' },
+  Walnut: { description: 'Deep brown tones and quietly dramatic grain.', detail: 'A premium hardwood that brings natural contrast without needing a dark stain. It is especially lovely on tabletops and cabinets.', swatch: 'bg-[#654530]' },
+  Maple: { description: 'Pale, smooth, and clean-lined.', detail: 'A hard, fine-grained species that works well for contemporary furniture and painted pieces.', swatch: 'bg-[#e4c995]' },
+  Cherry: { description: 'Warm amber color that grows richer over time.', detail: 'A premium hardwood that develops a beautiful russet patina with age and sunlight.', swatch: 'bg-[#a95f43]' },
+  Ash: { description: 'Bright wood with a lively, open grain.', detail: 'Strong and light in appearance, ash is a thoughtful alternative when you want oak-like grain with a paler starting point.', swatch: 'bg-[#d5b780]' },
+  Hickory: { description: 'Bold grain with natural character marks.', detail: 'Exceptionally hard and full of personality. Color variation is part of its charm.', swatch: 'bg-[#b98a59]' },
+  Pine: { description: 'Soft, approachable, and budget-friendly.', detail: 'A lighter softwood with visible knots and a relaxed character. Great for painted or rustic work.', swatch: 'bg-[#e2c27e]' },
+  Cedar: { description: 'Aromatic, warm, and naturally resilient.', detail: 'A naturally rot-resistant option that is especially useful for outdoor or closet projects.', swatch: 'bg-[#bd744d]' },
+  Teak: { description: 'Rich, oily grain for demanding spaces.', detail: 'A premium, naturally moisture-resistant hardwood suited to outdoor furniture and heirloom pieces.', swatch: 'bg-[#a6763c]' },
+  Mahogany: { description: 'Even grain with a refined reddish warmth.', detail: 'A premium hardwood with a smooth, elegant surface and excellent stability.', swatch: 'bg-[#793f32]' },
+  Other: { description: 'I have another material in mind.', detail: 'Tell your builder what you are imagining in the project description, and they can help identify the best match.', swatch: 'bg-[repeating-linear-gradient(135deg,#c9bda8_0_5px,#e4dccc_5px_10px)]' },
+};
+
 const finishOptions = [
   'Natural / Unfinished', 'Oil (Hardwax)', 'Water-based Polyurethane',
   'Oil-based Polyurethane', 'Lacquer', 'Milk Paint', 'Chalk Paint',
   'Stain + Topcoat', 'Wax Only', 'Custom / Discuss with builder',
 ];
+
+const finishDetails: Record<string, { description: string; detail: string; swatch: string }> = {
+  'Natural / Unfinished': { description: 'Raw wood, ready to age naturally.', detail: 'The most tactile option, but it offers the least protection from moisture and marks.', swatch: 'bg-[#d9bd88]' },
+  'Oil (Hardwax)': { description: 'Soft sheen that keeps the grain feeling close.', detail: 'A repairable, hand-rubbed finish with a natural look. Small areas can usually be refreshed without stripping the whole piece.', swatch: 'bg-[#b58b58]' },
+  'Water-based Polyurethane': { description: 'Clear, durable protection with low odor.', detail: 'A good all-around choice when you want the wood color to stay light and the surface to stand up to daily use.', swatch: 'bg-[#c9ad77]' },
+  'Oil-based Polyurethane': { description: 'Durable protection with an amber glow.', detail: 'Adds warmth over time and provides excellent resistance for busy tabletops.', swatch: 'bg-[#a8794e]' },
+  Lacquer: { description: 'Smooth, refined, and quick-drying.', detail: 'Often used for a polished, furniture-store-smooth surface. Your builder can recommend the right sheen.', swatch: 'bg-[#bca483]' },
+  'Milk Paint': { description: 'Soft, layered color with old-world character.', detail: 'A breathable, low-build paint that can show subtle variation and brush character.', swatch: 'bg-[#81918a]' },
+  'Chalk Paint': { description: 'Matte, velvety color with a relaxed feel.', detail: 'A forgiving painted finish that suits vintage-inspired or highly colorful pieces.', swatch: 'bg-[#7c8880]' },
+  'Stain + Topcoat': { description: 'Change the color, then protect it.', detail: 'Useful when you love the grain but want a specific tone. The topcoat determines the final durability and sheen.', swatch: 'bg-[#76503d]' },
+  'Wax Only': { description: 'A low-sheen, touchable surface.', detail: 'Best for lightly used pieces or a soft, hand-finished look; it needs more ongoing care than a film finish.', swatch: 'bg-[#c6a878]' },
+  'Custom / Discuss with builder': { description: 'Let the craftsperson guide the finish.', detail: 'Share the look and use case in your description. Your builder can suggest a finish that fits both.', swatch: 'bg-[linear-gradient(135deg,#d0b78c,#899a91)]' },
+};
 
 const optionItems = [
   { id: 'mortise_tenon', label: 'Mortise & Tenon joinery' },
@@ -159,6 +190,26 @@ const optionItems = [
   { id: 'inlay', label: 'Inlay / marquetry' },
   { id: 'metal_accents', label: 'Metal accents / legs' },
 ];
+
+const optionDetails: Record<string, { description: string; detail: string; icon: typeof Layers3; illustration: string }> = {
+  mortise_tenon: { description: 'Strong, traditional wood-to-wood joints.', detail: 'A time-tested joint where one piece fits into another. It is especially useful for tables, chairs, and frames.', icon: Layers3, illustration: 'mortise_tenon' },
+  dovetail: { description: 'Interlocking joints for hardworking drawers.', detail: 'The distinctive fan-shaped joint resists being pulled apart and is a mark of careful drawer construction.', icon: SquareStack, illustration: 'dovetail' },
+  live_edge: { description: 'Keep the natural edge of the slab.', detail: 'The outside edge of the tree remains visible. Each piece is unique, with more organic variation than a straight edge.', icon: Trees, illustration: 'live_edge' },
+  adjustable_shelf: { description: 'Move shelves as your storage needs change.', detail: 'A flexible choice for cabinets and bookcases. Your builder can help choose a pin style that suits the design.', icon: Ruler, illustration: 'adjustable_shelf' },
+  soft_close: { description: 'Drawers and doors close quietly.', detail: 'Modern dampers slow the final few inches so hardware feels calm and substantial in daily use.', icon: DoorOpen, illustration: 'soft_close' },
+  breadboard_ends: { description: 'Classic end caps for a table top.', detail: 'End pieces help visually frame a tabletop and can bring traditional craft detail to a simple design.', icon: Table, illustration: 'breadboard_ends' },
+  inlay: { description: 'A small, precise decorative detail.', detail: 'Contrasting wood or another material is fitted into the surface for a line, pattern, or personal mark.', icon: CircleDot, illustration: 'inlay' },
+  metal_accents: { description: 'Add a metal detail or leg.', detail: 'Useful for a lighter, architectural look. Mention the preferred metal or color in your project description.', icon: PenTool, illustration: 'metal_accents' },
+};
+
+const legOptions = [
+  { id: 'leg_tapered_wood', label: 'Tapered wood', illustration: 'tapered_wood', description: 'Simple, gently narrowing wood legs.', detail: 'A versatile mid-century-inspired profile that keeps the piece feeling light.' },
+  { id: 'leg_turned_wood', label: 'Turned wood', illustration: 'turned_wood', description: 'Rounded, shaped wood with craft detail.', detail: 'Made on a lathe, this traditional profile adds warmth and a more decorative silhouette.' },
+  { id: 'leg_metal_hairpin', label: 'Metal hairpin', illustration: 'hairpin', description: 'Slim, angled metal rods.', detail: 'An airy, graphic base often used for desks, benches, and coffee tables.' },
+  { id: 'leg_trestle', label: 'Trestle', illustration: 'trestle', description: 'Sturdy end supports joined by a stretcher.', detail: 'A strong, flexible base that leaves comfortable legroom and suits dining tables especially well.' },
+  { id: 'leg_pedestal', label: 'Pedestal', illustration: 'pedestal', description: 'A central sculptural support.', detail: 'A single center base can make seating more flexible around a table and create a strong focal point.' },
+];
+const legOptionIds = legOptions.map(option => option.id);
 
 const BASE_PRICE: Record<string, [number, number]> = {
   dining_table: [900, 4500],
@@ -386,28 +437,26 @@ function Step1Items({
               <div className="grid grid-cols-[1fr_88px] gap-3">
                 <div className="space-y-1.5">
                   <Label>What is this piece? *</Label>
-                  <Select
-                    value={item.category}
-                    onValueChange={value => onUpdate(item.id, {
-                      category: value,
-                      name: item.name || categoryLabel(value),
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {categories.map(category => {
+                      const Icon = category.icon;
+                      return (
+                        <VisualChoice
+                          key={category.value}
+                          value={category.value}
+                          label={category.label}
+                          description={category.value === 'custom_built_in' ? 'Made for your space.' : 'A starting point for your idea.'}
+                          selected={item.category === category.value}
+                          onSelect={() => onUpdate(item.id, {
+                            category: category.value,
+                            name: item.name || categoryLabel(category.value),
+                          })}
+                          icon={Icon}
+                          className="[&>button]:p-2 [&_span:first-child]:h-9 [&_span:first-child]:w-9 [&_span:nth-child(2)]:text-[11px] [&_span:nth-child(2)>span:last-child]:hidden"
+                        />
+                      );
                     })}
-                  >
-                    <SelectTrigger><SelectValue placeholder="Select furniture type" /></SelectTrigger>
-                    <SelectContent>
-                      {categories.map(category => {
-                        const Icon = category.icon;
-                        return (
-                          <SelectItem key={category.value} value={category.value}>
-                            <span className="flex items-center gap-2">
-                              <Icon className="h-4 w-4 text-neutral-light" />
-                              {category.label}
-                            </span>
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectContent>
-                  </Select>
+                  </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor={`quantity-${item.id}`}>Quantity *</Label>
@@ -513,13 +562,22 @@ function Step2Specifications({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={`wood-${item.id}`}>Preferred wood/material</Label>
-                <Select value={item.woodSpecies} onValueChange={value => onUpdate(item.id, { woodSpecies: value })}>
-                  <SelectTrigger id={`wood-${item.id}`}><SelectValue placeholder="Any species / builder's choice" /></SelectTrigger>
-                  <SelectContent>
-                    {woodSpeciesOptions.map(species => <SelectItem key={species} value={species}>{species}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <Label>Preferred wood/material</Label>
+                <p className="text-xs text-muted-foreground">Not sure of the name? Choose the look and your builder can refine it.</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {woodSpeciesOptions.map(species => (
+                    <VisualChoice
+                      key={species}
+                      value={species}
+                      label={species}
+                      description={woodDetails[species].description}
+                      detail={woodDetails[species].detail}
+                      swatch={woodDetails[species].swatch}
+                      selected={item.woodSpecies === species}
+                      onSelect={() => onUpdate(item.id, { woodSpecies: species })}
+                    />
+                  ))}
+                </div>
                 {PREMIUM_WOODS.has(item.woodSpecies) && (
                   <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
                     Premium species — expect a higher price range.
@@ -574,6 +632,45 @@ function Step2Specifications({
   );
 }
 
+function BudgetPicker({ form }: { form: any }) {
+  const rawBudget = form.watch('budget') as string | undefined;
+  const budget = rawBudget ? Number(rawBudget) : 0;
+  const sliderValue = budget >= 15000 ? 15000 : Math.max(0, budget);
+  const budgetLabel = budget === 0
+    ? 'I’m open to guidance'
+    : budget >= 15000
+      ? '$15,000+'
+      : `$${budget.toLocaleString()}`;
+
+  return (
+    <div className="space-y-3 rounded-xl border border-border bg-muted/35 p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <Label htmlFor="budget-slider">Target budget <span className="font-normal text-muted-foreground">(optional)</span></Label>
+          <p className="mt-1 text-xs text-muted-foreground">A comfortable starting point, not a promise or a limit.</p>
+        </div>
+        <span className="whitespace-nowrap rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">{budgetLabel}</span>
+      </div>
+      <Slider
+        id="budget-slider"
+        min={0}
+        max={15000}
+        step={250}
+        value={[sliderValue]}
+        onValueChange={value => form.setValue('budget', value[0] ? String(value[0]) : '', { shouldDirty: true })}
+        aria-label="Target budget"
+        className="py-3"
+      />
+      <div className="flex justify-between text-[11px] font-medium text-muted-foreground">
+        <span>Open to guidance</span>
+        <span>$5k</span>
+        <span>$10k</span>
+        <span>$15k+</span>
+      </div>
+    </div>
+  );
+}
+
 function Step3Details({
   form,
   onBack,
@@ -589,7 +686,8 @@ function Step3Details({
   estimate: EstimateResult;
   isAuthenticated: boolean;
 }) {
-  const watchedOptions = form.watch('options') ?? [];
+  const watchedOptions: string[] = form.watch('options') ?? [];
+  const [constructionOpen, setConstructionOpen] = useState(true);
 
   return (
     <div className="space-y-5">
@@ -638,39 +736,85 @@ function Step3Details({
         {form.formState.errors.description && <p className="text-xs text-destructive">{form.formState.errors.description.message}</p>}
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="budget">Target Budget <span className="text-neutral-light font-normal">(optional)</span></Label>
-        <div className="relative">
-          <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-light" />
-          <Input id="budget" className="pl-8" placeholder="e.g., 5000 for the full request" {...form.register('budget')} />
-        </div>
-      </div>
+      <BudgetPicker form={form} />
 
-      <div className="space-y-1.5">
-        <Label>Preferred Finish</Label>
-        <Select onValueChange={value => form.setValue('finish', value)} value={form.watch('finish')}>
-          <SelectTrigger><SelectValue placeholder="Builder's recommendation / open" /></SelectTrigger>
-          <SelectContent>{finishOptions.map(finish => <SelectItem key={finish} value={finish}>{finish}</SelectItem>)}</SelectContent>
-        </Select>
+      <div className="space-y-2">
+        <Label>Preferred finish <span className="font-normal text-muted-foreground">(optional for submission; needed for a planning estimate)</span></Label>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {finishOptions.map(option => (
+            <VisualChoice
+              key={option}
+              value={option}
+              label={option}
+              description={finishDetails[option].description}
+              detail={finishDetails[option].detail}
+              swatch={finishDetails[option].swatch}
+              selected={form.watch('finish') === option}
+              onSelect={() => form.setValue('finish', option)}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="space-y-2">
         <Label>Special Options</Label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {optionItems.map(option => (
-            <div key={option.id} className="flex items-center gap-2">
-              <Checkbox
-                id={option.id}
-                checked={watchedOptions.includes(option.id)}
-                onCheckedChange={checked => {
-                  const current = form.getValues('options') ?? [];
-                  form.setValue('options', checked ? [...current, option.id] : current.filter((value: string) => value !== option.id));
-                }}
-              />
-              <Label htmlFor={option.id} className="text-sm font-normal cursor-pointer">{option.label}</Label>
-            </div>
+            <VisualChoice
+              key={option.id}
+              value={option.id}
+              label={option.label}
+              description={optionDetails[option.id].description}
+              detail={optionDetails[option.id].detail}
+              icon={optionDetails[option.id].icon}
+              illustration={optionDetails[option.id].illustration}
+              selected={watchedOptions.includes(option.id)}
+              onSelect={() => {
+                const current = form.getValues('options') ?? [];
+                form.setValue('options', watchedOptions.includes(option.id)
+                  ? current.filter((value: string) => value !== option.id)
+                  : [...current, option.id], { shouldDirty: true });
+              }}
+            />
           ))}
         </div>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-border">
+        <button
+          type="button"
+          aria-expanded={constructionOpen}
+          onClick={() => setConstructionOpen(open => !open)}
+          className="flex w-full items-center justify-between gap-3 bg-muted/35 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span>
+            <span className="block text-sm font-semibold text-foreground">Legs & base style</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">Choose the silhouette that feels right. One base per request.</span>
+          </span>
+          <ArrowRight className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${constructionOpen ? 'rotate-90' : ''}`} />
+        </button>
+        {constructionOpen && (
+          <div className="grid grid-cols-1 gap-2 border-t border-border p-3 sm:grid-cols-2">
+            {legOptions.map(option => (
+              <VisualChoice
+                key={option.id}
+                value={option.id}
+                label={option.label}
+                description={option.description}
+                detail={option.detail}
+                illustration={option.illustration}
+                selected={watchedOptions.includes(option.id)}
+                onSelect={() => {
+                  const next = watchedOptions.includes(option.id)
+                    ? watchedOptions.filter(value => value !== option.id)
+                    : [...watchedOptions.filter(value => !legOptionIds.includes(value)), option.id];
+                  form.setValue('options', next, { shouldDirty: true });
+                }}
+                className="[&>button]:items-center [&_span:first-child]:h-16 [&_span:first-child]:w-20"
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex gap-3 pt-2">
