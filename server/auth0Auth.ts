@@ -52,7 +52,9 @@ function getBaseURL(): string {
 export function setupAuth0Auth(app: Express) {
   app.set("trust proxy", 1);
 
-  const issuerBaseURL = process.env.AUTH0_ISSUER_BASE_URL!;
+  // Use the complete tenant domain, preserving regional segments such as .us.
+  // Do not reconstruct an Auth0 hostname from a bare subdomain.
+  const issuerBaseURL = process.env.AUTH0_DOMAIN || process.env.AUTH0_ISSUER_BASE_URL!;
   const formattedIssuerURL = issuerBaseURL.startsWith('http') 
     ? issuerBaseURL 
     : `https://${issuerBaseURL}`;
