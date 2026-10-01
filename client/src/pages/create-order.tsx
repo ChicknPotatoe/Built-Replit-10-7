@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { VisualChoice } from '@/components/order/visual-choice';
 import { useToast } from '@/hooks/use-toast';
+import { OrderItemList } from '@/components/order/order-item-list';
 import {
   Camera,
   ChevronRight,
@@ -691,14 +692,12 @@ function BudgetPicker({ form }: { form: any }) {
 
 function Step3Details({
   form,
-  onBack,
   onSubmit,
   isPending,
   estimate,
   isAuthenticated,
 }: {
   form: any;
-  onBack: () => void;
   onSubmit: () => void;
   isPending: boolean;
   estimate: EstimateResult;
@@ -835,11 +834,8 @@ function Step3Details({
         )}
       </div>
 
-      <div className="flex gap-3 pt-2">
-        <Button variant="outline" onClick={onBack} className="flex-1">
-          <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
-        </Button>
-        <Button onClick={onSubmit} disabled={isPending} className="flex-1">
+      <div className="border-t border-[#e9e1d4] pt-5">
+        <Button onClick={onSubmit} disabled={isPending} className="w-full sm:w-auto sm:min-w-56">
           {isPending ? 'Submitting…' : isAuthenticated ? 'Submit Request' : 'Sign in to submit'}
           {!isPending && <ChevronRight className="h-4 w-4 ml-1.5" />}
         </Button>
@@ -873,8 +869,8 @@ export default function CreateOrder() {
   const selectedBuilderName = selectedBuilder?.businessName ||
     [selectedBuilder?.user?.firstName, selectedBuilder?.user?.lastName].filter(Boolean).join(' ') ||
     'your selected builder';
-  const [step, setStep] = useState(0);
   const [items, setItems] = useState<OrderItem[]>([newItem()]);
+  const [activeItemId, setActiveItemId] = useState(() => items[0].id);
   const [photos, setPhotos] = useState<OrderPhoto[]>([]);
   const [isResumedDraft, setIsResumedDraft] = useState(false);
   const [draftHydrated, setDraftHydrated] = useState(
@@ -916,7 +912,12 @@ export default function CreateOrder() {
           ? draft.items as OrderItem[]
           : [];
         if (restoredItems.length > 0) setItems(restoredItems);
-        setStep(typeof draft.step === 'number' ? Math.min(2, Math.max(0, draft.step)) : 2);
+        const savedActiveItemId = typeof draft.activeItemId === 'string' ? draft.activeItemId : '';
+        if (restoredItems.length > 0) {
+          setActiveItemId(restoredItems.some(item => item.id === savedActiveItemId)
+            ? savedActiveItemId
+            : restoredItems[0].id);
+        }
         restoreDraftImages()
           .then(savedPhotos => {
             const itemIds = new Set(restoredItems.map(item => item.id));
@@ -935,7 +936,9 @@ export default function CreateOrder() {
       setDraftHydrated(true);
       if (type) {
         const normalizedType = type.replace(/-/g, '_');
-        setItems([{ ...newItem(), category: normalizedType, name: categoryLabel(normalizedType) }]);
+        const prefetchedItem = { ...newItem(), category: normalizedType, name: categoryLabel(normalizedType) };
+        setItems([prefetchedItem]);
+        setActiveItemId(prefetchedItem.id);
       }
       if (reference) {
         try {
@@ -958,9 +961,7 @@ export default function CreateOrder() {
     if (zip) form.setValue('zipCode', zip);
     if (method === 'voice' && transcription) {
       form.setValue('description', transcription);
-      setStep(2);
     }
-    if (method === 'upload') setStep(1);
   }, []);
 
   useEffect(() => {
@@ -969,13 +970,13 @@ export default function CreateOrder() {
       sessionStorage.setItem('orderDraft', JSON.stringify({
         form: draftFormValues,
         items,
-        step,
+        activeItemId,
         builderId: selectedBuilderId ?? undefined,
       }));
     } catch {
       // Keep the in-memory form usable if session storage is unavailable.
     }
-  }, [draftFormValues, items, step, isResumedDraft, draftHydrated, selectedBuilderId]);
+  }, [draftFormValues, items, activeItemId, isResumedDraft, draftHydrated, selectedBuilderId]);
 
   useEffect(() => {
     if (!isResumedDraft || !draftHydrated || !draftImagesReady) return;
@@ -998,19 +999,31 @@ export default function CreateOrder() {
     setItems(current => {
       if (count === current.length) return current;
       if (count > current.length) {
-        return [...current, ...Array.from({ length: count - current.length }, (_, index) => newItem(current.length + index))];
+        const additions = Array.from({ length: count - current.length }, (_, index) => newItem(current.length + index));
+        setActiveItemId(additions[additions.length - 1].id);
+        return [...current, ...additions];
       }
       const retained = current.slice(0, count);
       const retainedIds = new Set(retained.map(item => item.id));
       setPhotos(existing => existing.filter(photo => retainedIds.has(photo.itemId)));
+      if (!retainedIds.has(activeItemId)) setActiveItemId(retained[retained.length - 1].id);
       return retained;
     });
   }
 
+  function addItem() {
+    if (items.length >= MAX_ITEMS) return;
+    const item = newItem(items.length);
+    setItems(current => [...current, item]);
+    setActiveItemId(item.id);
+  }
+
   function removeItem(id: string) {
     if (items.length === 1) return;
+    const remaining = items.filter(item => item.id !== id);
     setItems(current => current.filter(item => item.id !== id));
     setPhotos(current => current.filter(photo => photo.itemId !== id));
+    if (activeItemId === id) setActiveItemId(remaining[0].id);
   }
 
   function uploadPhotos(itemId: string, files: FileList | null) {
@@ -1085,15 +1098,21 @@ export default function CreateOrder() {
 
   function handleSubmit() {
     form.handleSubmit(async data => {
-      if (!items.every(item => item.category && item.quantity > 0)) {
-        setStep(0);
+      const invalidItem = items.find(item => !item.category || !Number.isFinite(item.quantity) || item.quantity < 1);
+      if (invalidItem) {
+        setActiveItemId(invalidItem.id);
+        window.requestAnimationFrame(() => {
+          const row = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(invalidItem.id)}"]`);
+          row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus();
+        });
         toast({ title: 'Add your pieces first', description: 'Choose a furniture type and quantity for every piece.', variant: 'destructive' });
         return;
       }
 
       if (!isAuthenticated) {
         sessionStorage.setItem('orderDraft', JSON.stringify({
-          form: data, items, step: 2, builderId: selectedBuilderId ?? undefined,
+          form: data, items, activeItemId, builderId: selectedBuilderId ?? undefined,
         }));
         try {
           await queueDraftImageSave(photos);
@@ -1111,6 +1130,10 @@ export default function CreateOrder() {
       }
 
       createOrderMutation.mutate({ data, currentItems: items, currentPhotos: photos });
+    }, errors => {
+      if (errors.zipCode) document.getElementById('zipCode')?.focus();
+      else if (errors.title) document.getElementById('title')?.focus();
+      else if (errors.description) document.getElementById('description')?.focus();
     })();
   }
 
@@ -1162,17 +1185,7 @@ export default function CreateOrder() {
           >
             <Home className="h-4 w-4" />
           </button>
-          {step > 0 && (
-            <button
-              type="button"
-              onClick={() => setStep(current => current - 1)}
-              aria-label="Back to previous step"
-              title="Back to previous step"
-              className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium text-[#766c5e] transition-colors hover:bg-[#eee7db] hover:text-neutral"
-            >
-              <ArrowLeft className="h-4 w-4" /> Back
-            </button>
-          )}
+          <p className="text-xs text-[#887e70]">Your request stays editable as you go.</p>
         </div>
 
         <Card className="overflow-hidden rounded-2xl border-[#e7ddcd] bg-white shadow-[0_20px_60px_-42px_rgba(55,42,25,.42)]">
@@ -1187,39 +1200,45 @@ export default function CreateOrder() {
               </div>
             ) : (
               <>
-            <StepIndicator current={step} total={3} />
-            {step === 0 && (
-              <Step1Items
-                items={items}
-                zipCode={form.watch('zipCode')}
-                onZipChange={value => form.setValue('zipCode', value, { shouldValidate: true })}
-                onCountChange={changeItemCount}
-                onUpdate={updateItem}
-                onRemove={removeItem}
-                onNext={() => setStep(1)}
-              />
-            )}
-            {step === 1 && (
-              <Step2Specifications
-                items={items}
-                photos={photos}
-                onUpdate={updateItem}
-                onUpload={uploadPhotos}
-                onRemovePhoto={index => setPhotos(current => current.filter((_, photoIndex) => photoIndex !== index))}
-                onNext={() => setStep(2)}
-                onBack={() => setStep(0)}
-              />
-            )}
-            {step === 2 && (
-              <Step3Details
-                form={form}
-                onBack={() => setStep(1)}
-                onSubmit={handleSubmit}
-                isPending={createOrderMutation.isPending}
-                estimate={estimate}
-                isAuthenticated={isAuthenticated}
-              />
-            )}
+                <div className="space-y-8">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="zipCode">Delivery ZIP code <span className="font-normal text-[#8d8579]">(required)</span></Label>
+                    <Input
+                      id="zipCode"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      maxLength={10}
+                      placeholder="e.g., 90210"
+                      {...form.register('zipCode', {
+                        onChange: event => form.setValue('zipCode', event.target.value.replace(/[^\d-]/g, '').slice(0, 10), { shouldValidate: true }),
+                      })}
+                    />
+                    {form.formState.errors.zipCode && <p role="alert" className="text-xs text-destructive">{form.formState.errors.zipCode.message}</p>}
+                    <p className="text-xs text-[#82796d]">We use this to connect your request with nearby makers.</p>
+                  </div>
+                  <OrderItemList
+                    items={items}
+                    photos={photos}
+                    activeItemId={activeItemId}
+                    categories={categories}
+                    woodSpeciesOptions={woodSpeciesOptions}
+                    woodDetails={woodDetails}
+                    onActiveChange={setActiveItemId}
+                    onUpdate={updateItem}
+                    onAdd={addItem}
+                    onRemove={removeItem}
+                    onUpload={uploadPhotos}
+                    onRemovePhoto={index => setPhotos(current => current.filter((_, photoIndex) => photoIndex !== index))}
+                  />
+                  <div className="h-px bg-[#e9e1d4]" />
+                  <Step3Details
+                    form={form}
+                    onSubmit={handleSubmit}
+                    isPending={createOrderMutation.isPending}
+                    estimate={estimate}
+                    isAuthenticated={isAuthenticated}
+                  />
+                </div>
               </>
             )}
           </CardContent>

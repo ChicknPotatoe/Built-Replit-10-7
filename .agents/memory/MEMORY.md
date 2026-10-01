@@ -13,3 +13,4 @@
 - [Neutral builder presentation](builder-neutral-display.md) — no platform-assigned skill/maturity classes; retain factual experience, work, reviews, and reviewed evidence.
 - [Browser test service workers](browser-test-service-workers.md) — block service workers when intercepting login/API requests; otherwise tests can reach the real provider.
 - [Auth0 connector access](auth0-connector-access.md) — verify live grant capabilities; the connector may support only userinfo, not application settings or tenant logs.
+- [Homepage imagery](homepage-imagery.md) — readability changes must preserve distinct card photos; replace only broken sources with subject-relevant alternatives.

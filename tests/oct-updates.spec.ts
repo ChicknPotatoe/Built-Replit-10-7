@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createHash } from "node:crypto";
 
 const base = `https://${process.env.REPLIT_DEV_DOMAIN}`;
 test.use({
@@ -10,6 +11,26 @@ test.use({
 test.beforeEach(async ({ context }) => {
   // Bypass only the preview access gate; remain an unauthenticated customer.
   await context.addInitScript(() => sessionStorage.setItem("siteAuthenticated", "true"));
+});
+
+test("homepage photo cards use six distinct, working images", async ({ page, request }) => {
+  await page.goto("/");
+  const photos = page.locator('img[src^="/images/home/"]');
+  await expect(photos).toHaveCount(6);
+  const sources = await photos.evaluateAll(images => images.map(image => image.getAttribute("src")!));
+  expect(new Set(sources).size).toBe(6);
+  const hashes = await Promise.all(sources.map(async source => {
+    const response = await request.get(source);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toMatch(/^image\//);
+    return createHash("sha256").update(await response.body()).digest("hex");
+  }));
+  expect(new Set(hashes).size).toBe(6);
+  await photos.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => photos.evaluateAll(images =>
+    images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0)
+  )).toBe(true);
+  await page.screenshot({ path: "tests/screenshots/home-distinct-card-photos.png", fullPage: true });
 });
 
 test("updated public pages, images, favicon and FAQ work on desktop and mobile", async ({ page, request }) => {
@@ -52,16 +73,13 @@ test("guest directed request keeps form and photos through login recovery, refre
   const builder = builders.find((entry: any) => !entry.isDisabled);
   expect(builder).toBeTruthy();
   await page.goto(`/create-order?type=dining_table&builderId=${builder.id}`);
-  await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("order-item-row")).toHaveCount(1);
   await page.getByLabel("Delivery ZIP code").fill("90210");
-  await page.getByRole("button", { name: "Continue to sizes & photos", exact: true }).click();
-  await expect(page.getByText("Step 2 of 3", { exact: true })).toBeVisible();
   await page.getByLabel("Width", { exact: true }).fill("72");
   await page.getByLabel("Height", { exact: true }).fill("30");
   await page.getByLabel("Depth", { exact: true }).fill("36");
   await page.locator('input[type="file"]').setInputFiles("client/public/pwa-icons/icon-192x192.png");
-  await expect(page.getByRole("button", { name: "Remove photo", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Remove .+ reference photo \d+$/ })).toBeVisible();
   await page.getByLabel("Project Title").fill("Recovery verification table");
   await page.getByLabel("Project Description").fill("A solid wood table with room for six people.");
   await expect(page.getByRole("button", { name: "Exit order flow to home" })).toBeVisible();
@@ -84,8 +102,7 @@ test("guest directed request keeps form and photos through login recovery, refre
   await expect(page.locator("h1").first()).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel("Project Title")).toHaveValue("Updated recovery table");
-  await page.getByRole("button", { name: "Back to previous step" }).click();
-  await expect(page.getByRole("button", { name: "Remove photo", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove .+ reference photo \d+$/ })).toBeVisible();
   await expect(page.getByLabel("Width", { exact: true })).toHaveValue("72");
   await page.screenshot({ path: "tests/screenshots/oct-mobile-recovered-draft.png", fullPage: true });
 });
@@ -138,7 +155,7 @@ test("home map exposes real builder profiles and directed request links on deskt
     await page.screenshot({ path: `tests/screenshots/oct-${viewport.width}-map-details.png`, fullPage: true });
     await contact.click();
     await expect(page).toHaveURL(new RegExp(`/create-order\\?builderId=${builderId}$`));
-    await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("order-item-row")).toHaveCount(1);
     await expect(page.getByText("Your request is directed to", { exact: true })).toBeVisible();
     expect(await page.locator("body").innerText()).not.toMatch(/\b(emerging|master builder|expert builder|amateur|hobbyist)\b/i);
   }

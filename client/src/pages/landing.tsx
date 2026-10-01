@@ -433,21 +433,21 @@ export default function Landing() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
                 {
-                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
+                  photo: "/images/home/keep-it-local.jpg",
                   title: "Keep it local.",
                   body: "Your maker is your neighbor — not an algorithm.",
                   cta: "Meet the makers →",
                   href: "/builders",
                 },
                 {
-                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
+                  photo: "/images/home/keep-forever.jpg",
                   title: "Buy once. Keep forever.",
                   body: "Handcrafted earns stories and outlasts trends.",
                   cta: "See work →",
                   href: "/browse-built",
                 },
                 {
-                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
+                  photo: "/images/home/less-waste.jpg",
                   title: "Less waste.",
                   body: "Less waste of materials — and your money.",
                   cta: "How it works →",
@@ -484,17 +484,17 @@ export default function Landing() {
                 {
                   num: "1", label: "Design",
                   desc: "Tell us what you want — type it, say it, or show a photo.",
-                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
+                  photo: "/images/home/design.jpg",
                 },
                 {
                   num: "2", label: "Build",
                   desc: "A local craftsperson creates your piece with care.",
-                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
+                  photo: "/images/home/build.jpg",
                 },
                 {
                   num: "3", label: "Deliver",
                   desc: "Your finished piece arrives, ready for your home.",
-                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
+                  photo: "/images/home/deliver.jpg",
                 },
               ].map((step) => (
                 <div key={step.label}

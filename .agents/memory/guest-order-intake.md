@@ -1,9 +1,15 @@
 ---
 name: Guest order intake
-description: Product rule for when customer authentication belongs in the custom-order experience
+description: Product rules for single-list customer intake and final-submit authentication
 ---
 
 Customers should be able to enter the furniture request, delivery ZIP, and project details before authentication. Authentication belongs at the final submission step, immediately before the request is sent to builders.
+
+Keep intake as one editable request list with selectable items, inline item details, and item-specific completion, rather than sequential global steps.
+
+**Why:** The user wants to add pieces and move between their photos, dimensions, and materials without stepping through a wizard.
+
+**How to apply:** New item-detail requirements should extend the inline editors and completion indicators, not introduce global Continue/Back gates. Completion of optional details is informational, not an additional submission requirement.
 
 **Why:** Requiring login at the entry point interrupts discovery and prevents customers from understanding the information needed to make a useful request.
 
