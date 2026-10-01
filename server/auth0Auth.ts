@@ -91,9 +91,16 @@ export function setupAuth0Auth(app: Express) {
   const callbackErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
     if (req.path !== "/api/callback") return next(err);
     // Never print token sets, provider responses, or credentials.
+    const message = typeof err?.message === "string" ? err.message : "";
     const category = err?.message === "id_token not present in TokenSet"
       ? "missing_id_token"
-      : err?.error === "invalid_client" ? "invalid_client" : "callback_validation_failed";
+      : err?.error === "invalid_client" || /^invalid_client\b/.test(message) ? "invalid_client"
+      : err?.error === "invalid_grant" || /^invalid_grant\b/.test(message) ? "invalid_grant"
+      : /checks\.state argument is missing/.test(message) ? "missing_transaction_cookie"
+      : /^state mismatch\b/.test(message) ? "state_mismatch"
+      : /code_verifier/.test(message) ? "pkce_validation_failed"
+      : /^invalid authorization code\b/i.test(message) ? "invalid_grant"
+      : "callback_validation_failed";
     console.error(`[auth0] Callback failed (${category}); authentication was not completed.`);
     const returnTo = safeReturnPath(req.cookies?.built_login_return_to);
     res.clearCookie("built_login_return_to", { path: "/" });
