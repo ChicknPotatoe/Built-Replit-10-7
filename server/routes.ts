@@ -2955,7 +2955,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       
       const application = await storage.createBuilderApplication({
-        userId: parseInt(userId),
+        userId: String(userId) as any,
         businessName: req.body.businessName,
         bio: req.body.bio,
         specialties: req.body.specialties,
@@ -3676,17 +3676,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
   // ─────────────────────────────────────────────────────────────────────────
 
-  app.get('/api/orders', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.userId;
-      const orders = await storage.listOrdersByBuyer(userId);
-      res.json(orders);
-    } catch (error) {
-      console.error("Error fetching orders:", error);
-      res.status(500).json({ message: "Failed to fetch orders" });
-    }
-  });
-
   app.get('/api/orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const order = await storage.getOrder(req.params.id);
@@ -3705,6 +3694,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/orders', isAuthenticated, upload.array('images', 5), async (req: any, res) => {
     try {
       const buyerId = req.userId;
+      let requestedBuilderId: number | undefined;
+      if (req.body.builderId !== undefined && req.body.builderId !== "") {
+        const rawBuilderId = String(req.body.builderId);
+        const parsedBuilderId = Number(rawBuilderId);
+        if (!/^[1-9]\d*$/.test(rawBuilderId) || !Number.isSafeInteger(parsedBuilderId)) {
+          return res.status(400).json({ message: "Please choose a valid builder." });
+        }
+        const requestedBuilder = await storage.getBuilder(parsedBuilderId);
+        if (!requestedBuilder || requestedBuilder.isDisabled) {
+          return res.status(404).json({ message: "This builder is no longer available. Please choose another builder." });
+        }
+        requestedBuilderId = requestedBuilder.id;
+      }
       const imageUrls = req.files ? req.files.map((file: any) => `/uploads/${file.filename}`) : [];
 
       let parameters: any = undefined;
@@ -3735,6 +3737,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const orderData = {
         buyerId,
+        builderId: requestedBuilderId,
         title: req.body.title,
         description: req.body.description,
         category: req.body.category,
@@ -3790,12 +3793,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const builder = await storage.getBuilderByUserId(req.userId);
       if (!builder) return res.status(403).json({ message: "Builder profile required" });
+      if (builder.isDisabled) return res.status(403).json({ message: "Builder profile is disabled." });
       if (order.builderId && String(order.builderId) !== String(builder.id)) {
         return res.status(403).json({ message: "This order is already assigned to another builder." });
       }
+      if (!["submitted", "pending", "quoted"].includes(order.status)) {
+        return res.status(409).json({ message: "Quotes cannot be submitted at this stage of the order." });
+      }
 
       const { amount, depositPct, leadTimeWeeks, notes } = req.body;
-      if (!amount) return res.status(400).json({ message: "amount is required" });
+      if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+        return res.status(400).json({ message: "A positive quote amount is required." });
+      }
 
       const quote = await storage.createQuote({
         orderId,
@@ -4350,7 +4359,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.userId as string;
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ message: "Order not found" });
-      if (order.buyerId !== Number(userId)) return res.status(403).json({ message: "Only the buyer can review" });
+      if (String(order.buyerId) !== String(userId)) return res.status(403).json({ message: "Only the buyer can review" });
       if (order.status !== 'completed') return res.status(400).json({ message: "Order must be completed before reviewing" });
 
       const existing = await storage.getOrderReview(orderId);
@@ -4825,9 +4834,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { orderId, amount, depositPct, leadTimeWeeks, notes } = req.body;
       const builder = await storage.getBuilderByUserId(req.userId);
       if (!builder) return res.status(404).json({ error: 'Builder profile not found' });
+      if (builder.isDisabled) return res.status(403).json({ error: 'Builder profile is disabled.' });
 
       const order = await storage.getOrder(orderId);
       if (!order) return res.status(404).json({ error: 'Order not found' });
+      if (order.builderId && String(order.builderId) !== String(builder.id)) {
+        return res.status(403).json({ error: 'This request is directed to another builder.' });
+      }
+      if (!["submitted", "pending", "quoted"].includes(order.status)) {
+        return res.status(409).json({ error: 'Quotes cannot be submitted at this stage of the order.' });
+      }
+      if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+        return res.status(400).json({ error: 'A positive quote amount is required.' });
+      }
 
       const quote = await storage.createQuote({
         orderId,
@@ -6984,11 +7003,12 @@ Only include items with similarity scores above 50. Sort by similarity descendin
       let query = `
         SELECT p.*,
                b.business_name AS builder_name,
-               b.profile_image_url AS builder_image,
-               u.name AS owner_name,
+               bu.profile_image_url AS builder_image,
+               NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), '') AS owner_name,
                o.title AS order_title
         FROM pieces p
         LEFT JOIN builders b ON b.id = p.builder_id
+        LEFT JOIN users bu ON bu.id = b.user_id
         LEFT JOIN users u ON u.id = p.owner_id
         LEFT JOIN orders o ON o.id = p.order_id
         WHERE p.status != 'archived'
@@ -7019,12 +7039,13 @@ Only include items with similarity scores above 50. Sort by similarity descendin
     try {
       const { rows } = await pool.query(`
         SELECT p.*,
-               b.business_name AS builder_name, b.profile_image_url AS builder_image,
+               b.business_name AS builder_name, bu.profile_image_url AS builder_image,
                b.city AS builder_city, b.state AS builder_state,
-               u.name AS owner_name,
+               NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), '') AS owner_name,
                o.title AS order_title, o.status AS order_status
         FROM pieces p
         LEFT JOIN builders b ON b.id = p.builder_id
+        LEFT JOIN users bu ON bu.id = b.user_id
         LEFT JOIN users u ON u.id = p.owner_id
         LEFT JOIN orders o ON o.id = p.order_id
         WHERE p.id = $1

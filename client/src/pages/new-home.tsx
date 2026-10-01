@@ -182,9 +182,6 @@ function BuilderCard({ builder, index, saved, onSave }: {
           <h3 className="font-semibold text-stone-800 text-sm leading-tight line-clamp-1" style={{ fontFamily: "Playfair Display, serif" }}>
             {builder.businessName}
           </h3>
-          {builder.maturity && (
-            <span className="shrink-0 text-[10px] text-stone-400 mt-0.5">{builder.maturity}</span>
-          )}
         </div>
 
         <p className="text-xs text-stone-500 mt-0.5 flex items-center gap-1">

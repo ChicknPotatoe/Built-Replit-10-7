@@ -33,7 +33,7 @@ const applicationSchema = z.object({
   tiktokUrl: z.string().url().optional().or(z.literal("")),
   foundedYear: z.number().min(1900).max(new Date().getFullYear()).optional(),
   hourlyRate: z.number().min(10).max(1000).optional(),
-  maturity: z.enum(["Emerging", "Professional", "Master"]),
+  maturity: z.string().default("Unspecified"),
   additionalInfo: z.string().min(20, "Please provide additional information (min 20 characters)")
 });
 
@@ -101,7 +101,7 @@ function BuilderVerificationApply() {
     resolver: zodResolver(applicationSchema),
     defaultValues: {
       specialties: [],
-      maturity: "Professional"
+      maturity: "Unspecified"
     }
   });
 
@@ -329,29 +329,6 @@ function BuilderVerificationApply() {
                             <FormControl>
                               <Input {...field} placeholder="Your furniture business name" data-testid="input-business-name" />
                             </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={applicationForm.control}
-                        name="maturity"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Experience Level *</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-maturity">
-                                  <SelectValue placeholder="Select experience level" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                <SelectItem value="Emerging">Emerging (0-2 years)</SelectItem>
-                                <SelectItem value="Professional">Professional (3-10 years)</SelectItem>
-                                <SelectItem value="Master">Master (10+ years)</SelectItem>
-                              </SelectContent>
-                            </Select>
                             <FormMessage />
                           </FormItem>
                         )}

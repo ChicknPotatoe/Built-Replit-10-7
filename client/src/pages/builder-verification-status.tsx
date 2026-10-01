@@ -181,7 +181,6 @@ function BuilderVerificationStatus() {
               <div>
                 <p className="text-sm text-gray-600"><strong>Business:</strong> {application.businessName}</p>
                 <p className="text-sm text-gray-600"><strong>Location:</strong> {application.location}, {application.zipCode}</p>
-                <p className="text-sm text-gray-600"><strong>Experience:</strong> {application.maturity}</p>
               </div>
             </div>
             
@@ -290,10 +289,6 @@ function BuilderVerificationStatus() {
                   </div>
                   
                   <div className="space-y-4">
-                    <div>
-                      <label className="text-sm font-medium text-gray-700">Experience Level</label>
-                      <p className="text-sm text-gray-900">{application.maturity}</p>
-                    </div>
                     {application.foundedYear && (
                       <div>
                         <label className="text-sm font-medium text-gray-700">Founded Year</label>

@@ -422,32 +422,32 @@ export default function Landing() {
       </section>
 
       {/* Why Get It Built + How it works — stacked, each horizontal on mobile */}
-      <section className="py-10 bg-[#fafaf9] border-b border-gray-100">
+      <section className="py-12 sm:py-16 bg-[#faf8f3] border-b border-[#e8e1d5]">
         <div className="max-w-6xl mx-auto px-6">
 
           {/* ── Why Get It Built ── */}
-          <div className="mb-10">
-            <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">Why custom</p>
-            <h2 className="font-display text-xl text-neutral mb-4">Why Get It Built</h2>
+          <div className="mb-12">
+            <p className="text-xs font-semibold tracking-[0.18em] uppercase text-[#8b765d] mb-2">Why custom</p>
+            <h2 className="font-display text-2xl sm:text-3xl text-neutral mb-5">Why Get It Built</h2>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
                 {
-                  photo: "https://thumbs.dreamstime.com/b/carpenter-laptop-people-workshop-handshake-cooperation-production-process-shaking-hands-furniture-carpenter-laptop-443225559.jpg",
+                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
                   title: "Keep it local.",
                   body: "Your maker is your neighbor — not an algorithm.",
                   cta: "Meet the makers →",
                   href: "/builders",
                 },
                 {
-                  photo: "https://i.etsystatic.com/38842234/r/il/d62f31/7557537101/il_794xN.7557537101_gwcg.jpg",
+                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
                   title: "Buy once. Keep forever.",
                   body: "Handcrafted earns stories and outlasts trends.",
                   cta: "See work →",
                   href: "/browse-built",
                 },
                 {
-                  photo: "https://woodnbits.com/wp-content/uploads/2026/04/eco_friendly_reclaimed_wood_use_h7ay0.jpg",
+                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
                   title: "Less waste.",
                   body: "Less waste of materials — and your money.",
                   cta: "How it works →",
@@ -455,8 +455,7 @@ export default function Landing() {
                 },
               ].map((card) => (
                 <a key={card.title} href={card.href}
-                  className="relative rounded-2xl overflow-hidden flex flex-col shadow-sm group"
-                  style={{ minHeight: 200 }}
+                  className="relative rounded-2xl overflow-hidden flex flex-col shadow-sm group min-h-[245px] sm:min-h-[285px]"
                 >
                   <img
                     src={card.photo}
@@ -464,10 +463,10 @@ export default function Landing() {
                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-                  <div className="relative mt-auto p-3">
-                    <h3 className="font-display text-[13px] text-white leading-snug">{card.title}</h3>
-                    <p className="text-[10px] text-white/75 leading-relaxed mt-0.5">{card.body}</p>
-                    <span className="text-[10px] text-white/60 mt-1 block group-hover:text-white/90 transition-colors">{card.cta}</span>
+                  <div className="relative mt-auto p-5 sm:p-6">
+                    <h3 className="font-display text-xl sm:text-2xl text-white leading-snug">{card.title}</h3>
+                    <p className="text-sm sm:text-base text-white/85 leading-relaxed mt-2 max-w-[30ch]">{card.body}</p>
+                    <span className="text-sm font-semibold text-white/75 mt-3 block group-hover:text-white transition-colors">{card.cta}</span>
                   </div>
                 </a>
               ))}
@@ -476,31 +475,30 @@ export default function Landing() {
 
           {/* ── How it works — 3 steps ── */}
           <div id="what-do-you-need">
-            <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-1">The process</p>
-            <h2 className="font-display text-xl text-neutral mb-4">How it works</h2>
+            <p className="text-xs font-semibold tracking-[0.18em] uppercase text-[#8b765d] mb-2">The process</p>
+            <h2 className="font-display text-2xl sm:text-3xl text-neutral mb-5">How it works</h2>
 
             {/* 3 steps — always 3-col grid */}
-            <div className="grid grid-cols-3 gap-3 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               {[
                 {
                   num: "1", label: "Design",
                   desc: "Tell us what you want — type it, say it, or show a photo.",
-                  photo: "https://woodworkingplanshq.com/wp-content/uploads/2024/09/draw-furniture-plans.png",
+                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
                 },
                 {
                   num: "2", label: "Build",
                   desc: "A local craftsperson creates your piece with care.",
-                  photo: "https://images.pexels.com/photos/6790065/pexels-photo-6790065.jpeg?auto=compress&cs=tinysrgb&w=900",
+                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
                 },
                 {
                   num: "3", label: "Deliver",
                   desc: "Your finished piece arrives, ready for your home.",
-                  photo: "https://media.istockphoto.com/id/1193079766/photo/loading-furniture-into-removal-truck.jpg?s=612x612&w=0&k=20&c=EKHZ70dKjC8DtBOMwi01SeQXBcnH3tFvJuQKtT4oL_Y=",
+                  photo: "/attached_assets/iStock-1479649126_1753193061035.jpg",
                 },
               ].map((step) => (
                 <div key={step.label}
-                  className="relative rounded-2xl overflow-hidden shadow-sm"
-                  style={{ minHeight: 200 }}
+                  className="relative rounded-2xl overflow-hidden shadow-sm min-h-[235px] sm:min-h-[275px]"
                 >
                   <img
                     src={step.photo}
@@ -508,12 +506,12 @@ export default function Landing() {
                     className="absolute inset-0 w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/10" />
-                  <div className="relative h-full flex flex-col p-3">
+                  <div className="relative min-h-[235px] sm:min-h-[275px] flex flex-col p-5 sm:p-6">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-white/50 uppercase tracking-widest">{step.num}</span>
-                      <span className="font-display text-sm font-semibold text-white">{step.label}</span>
+                      <span className="text-xs font-bold text-white/70 uppercase tracking-widest">0{step.num}</span>
+                      <span className="font-display text-xl sm:text-2xl font-semibold text-white">{step.label}</span>
                     </div>
-                    <p className="mt-auto text-[10px] text-white/75 leading-relaxed">{step.desc}</p>
+                    <p className="mt-auto text-sm sm:text-base text-white/90 leading-relaxed max-w-[32ch]">{step.desc}</p>
                   </div>
                 </div>
               ))}

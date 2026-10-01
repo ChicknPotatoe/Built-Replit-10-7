@@ -7,6 +7,9 @@ const STATIC_RESOURCES = [
   '/',
   '/manifest.json',
   '/offline.html',
+  '/favicon.svg',
+  '/favicon.ico',
+  '/pwa-icons/icon-192x192.png',
   // Add other static resources as needed
 ];
 

@@ -5,7 +5,7 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "theme_color": "#3f7e8d",
   "orientation": "portrait",
   "scope": "/",
   "lang": "en-US",
@@ -58,22 +58,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "/pwa-screenshots/wide-screenshot.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Browse local furniture builders"
-    },
-    {
-      "src": "/pwa-screenshots/narrow-screenshot.png",
-      "sizes": "390x844",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Track your custom orders"
     }
   ],
   "shortcuts": [

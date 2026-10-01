@@ -17,7 +17,6 @@ interface BuilderMatch {
   zip_code: string;
   instagram_url: string | null;
   website_url: string | null;
-  maturity: string;
   verified: boolean;
 }
 

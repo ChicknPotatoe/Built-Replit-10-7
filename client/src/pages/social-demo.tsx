@@ -130,24 +130,6 @@ export default function SocialDemo() {
                 </Card>
 
                 <Card className="p-4">
-                  <h3 className="font-semibold mb-3">Top Builders This Week</h3>
-                  <div className="space-y-3">
-                    {[
-                      { name: 'Sarah Johnson', shares: 12, votes: 156 },
-                      { name: 'Mike Chen', shares: 8, votes: 134 },
-                      { name: 'Emma Rodriguez', shares: 6, votes: 98 }
-                    ].map((builder, index) => (
-                      <div key={index} className="flex justify-between items-center text-sm">
-                        <span className="font-medium">{builder.name}</span>
-                        <div className="text-gray-500">
-                          {builder.shares} shares • {builder.votes} votes
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-
-                <Card className="p-4">
                   <h3 className="font-semibold mb-3">Platform Stats</h3>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">

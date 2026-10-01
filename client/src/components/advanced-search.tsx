@@ -17,7 +17,6 @@ interface SearchFilters {
   priceRange: [number, number];
   rating: number;
   availability: string;
-  experience: string;
 }
 
 interface AdvancedSearchProps {
@@ -45,8 +44,7 @@ export function AdvancedSearch({ onSearch, onReset, isSearching = false }: Advan
     materials: [],
     priceRange: [500, 5000],
     rating: 0,
-    availability: '',
-    experience: ''
+    availability: ''
   });
 
   const [isExpanded, setIsExpanded] = useState(false);
@@ -64,8 +62,7 @@ export function AdvancedSearch({ onSearch, onReset, isSearching = false }: Advan
       materials: [],
       priceRange: [500, 5000],
       rating: 0,
-      availability: '',
-      experience: ''
+      availability: ''
     });
     onReset();
   };
@@ -252,8 +249,8 @@ export function AdvancedSearch({ onSearch, onReset, isSearching = false }: Advan
               />
             </div>
 
-            {/* Rating & Experience */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Rating & Availability */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="font-body font-medium text-neutral flex items-center gap-1">
                   <Star className="h-4 w-4" />
@@ -271,24 +268,6 @@ export function AdvancedSearch({ onSearch, onReset, isSearching = false }: Advan
                     <SelectItem value="3">3+ stars</SelectItem>
                     <SelectItem value="4">4+ stars</SelectItem>
                     <SelectItem value="5">5 stars only</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="font-body font-medium text-neutral">Experience Level</Label>
-                <Select
-                  value={filters.experience}
-                  onValueChange={(value) => setFilters(prev => ({ ...prev, experience: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Any experience" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">Any experience</SelectItem>
-                    <SelectItem value="Amateur">Amateur</SelectItem>
-                    <SelectItem value="Professional">Professional</SelectItem>
-                    <SelectItem value="Expert">Expert</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

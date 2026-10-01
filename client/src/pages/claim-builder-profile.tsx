@@ -29,7 +29,6 @@ interface VerifiedBuilder {
   id: number;
   businessName: string;
   location: string;
-  maturity: string;
   specialties: string[];
   rating: number;
   reviewCount: number;
@@ -117,16 +116,6 @@ export default function ClaimBuilderProfile() {
     });
   };
 
-  const getMaturityColor = (maturity: string) => {
-    switch (maturity) {
-      case 'Expert': return 'bg-purple-100 text-purple-800';
-      case 'Professional': return 'bg-blue-100 text-blue-800';
-      case 'Amateur': return 'bg-green-100 text-green-800';
-      case 'Hobbyist': return 'bg-gray-100 text-gray-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -205,9 +194,6 @@ export default function ClaimBuilderProfile() {
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-3">
                             <h4 className="font-semibold">{builder.businessName}</h4>
-                            <Badge className={getMaturityColor(builder.maturity)}>
-                              {builder.maturity}
-                            </Badge>
                             {builder.verified && (
                               <Badge variant="secondary" className="bg-green-100 text-green-800">
                                 <CheckCircle className="h-3 w-3 mr-1" />
@@ -297,9 +283,6 @@ export default function ClaimBuilderProfile() {
                     <MapPin className="h-4 w-4" />
                     {selectedBuilder.location}
                   </div>
-                  <Badge className={getMaturityColor(selectedBuilder.maturity)}>
-                    {selectedBuilder.maturity}
-                  </Badge>
                 </div>
               </CardContent>
             </Card>

@@ -5,7 +5,7 @@ import { FurnitureExplorer } from "@/components/furniture-explorer";
 
 export default function BrowseFurniture() {
   const { toast } = useToast();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   // Handle URL parameters for context from landing page
   useEffect(() => {
@@ -21,33 +21,6 @@ export default function BrowseFurniture() {
     }
   }, [toast]);
 
-  // Redirect to login if not authenticated
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      toast({
-        title: "Authentication Required",
-        description: "Please sign in to browse furniture and save your preferences.",
-        variant: "destructive",
-      });
-      setTimeout(() => {
-        window.location.href = "/api/login";
-      }, 500);
-      return;
-    }
-  }, [isAuthenticated, isLoading, toast]);
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return null;
-  }
-
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
@@ -62,9 +35,11 @@ export default function BrowseFurniture() {
               <a href="/" className="text-neutral hover:text-primary transition-colors">
                 ← Back to Home
               </a>
-              <a href="/api/logout" className="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
-                Sign Out
-              </a>
+              {isAuthenticated && (
+                <a href="/api/logout" className="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                  Sign Out
+                </a>
+              )}
             </div>
           </div>
         </div>

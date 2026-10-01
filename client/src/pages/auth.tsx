@@ -9,12 +9,19 @@ import { useAuth } from "@/hooks/useAuth";
 export default function AuthPage() {
   const { isAuthenticated, isLoading } = useAuth();
   const [, navigate] = useLocation();
+  const params = new URLSearchParams(window.location.search);
+  const requestedReturn = params.get("returnTo");
+  const returnTo = requestedReturn?.startsWith("/") &&
+    !requestedReturn.startsWith("//") && !/[\\\r\n]/.test(requestedReturn)
+    ? requestedReturn : "/dashboard";
+  const signInFailed = params.get("error") === "sign_in_failed";
+  const isOrderReturn = returnTo.startsWith("/create-order");
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate("/dashboard");
+      navigate(returnTo);
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, returnTo]);
 
   if (isLoading) {
     return (
@@ -61,6 +68,18 @@ export default function AuthPage() {
               </CardHeader>
 
               <CardContent className="space-y-4">
+                {signInFailed && (
+                  <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    <p className="font-semibold">Sign-in could not be completed</p>
+                    <p className="mt-1">The sign-in provider did not complete authentication. Please try again.</p>
+                    {isOrderReturn && (
+                      <>
+                        <p className="mt-2">Your request draft is still saved in this browser.</p>
+                        <a className="mt-2 inline-block font-semibold underline" href={returnTo}>Return to your request</a>
+                      </>
+                    )}
+                  </div>
+                )}
                 <a href="/become-builder" className="block w-full">
                   <Button
                     variant="outline"
@@ -71,7 +90,7 @@ export default function AuthPage() {
                 </a>
 
                 <Button
-                  onClick={() => window.location.href = '/api/login'}
+                  onClick={() => window.location.href = `/api/login?returnTo=${encodeURIComponent(returnTo)}`}
                   className="w-full bg-teal-600 hover:bg-teal-700 text-white py-6 text-lg font-medium rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl"
                 >
                   Sign In / Sign Up

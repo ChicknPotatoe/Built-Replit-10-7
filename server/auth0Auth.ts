@@ -1,6 +1,22 @@
-import { Express } from "express";
-import { auth, requiresAuth } from "express-openid-connect";
+import { Express, type ErrorRequestHandler } from "express";
+import { auth } from "express-openid-connect";
 import { storage } from "./storage";
+
+function safeReturnPath(value: unknown): string {
+  if (typeof value !== "string" || !value.startsWith("/") ||
+    value.startsWith("//") || /[\\\r\n]/.test(value)) return "/dashboard";
+  return value;
+}
+
+async function findAuth0User(identity: { sub: string; email?: string; email_verified?: boolean }) {
+  const bySubject = await storage.getUserByAuth0Id(identity.sub);
+  if (bySubject) return bySubject;
+  // Legacy accounts can retain their existing IDs and order foreign keys.
+  // Never link by an unverified email supplied by an identity provider.
+  return identity.email && identity.email_verified === true
+    ? storage.getUserByEmail(identity.email)
+    : undefined;
+}
 
 function getBaseURL(): string {
   // In the Replit development workflow, use the preview host so the
@@ -47,14 +63,17 @@ export function setupAuth0Auth(app: Express) {
   const config = {
     authRequired: false,
     auth0Logout: true,
-    secret: process.env.AUTH0_SECRET!,
-    clientSecret: process.env.AUTH0_SECRET!,
+    // Session signing and Auth0 application credentials are separate concerns.
+    secret: process.env.SESSION_SECRET || process.env.AUTH0_SECRET!,
+    // Preserve the legacy key until the dedicated client secret is configured.
+    clientSecret: process.env.AUTH0_CLIENT_SECRET || process.env.AUTH0_SECRET!,
     baseURL,
     clientID: process.env.AUTH0_CLIENT_ID!,
     issuerBaseURL: formattedIssuerURL,
     legacySameSiteCookie: true,
     authorizationParams: {
       response_type: "code",
+      response_mode: "query",
       scope: "openid profile email",
     },
     routes: {
@@ -67,6 +86,19 @@ export function setupAuth0Auth(app: Express) {
 
   app.use(auth(config));
 
+  const callbackErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
+    if (req.path !== "/api/callback") return next(err);
+    // Never print token sets, provider responses, or credentials.
+    const category = err?.message === "id_token not present in TokenSet"
+      ? "missing_id_token"
+      : err?.error === "invalid_client" ? "invalid_client" : "callback_validation_failed";
+    console.error(`[auth0] Callback failed (${category}); authentication was not completed.`);
+    const returnTo = safeReturnPath(req.cookies?.built_login_return_to);
+    res.clearCookie("built_login_return_to", { path: "/" });
+    res.redirect(`/auth?error=sign_in_failed&returnTo=${encodeURIComponent(returnTo)}`);
+  };
+  app.use(callbackErrorHandler);
+
   app.get('/api/auth/user', async (req: any, res) => {
     try {
       if (!req.oidc.isAuthenticated()) {
@@ -75,7 +107,7 @@ export function setupAuth0Auth(app: Express) {
 
       const auth0User = req.oidc.user;
       
-      let user = await storage.getUserByEmail(auth0User.email);
+      let user = await findAuth0User(auth0User);
       
       if (!user) {
         user = await storage.createUser({
@@ -88,9 +120,8 @@ export function setupAuth0Auth(app: Express) {
           stripeCustomerId: null,
           stripeSubscriptionId: null,
         });
-      } else if (!user.auth0Id) {
+      } else {
         user = await storage.updateUser(user.id, {
-          auth0Id: auth0User.sub,
           firstName: auth0User.given_name || user.firstName,
           lastName: auth0User.family_name || user.lastName,
           profileImageUrl: auth0User.picture || user.profileImageUrl,
@@ -105,13 +136,7 @@ export function setupAuth0Auth(app: Express) {
   });
 
   app.get('/api/login', (req, res) => {
-    const requestedReturnTo = typeof req.query.returnTo === "string"
-      ? req.query.returnTo
-      : "/dashboard";
-    const returnTo = requestedReturnTo.startsWith("/") &&
-      !requestedReturnTo.startsWith("//")
-      ? requestedReturnTo
-      : "/dashboard";
+    const returnTo = safeReturnPath(req.query.returnTo);
 
     // Auth0's transaction cookie must be created on the same host that
     // receives the callback. This matters when a preview/custom domain
@@ -124,7 +149,17 @@ export function setupAuth0Auth(app: Express) {
       );
     }
 
-    res.oidc.login({ returnTo });
+    res.cookie("built_login_return_to", returnTo, {
+      httpOnly: true,
+      secure: canonicalOrigin.startsWith("https:"),
+      sameSite: "lax",
+      maxAge: 10 * 60 * 1000,
+      path: "/",
+    });
+    res.oidc.login({
+      returnTo,
+      authorizationParams: { response_type: "code", response_mode: "query", scope: "openid profile email" },
+    });
   });
 }
 
@@ -135,7 +170,7 @@ export async function isAuthenticated(req: any, res: any, next: any) {
 
   try {
     const auth0User = req.oidc.user;
-    const user = await storage.getUserByEmail(auth0User.email);
+    const user = await findAuth0User(auth0User);
     
     if (!user) {
       return res.status(404).json({ message: "User not found" });

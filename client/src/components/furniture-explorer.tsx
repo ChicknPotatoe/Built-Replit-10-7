@@ -176,17 +176,10 @@ export function FurnitureExplorer() {
   };
 
   const handleStartOrder = (item: any) => {
-    if (!isAuthenticated) {
-      toast({
-        title: "Sign in to tell us your preferences or save your list",
-        description: "We'll use your likes and dislikes to create better custom designs for you.",
-        variant: "default",
-      });
-      return;
-    }
-
     // Navigate to order creation with pre-filled data
-    window.location.href = `/create-order?reference=${encodeURIComponent(JSON.stringify({
+    const categoryMap: Record<string, string> = { tables: 'dining_table', chairs: 'chair', beds: 'bed_frame', storage: 'cabinet' };
+    const category = categoryMap[item.type] || 'other';
+    window.location.href = `/create-order?type=${category}&reference=${encodeURIComponent(JSON.stringify({
       title: item.title,
       builder: item.builder,
       image: item.image,

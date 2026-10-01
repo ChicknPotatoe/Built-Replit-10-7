@@ -90,7 +90,6 @@ interface Builder {
   furnitureCategories?: string[];
   builderCapabilities?: string[];
   foundedYear?: number;
-  maturity: string;
   status?: string;
   verified: boolean;
   isActive: boolean;
@@ -185,7 +184,6 @@ interface NewBuilderForm {
   instagramUrl: string;
   tiktokUrl: string;
   foundedYear: string;
-  maturity: string;
   adminNotes: string;
 }
 
@@ -347,7 +345,6 @@ function BuilderDetailDrawer({ builderId, open, onClose }: { builderId: number |
                     <Badge className={b.verified ? "bg-green-500 text-white" : "bg-gray-600 text-white"}>
                       {b.verified ? <><CheckCircle className="h-3 w-3 mr-1" />Verified</> : <><XCircle className="h-3 w-3 mr-1" />Unverified</>}
                     </Badge>
-                    <Badge className="bg-gray-700 text-white">{b.maturity}</Badge>
                     {b.optedIn && <Badge className="bg-teal-600 text-white">Opted In</Badge>}
                     {b.adminContactedAt && <Badge className="bg-blue-600 text-white">Contacted</Badge>}
                     {b.isDisabled && <Badge className="bg-red-600 text-white">Disabled</Badge>}
@@ -799,12 +796,8 @@ const COL_DEFS: ColDef[] = [
     options: ['identified','valid','rejected','agent_valid','agent_rejected'],
     meta: { def: "Internal pipeline stage tracking where this builder is in the onboarding process.", public: "Not shown publicly. 'Verified' status may surface as a trust badge on the profile.", usage: "Drives admin workflow views, outreach sequencing, and reporting dashboards. Determines which builders appear in the pipeline funnel chart." } },
 
-  { key: 'maturity', label: 'Maturity', defaultOn: true, type: 'select',
-    options: ['Hobbyist','Emerging','Professional','Established','Master'],
-    meta: { def: "Hobbyist: under ~3 years, side-project scale. Emerging: ~3–7 years, growing but still simple/moderate work. Professional: ~7–12 years, consistent skilled output, full-time business. Established: ~12–20 years, large body of advanced work, strong reputation. Master: 20+ years, or major recognition regardless of age (awards, museum collections, notable apprenticeships, industry press).", public: "Displayed as a badge on the public profile page and in search result cards.", usage: "Used in the browse-builders filter sidebar, search ranking, and the admin maturity bar chart." } },
-
   { key: 'verified', label: 'Verified', defaultOn: true, type: 'boolean',
-    meta: { def: "Whether an admin has manually verified this builder's credentials and quality.", public: "Shown as a 'Verified' checkmark badge on the public profile and in search result cards.", usage: "Boosts the builder's search ranking. Buyers can filter to show only verified builders." } },
+    meta: { def: "Whether an admin has manually confirmed this builder's identity or credentials.", public: "Shown as a 'Verified' checkmark badge on the public profile and in search result cards.", usage: "Records verification status and allows buyers to filter for verified builders." } },
 
   { key: 'listed', label: 'Listed', defaultOn: true, type: 'boolean',
     meta: { def: "Whether this builder is publicly visible in search and browse results.", public: "Unlisted builders are completely hidden from all public browse, search, and map views.", usage: "Toggle to temporarily hide a builder without deleting them — used during onboarding review or if they request a pause." } },
@@ -816,19 +809,19 @@ const COL_DEFS: ColDef[] = [
     meta: { def: "Whether the builder has formally opted into the Built In By For platform and its terms.", public: "Not shown publicly.", usage: "Used to gate outreach email sends, filter builders eligible for platform features, and track consent for marketing." } },
 
   { key: 'websiteUrl', label: 'Website', defaultOn: true, type: 'url',
-    meta: { def: "The builder's personal or business website URL.", public: "Shown as a clickable 'Website' link icon on the public profile page.", usage: "Contributes to the Quality score (+2 pts). Gives buyers an external reference for the builder's work and credibility." } },
+    meta: { def: "The builder's personal or business website URL.", public: "Shown as a clickable 'Website' link icon on the public profile page.", usage: "Contributes to profile completeness (+2 pts). Gives buyers an external reference for the builder's work." } },
 
   { key: 'instagramUrl', label: 'Instagram', defaultOn: true, type: 'url',
-    meta: { def: "The builder's Instagram profile URL.", public: "Shown as an Instagram icon link on the public profile page.", usage: "Contributes to Quality score (+2 pts). Instagram is the highest-signal social proof for furniture builders — buyers frequently check it." } },
+    meta: { def: "The builder's Instagram profile URL.", public: "Shown as an Instagram icon link on the public profile page.", usage: "Contributes to profile completeness (+2 pts). Buyers may use it to view the builder's work." } },
 
   { key: 'facebookUrl', label: 'Facebook', defaultOn: false, type: 'url',
-    meta: { def: "The builder's Facebook page URL.", public: "Shown as a Facebook icon link on the public profile page.", usage: "Contributes to Quality score (+1 pt). Useful for builders with local community pages or marketplace presence." } },
+    meta: { def: "The builder's Facebook page URL.", public: "Shown as a Facebook icon link on the public profile page.", usage: "Contributes to profile completeness (+1 pt). Useful for builders with local community pages or marketplace presence." } },
 
   { key: 'pinterestUrl', label: 'Pinterest', defaultOn: false, type: 'url',
-    meta: { def: "The builder's Pinterest profile URL.", public: "Shown as a Pinterest icon link on the public profile page.", usage: "Contributes to Quality score (+1 pt). Pinterest boards are a strong portfolio signal for design-forward furniture makers." } },
+    meta: { def: "The builder's Pinterest profile URL.", public: "Shown as a Pinterest icon link on the public profile page.", usage: "Contributes to profile completeness (+1 pt). Buyers may use it to view the builder's work." } },
 
   { key: 'tiktokUrl', label: 'TikTok', defaultOn: false, type: 'url',
-    meta: { def: "The builder's TikTok profile URL.", public: "Shown as a TikTok icon link on the public profile page.", usage: "Contributes to Quality score (+1 pt). Increasingly important for builders who document their craft process." } },
+    meta: { def: "The builder's TikTok profile URL.", public: "Shown as a TikTok icon link on the public profile page.", usage: "Contributes to profile completeness (+1 pt). Useful for builders who document their craft process." } },
 
   { key: 'etsyUrl', label: 'Etsy Shop', defaultOn: false, type: 'url',
     meta: { def: "The builder's Etsy shop URL.", public: "Admin-only. Not shown publicly on the site.", usage: "Tracked internally to identify builders who already sell online and assess their product range, pricing, and customer feedback before outreach." } },
@@ -842,22 +835,22 @@ const COL_DEFS: ColDef[] = [
     meta: { def: "Operational capabilities this builder offers: whether they have a physical showroom, carry existing inventory buyers can purchase, and/or accept fully custom build orders.", public: "Admin-only. Not shown publicly yet.", usage: "Used to filter and match builders to buyer intent. A buyer browsing in-stock pieces is matched to builders with inventory; a buyer requesting custom work is matched to those who take custom orders." } },
 
   { key: 'specialties', label: 'Specialties', defaultOn: false, type: 'specialties',
-    meta: { def: "A list of furniture types or styles this builder specializes in (e.g. dining tables, live edge, mid-century).", public: "Displayed as tags on the public profile page and in search result cards.", usage: "Powers keyword search matching. Buyers searching for a specific furniture type are matched to builders with that specialty. Contributes to Quality score (+2 pts)." } },
+    meta: { def: "A list of furniture types or styles this builder specializes in (e.g. dining tables, live edge, mid-century).", public: "Displayed as tags on the public profile page and in search result cards.", usage: "Powers keyword search matching. Buyers searching for a specific furniture type are matched to builders with that specialty. Contributes to profile completeness (+2 pts)." } },
 
   { key: 'bio', label: 'Bio', defaultOn: false, type: 'textarea',
-    meta: { def: "A short written description of the builder, their craft, and their style.", public: "Shown prominently on the public profile page below the builder's name.", usage: "Core of the public profile. Buyers read this to evaluate the builder's personality and approach. Contributes to Quality score (up to +2 pts based on length)." } },
+    meta: { def: "A short written description of the builder, their craft, and their style.", public: "Shown prominently on the public profile page below the builder's name.", usage: "Core of the public profile. Buyers read this to understand the builder's approach. Contributes to profile completeness (up to +2 pts based on length)." } },
 
   { key: 'yearsExperience', label: 'Yrs Experience', defaultOn: true, type: 'number',
-    meta: { def: "How many years this builder has been doing woodworking/furniture-making. Must be a whole number ≥ 0. Used together with Maturity to calibrate experience level.", public: "May appear on the public profile as part of the builder's story.", usage: "Informs Maturity assignment. Hobbyist <3, Emerging 3–7, Professional 7–12, Established 12–20, Master 20+." } },
+    meta: { def: "How many years this builder has been doing woodworking/furniture-making. Must be a whole number ≥ 0.", public: "May appear on the public profile as part of the builder's story.", usage: "Provides a factual summary of the builder's work experience." } },
 
   { key: 'totalPiecesMade', label: 'Pieces Made', defaultOn: true, type: 'number',
-    meta: { def: "Approximate total number of pieces (furniture items) this builder has completed across their career. Must be a whole number ≥ 0.", public: "May appear on the public profile as a credibility signal.", usage: "Helps calibrate Maturity and gives buyers a sense of the builder's output volume." } },
+    meta: { def: "Approximate total number of pieces (furniture items) this builder has completed across their career. Must be a whole number ≥ 0.", public: "May appear on the public profile as a factual summary.", usage: "Gives buyers a sense of the builder's output volume." } },
 
   { key: 'foundedYear', label: 'Founded', defaultOn: false, type: 'number',
-    meta: { def: "The year the builder started their woodworking business.", public: "Shown on the public profile as 'Est. [year]'.", usage: "Communicates experience longevity to buyers. Contributes to Quality score (+1 pt)." } },
+    meta: { def: "The year the builder started their woodworking business.", public: "Shown on the public profile as 'Est. [year]'.", usage: "Communicates experience longevity to buyers. Contributes to profile completeness (+1 pt)." } },
 
   { key: 'businessAddress', label: 'Address', defaultOn: false, type: 'text',
-    meta: { def: "The physical street address of the builder's workshop or showroom.", public: "Shown on the public profile for builders who want in-person visits.", usage: "Contributes to Quality score (+1 pt). Helps buyers planning local pickups or showroom visits." } },
+    meta: { def: "The physical street address of the builder's workshop or showroom.", public: "Shown on the public profile for builders who want in-person visits.", usage: "Contributes to profile completeness (+1 pt). Helps buyers planning local pickups or showroom visits." } },
 
   { key: 'sourceStatus', label: 'Source Status', defaultOn: false, type: 'text',
     meta: { def: "How and where this builder was originally discovered or sourced (e.g. 'Instagram scrape', 'referral', 'self-signup').", public: "Admin-only. Never shown publicly.", usage: "Used internally to track lead source quality and prioritize outreach batches." } },
@@ -880,8 +873,8 @@ const COL_DEFS: ColDef[] = [
   { key: 'agentNotes', label: 'Agent Notes', defaultOn: false, type: 'textarea',
     meta: { def: "Detailed notes written by the AI agent describing what it found when researching this builder.", public: "Admin-only. Never shown publicly.", usage: "Full research log: which URLs were checked, what was scraped, and why a status decision was made." } },
 
-  { key: 'quality', label: 'Quality', defaultOn: true, type: 'computed', sortable: true,
-    meta: { def: "A computed completeness score (0–16) based on how many profile fields are filled in.", public: "Not shown as a number publicly. Higher-quality profiles are ranked higher in search results.", usage: "Used to prioritize builders in search results and to identify builders whose profiles need enrichment. Recomputed live from current field values." } },
+  { key: 'quality', label: 'Profile Completeness', defaultOn: true, type: 'computed', sortable: true,
+    meta: { def: "A computed profile-completeness score (0–16) based on how many profile fields are filled in.", public: "Admin-only. Not shown publicly.", usage: "Helps identify builder profiles that need information enrichment. Recomputed live from current field values." } },
 
   { key: 'createdAt', label: 'Added', defaultOn: false, type: 'date',
     meta: { def: "The date this builder record was first created in the system.", public: "Admin-only. Never shown publicly.", usage: "Used for reporting on new builder acquisition over time and for auditing record age." } },
@@ -926,7 +919,6 @@ export default function AdminBuilders() {
     instagramUrl: '',
     tiktokUrl: '',
     foundedYear: '',
-    maturity: 'Professional',
     adminNotes: ''
   });
 
@@ -1087,12 +1079,6 @@ export default function AdminBuilders() {
     { label: 'Listed', value: builders.filter(b => b.listed).length },
   ];
 
-  const maturityData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    builders.forEach(b => { const m = b.maturity || 'Unknown'; counts[m] = (counts[m] || 0) + 1; });
-    return Object.entries(counts).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
-  }, [builders]);
-
   const cityData = useMemo(() => {
     const counts: Record<string, number> = {};
     builders.forEach(b => {
@@ -1123,7 +1109,7 @@ export default function AdminBuilders() {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/builders'] });
       toast({ title: "Builder added", description: "New builder has been added successfully." });
       setShowAddDialog(false);
-      setNewBuilderForm({ businessName: '', location: '', zipCode: '', bio: '', specialties: [], websiteUrl: '', instagramUrl: '', tiktokUrl: '', foundedYear: '', maturity: 'Professional', adminNotes: '' });
+      setNewBuilderForm({ businessName: '', location: '', zipCode: '', bio: '', specialties: [], websiteUrl: '', instagramUrl: '', tiktokUrl: '', foundedYear: '', adminNotes: '' });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to add builder.", variant: "destructive" });
@@ -1163,6 +1149,7 @@ export default function AdminBuilders() {
       ...newBuilderForm,
       specialties: newBuilderForm.specialties.length > 0 ? newBuilderForm.specialties : newBuilderForm.bio.split(',').map((s: string) => s.trim()).filter((s: string) => s),
       foundedYear: newBuilderForm.foundedYear ? parseInt(newBuilderForm.foundedYear) : undefined,
+      maturity: 'Unspecified',
     });
   };
 
@@ -1546,23 +1533,9 @@ export default function AdminBuilders() {
                         <Label>Bio / Specialties</Label>
                         <Textarea value={newBuilderForm.bio} onChange={(e) => setNewBuilderForm({...newBuilderForm, bio: e.target.value})} placeholder="Custom furniture maker specializing in tables, chairs, cabinets..." />
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <Label>Founded Year</Label>
-                          <Input type="number" value={newBuilderForm.foundedYear} onChange={(e) => setNewBuilderForm({...newBuilderForm, foundedYear: e.target.value})} placeholder="2020" />
-                        </div>
-                        <div>
-                          <Label>Maturity Level</Label>
-                          <Select value={newBuilderForm.maturity} onValueChange={(v) => setNewBuilderForm({...newBuilderForm, maturity: v})}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Emerging">Emerging</SelectItem>
-                              <SelectItem value="Professional">Professional</SelectItem>
-                              <SelectItem value="Established">Established</SelectItem>
-                              <SelectItem value="Master">Master</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
+                      <div>
+                        <Label>Founded Year</Label>
+                        <Input type="number" value={newBuilderForm.foundedYear} onChange={(e) => setNewBuilderForm({...newBuilderForm, foundedYear: e.target.value})} placeholder="2020" />
                       </div>
                       <div>
                         <Label>Website URL</Label>
@@ -1773,27 +1746,6 @@ export default function AdminBuilders() {
                   </CardContent>
                 </Card>
 
-                {/* Maturity breakdown */}
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-gray-600">By Maturity</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={160}>
-                      <BarChart data={maturityData} margin={{ left: 0, right: 8, top: 4, bottom: 4 }}>
-                        <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip formatter={(v: any) => [v, 'Builders']} />
-                        <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                          {maturityData.map((_, i) => (
-                            <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
                 {/* Top cities */}
                 <Card className="lg:col-span-2">
                   <CardHeader className="pb-2">
@@ -1981,7 +1933,7 @@ export default function AdminBuilders() {
                       onChange={e => { setSortField(e.target.value); }}
                       className="text-xs border rounded px-2 py-1 bg-white text-gray-700 h-7 cursor-pointer"
                     >
-                      <option value="quality">Quality score</option>
+                      <option value="quality">Profile completeness</option>
                       <option value="businessName">Name</option>
                       <option value="createdAt">Date added</option>
                       {COL_DEFS.filter(c => c.sortable && c.key !== 'businessName').map(c => (
@@ -2170,9 +2122,6 @@ export default function AdminBuilders() {
                           active: 'bg-green-100 text-green-700', verified: 'bg-teal-100 text-teal-700',
                           claimed: 'bg-purple-100 text-purple-700', rejected: 'bg-red-100 text-red-700',
                           pending: 'bg-yellow-100 text-yellow-700',
-                          Master: 'bg-amber-100 text-amber-800', Established: 'bg-teal-50 text-teal-700',
-                          Professional: 'bg-blue-50 text-blue-700', Emerging: 'bg-gray-100 text-gray-600',
-                          Hobbyist: 'bg-stone-100 text-stone-600',
                         };
                         return (
                           <div onClick={() => setEditingCell({ rowId: builder.id, field: col.key })}

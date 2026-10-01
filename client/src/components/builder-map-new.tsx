@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { X, MapPin, ThumbsUp } from 'lucide-react';
+import { ThumbsUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import L from 'leaflet';
+import { MapBuilderDetails } from '@/components/map-builder-details';
 
 // Fix Leaflet default icon paths broken by bundlers
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -24,7 +25,6 @@ interface Builder {
   longitude: string;
   rating: string;
   reviewCount: number;
-  maturity: string;
   verified: boolean;
 }
 
@@ -83,7 +83,8 @@ function buildClusters(builders: Builder[], zoom: number): Cluster[] {
   const valid = builders.filter(b => {
     const lat = parseFloat(b.latitude);
     const lng = parseFloat(b.longitude);
-    return !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+    return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0 &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   });
 
   if (zoom <= 6) {
@@ -157,6 +158,12 @@ function ClusterMarkers({ clusters, zoom, onSelect }: {
   zoom: number;
   onSelect: (b: Builder | null, cluster?: Cluster) => void;
 }) {
+  const map = useMap();
+  const activateCluster = (cluster: Cluster) => {
+    if (cluster.count === 1) onSelect(cluster.builders[0]);
+    else map.flyTo([cluster.lat, cluster.lng], Math.min(map.getZoom() + 3, 12), { animate: true, duration: 0.7 });
+  };
+
   return (
     <>
       {clusters.map(c => (
@@ -164,10 +171,15 @@ function ClusterMarkers({ clusters, zoom, onSelect }: {
           key={c.key}
           position={[c.lat, c.lng]}
           icon={makeClusterIcon(c.count, zoom)}
+          title={c.count === 1 ? c.builders[0].businessName || 'Furniture maker' : `${c.count} builders in this area`}
           eventHandlers={{
-            click: () => {
-              if (c.count === 1) onSelect(c.builders[0]);
-              else onSelect(null, c);
+            click: () => activateCluster(c),
+            keydown: (event: any) => {
+              const key = event.originalEvent?.key;
+              if (key !== 'Enter' && key !== ' ' && key !== 'Spacebar') return;
+              event.originalEvent.preventDefault();
+              event.originalEvent.stopPropagation();
+              activateCluster(c);
             },
           }}
         />
@@ -184,15 +196,22 @@ export default function BuilderMap() {
     enabled: !!selected?.id,
   });
 
-  const { data: builders = [], isLoading } = useQuery<Builder[]>({
+  const { data: buildersData, isLoading, isError } = useQuery<Builder[]>({
     queryKey: ['/api/builders', { limit: 500 }],
-    queryFn: () => fetch('/api/builders?limit=500').then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch('/api/builders?limit=500');
+      if (!response.ok) throw new Error('Failed to fetch builders');
+      return response.json();
+    },
   });
+  const builders = Array.isArray(buildersData) ? buildersData : [];
 
   const clusters = buildClusters(builders, zoom);
   const visibleCount = builders.filter(b => {
     const lat = parseFloat(b.latitude);
-    return !isNaN(lat) && lat !== 0;
+    const lng = parseFloat(b.longitude);
+    return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0 &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   }).length;
 
   if (isLoading) {
@@ -202,6 +221,22 @@ export default function BuilderMap() {
           <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
           <p className="text-gray-500 text-sm">Loading builders...</p>
         </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="w-full h-[500px] bg-gray-50 rounded-lg flex items-center justify-center p-6 text-center text-sm text-red-700" role="alert">
+        Builders could not be loaded. Please try again later.
+      </div>
+    );
+  }
+
+  if (buildersData !== undefined && !Array.isArray(buildersData)) {
+    return (
+      <div className="w-full h-[500px] bg-gray-50 rounded-lg flex items-center justify-center p-6 text-center text-sm text-red-700" role="alert">
+        Builder data could not be loaded. Please try again later.
       </div>
     );
   }
@@ -222,6 +257,12 @@ export default function BuilderMap() {
         <ClusterMarkers clusters={clusters} zoom={zoom} onSelect={(b) => setSelected(b)} />
       </MapContainer>
 
+      {visibleCount === 0 && (
+        <div className="absolute left-1/2 top-4 z-[1000] -translate-x-1/2 rounded-lg bg-white/95 px-4 py-2 text-center text-xs text-gray-600 shadow" role="status">
+          No builders with mappable locations are available.
+        </div>
+      )}
+
       {/* Count indicator */}
       <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm rounded-lg shadow px-3 py-1.5 text-xs text-gray-600 z-[1000] pointer-events-none">
         {clusters.length} {zoom <= 6 ? 'regions' : zoom <= 10 ? 'areas' : 'builders'} · {visibleCount} total
@@ -230,29 +271,19 @@ export default function BuilderMap() {
       {/* Builder detail panel */}
       {selected && (
         <div className="absolute inset-x-3 top-3 bottom-3 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[360px] bg-white rounded-xl sm:rounded-none shadow-lg border-l border-gray-100 p-5 z-[1000] overflow-y-auto">
-          <div className="flex justify-between items-start mb-2">
-            <div>
-              <h3 className="font-semibold text-sm leading-tight pr-2">{selectedDetails?.businessName || selected.businessName}</h3>
-              <p className="text-xs text-gray-500 mt-1"><MapPin className="inline h-3 w-3 mr-1" />{selectedDetails?.location || selected.location}</p>
+          <MapBuilderDetails
+            builder={{ ...selected, ...selectedDetails }}
+            onClose={() => setSelected(null)}
+          />
+          {(selectedDetails?.reviewCount ?? selected.reviewCount ?? 0) > 0 && (
+            <div className="mt-4 flex items-center gap-1.5 text-xs text-gray-500">
+              <ThumbsUp className="h-3 w-3 text-primary" />
+              {selectedDetails?.reviewCount || selected.reviewCount} reviews
             </div>
-            <button aria-label="Close builder details" onClick={() => setSelected(null)} className="text-gray-400 hover:text-gray-700 flex-shrink-0 rounded-full p-1 hover:bg-gray-100">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-          <div className="mt-5 border-t-2 border-teal-600 pt-3 space-y-3">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-gray-400">About the maker</p>
-            <p className="text-sm text-gray-600 leading-6 whitespace-pre-wrap">{selectedDetails?.bio || selected.bio || 'This maker has not added a bio yet.'}</p>
-            {(selectedDetails?.reviewCount ?? selected.reviewCount ?? 0) > 0 && (
-              <div className="flex items-center gap-1.5 text-xs text-gray-500"><ThumbsUp className="h-3 w-3 text-primary" />{selectedDetails?.reviewCount || selected.reviewCount} reviews</div>
-            )}
-            <div className="flex gap-1 flex-wrap">
-              {(selectedDetails?.specialties || selected.specialties || []).map((s: string) => <Badge key={s} variant="secondary" className="text-[10px]">{s}</Badge>)}
-              <Badge variant={selectedDetails?.maturity === 'Expert' || selected.maturity === 'Expert' ? 'default' : 'secondary'} className="text-[10px]">
-                {selectedDetails?.maturity || selected.maturity}
-              </Badge>
-              {(selectedDetails?.verified ?? selected.verified) && <Badge variant="outline" className="text-[10px]">Verified</Badge>}
-            </div>
-          </div>
+          )}
+          {(selectedDetails?.verified ?? selected.verified) && (
+            <Badge variant="outline" className="mt-2 text-[10px]">Verified</Badge>
+          )}
         </div>
       )}
     </div>

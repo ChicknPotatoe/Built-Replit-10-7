@@ -2,13 +2,12 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MapPin, Star, DollarSign, Search, Navigation, Settings, Filter } from 'lucide-react';
+import { MapPin, Search, Navigation, Filter } from 'lucide-react';
 import { Wrapper, Status } from '@googlemaps/react-wrapper';
 import { useQuery } from '@tanstack/react-query';
+import { MapBuilderDetails } from '@/components/map-builder-details';
 
 interface Builder {
   id: string | number;
@@ -30,8 +29,6 @@ interface Builder {
   verified?: boolean;
   listed?: boolean;
   status?: string;
-  maturity: string;
-  recentWork?: string[];
   foundedYear?: number;
 }
 
@@ -43,23 +40,21 @@ interface BuilderMapProps {
 export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMapProps) {
   const [searchQuery, setSearchQuery] = useState(zipCode);
   const [selectedBuilder, setSelectedBuilder] = useState<Builder | null>(null);
-  const [hoveredBuilder, setHoveredBuilder] = useState<Builder | null>(null);
+  const [selectedCluster, setSelectedCluster] = useState<Builder[] | null>(null);
   const [mapCenter, setMapCenter] = useState({ lat: 40.7128, lng: -74.0060 }); // NYC default
   const [isLoading, setIsLoading] = useState(false);
   const [searchRadius, setSearchRadius] = useState([Math.max(radius, 10)]);
-  const [maturityFilter, setMaturityFilter] = useState<string>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [locationPermission, setLocationPermission] = useState<string>('unknown');
   const [currentZoom, setCurrentZoom] = useState(11);
 
   // Load builders from API
-  const { data: builders = [], isLoading: buildersLoading } = useQuery<Builder[]>({
+  const { data: builders = [], isLoading: buildersLoading, isError: buildersError } = useQuery<Builder[]>({
     queryKey: ['/api/builders'],
   });
 
 
-  const mapRef = useRef<HTMLDivElement>(null);
 
   // Helper function to calculate distance between two points in miles
   const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
@@ -71,17 +66,6 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
               Math.sin(dLng/2) * Math.sin(dLng/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return R * c;
-  };
-
-  // Helper function to get maturity color
-  const getMaturityColor = (maturity: string) => {
-    switch (maturity) {
-      case 'Expert': return '#10b981'; // green
-      case 'Professional': return '#3b82f6'; // blue  
-      case 'Amateur': return '#f59e0b'; // amber
-      case 'Hobbyist': return '#8b5cf6'; // purple
-      default: return '#6b7280'; // gray
-    }
   };
 
   // Clustering function for heat map display
@@ -143,11 +127,13 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
   
   // Filter builders based on current filters
   const filteredBuilders = allBuilders.filter(builder => {
+    if (!Number.isFinite(Number(builder.latitude)) || !Number.isFinite(Number(builder.longitude)) ||
+      Number(builder.latitude) === 0 || Number(builder.longitude) === 0 ||
+      Math.abs(Number(builder.latitude)) > 90 || Math.abs(Number(builder.longitude)) > 180) return false;
     const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
     const withinRadius = distance <= searchRadius[0];
-    const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
     const matchesCity = cityFilter === 'all' || builder.location.includes(cityFilter);
-    return withinRadius && matchesMaturity && matchesCity;
+    return withinRadius && matchesCity;
   });
 
   // Google Maps component
@@ -189,6 +175,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
                 scaledSize: new window.google.maps.Size(40, 40),
               },
             });
+            marker.addListener('click', () => setSelectedCluster(cluster.builders));
           });
           
         } else if (currentZoom < 12) {
@@ -209,19 +196,18 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
                 scaledSize: new window.google.maps.Size(32, 32),
               },
             });
+            marker.addListener('click', () => setSelectedCluster(cluster.builders));
           });
           
         } else {
           // Close zoom - show individual builder markers
           filteredBuilders.forEach(builder => {
             const displayName = builder.listed && builder.verified
-              ? (builder.businessName || builder.name || 'Builder')
-              : (builder.aliasName || `${builder.maturity} Furniture Maker`);
+              ? (builder.businessName || builder.name || 'Furniture maker')
+              : 'Furniture maker';
             const pinColor = !builder.listed
               ? '#9ca3af'
-              : !builder.verified
-                ? '#0d9488'
-                : getMaturityColor(builder.maturity);
+              : '#0d9488';
             const marker = new window.google.maps.Marker({
               position: { lat: builder.latitude, lng: builder.longitude },
               map: map,
@@ -237,16 +223,10 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
             });
 
             marker.addListener('click', () => {
+              setSelectedCluster(null);
               setSelectedBuilder(builder);
             });
 
-            marker.addListener('mouseover', () => {
-              handleBuilderHover(builder);
-            });
-
-            marker.addListener('mouseout', () => {
-              handleBuilderLeave();
-            });
           });
         }
 
@@ -261,7 +241,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
     }, [center, zoom, filteredBuilders]);
 
     return <div ref={ref} className="w-full h-full" />;
-  }, [searchRadius, maturityFilter, cityFilter, mapCenter]);
+  }, [searchRadius, cityFilter, mapCenter]);
 
   const renderMap = (status: Status) => {
     switch (status) {
@@ -284,9 +264,14 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-          setMapCenter({ lat: latitude, lng: longitude });
-          setLocationPermission('granted');
-          setSearchQuery('Current Location');
+            if (Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0 && longitude !== 0 &&
+              Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+              setMapCenter({ lat: latitude, lng: longitude });
+              setLocationPermission('granted');
+              setSearchQuery('Current Location');
+            } else {
+              setLocationPermission('denied');
+            }
         },
         (error) => {
           console.log('Location access denied:', error);
@@ -315,7 +300,10 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         navigator.geolocation.getCurrentPosition(
           (position) => {
             const { latitude, longitude } = position.coords;
-            setMapCenter({ lat: latitude, lng: longitude });
+            if (Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0 && longitude !== 0 &&
+              Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+              setMapCenter({ lat: latitude, lng: longitude });
+            }
             setIsLoading(false);
           },
           (error) => {
@@ -363,19 +351,13 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
     setIsLoading(false);
   };
 
-  const handleBuilderClick = (builder: Builder) => {
-    setSelectedBuilder(builder);
-  };
+  if (buildersLoading) {
+    return <div className="flex h-[600px] items-center justify-center text-sm text-muted-foreground" role="status">Loading builders…</div>;
+  }
 
-  const handleBuilderHover = (builder: Builder) => {
-    setHoveredBuilder(builder);
-  };
-
-  const handleBuilderLeave = () => {
-    setHoveredBuilder(null);
-  };
-
-
+  if (buildersError) {
+    return <div className="flex h-[600px] items-center justify-center p-6 text-center text-sm text-red-700" role="alert">Builders could not be loaded. Please try again later.</div>;
+  }
 
   return (
     <div className="w-full">
@@ -424,7 +406,7 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         {/* Filters Panel */}
         {showFilters && (
           <Card className="p-4 mb-4 border-2 border-blue-100">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Distance Slider */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Distance: {searchRadius[0]} miles</label>
@@ -440,23 +422,6 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
                   <span>10 miles</span>
                   <span>250 miles</span>
                 </div>
-              </div>
-
-              {/* Maturity Filter */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Builder Experience Level</label>
-                <Select value={maturityFilter} onValueChange={setMaturityFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="All levels" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Levels</SelectItem>
-                    <SelectItem value="Expert">Expert • Premium Quality</SelectItem>
-                    <SelectItem value="Professional">Professional • Reliable</SelectItem>
-                    <SelectItem value="Amateur">Amateur • Value-Focused</SelectItem>
-                    <SelectItem value="Hobbyist">Hobbyist • Learning</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
 
               {/* City Filter */}
@@ -502,125 +467,51 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
         <div className="lg:col-span-1">
           <Card className="h-[600px] overflow-hidden">
             <CardContent className="p-0 h-full">
-              {selectedBuilder ? (
+              {selectedCluster ? (
                 <div className="p-6 h-full overflow-y-auto">
-                  {selectedBuilder.listed && (selectedBuilder.verified || selectedBuilder.status === 'verified') ? (
-                    /* Full card — opted-in and verified */
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-12 w-12">
-                          <AvatarImage src={selectedBuilder.profileImageUrl || selectedBuilder.image} alt={selectedBuilder.businessName || selectedBuilder.name} />
-                          <AvatarFallback>{(selectedBuilder.businessName || selectedBuilder.name || 'B').split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-semibold">{selectedBuilder.businessName || selectedBuilder.name}</h3>
-                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Verified</Badge>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <p className="text-sm text-muted-foreground">{selectedBuilder.location}</p>
-                            {selectedBuilder.foundedYear && (
-                              <span className="text-xs bg-neutral-100 px-2 py-1 rounded">Est. {selectedBuilder.foundedYear}</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {(selectedBuilder.rating !== undefined && selectedBuilder.rating !== null) && (
-                        <div className="flex items-center gap-4 text-sm">
-                          <div className="flex items-center gap-1">
-                            <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                            <span className="font-medium">{selectedBuilder.rating}</span>
-                            {selectedBuilder.reviewCount !== undefined && (
-                              <span className="text-muted-foreground">({selectedBuilder.reviewCount})</span>
-                            )}
-                          </div>
-                          {selectedBuilder.distance && (
-                            <div className="flex items-center gap-1">
-                              <MapPin className="h-4 w-4 text-muted-foreground" />
-                              <span className="text-muted-foreground">{selectedBuilder.distance}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {selectedBuilder.specialties && (
-                        <div>
-                          <h4 className="font-medium mb-1">Specialties</h4>
-                          <p className="text-sm text-muted-foreground">{selectedBuilder.specialties}</p>
-                        </div>
-                      )}
-
-                      {selectedBuilder.startingPrice !== undefined && selectedBuilder.startingPrice !== null && (
-                        <div className="flex items-center gap-2">
-                          <DollarSign className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">Starting from <span className="font-semibold">${selectedBuilder.startingPrice}</span></span>
-                        </div>
-                      )}
-
-                      <Badge variant="outline" className={`${
-                        selectedBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
-                        selectedBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
-                        selectedBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {selectedBuilder.maturity}
-                      </Badge>
-
-                      {selectedBuilder.recentWork && selectedBuilder.recentWork.length > 0 && (
-                        <div>
-                          <h4 className="font-medium mb-2">Recent Work</h4>
-                          <div className="grid grid-cols-2 gap-2">
-                            {selectedBuilder.recentWork.slice(0, 4).map((image, idx) => (
-                              <div key={idx} className="aspect-square rounded-lg overflow-hidden">
-                                <img src={image} alt={`Recent work ${idx + 1}`} className="w-full h-full object-cover hover:scale-105 transition-transform" />
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="pt-4 space-y-2">
-                        <Button className="w-full" onClick={() => window.location.href = `/builder/${selectedBuilder.id}`}>
-                          View Profile
-                        </Button>
-                        <Button variant="outline" className="w-full" onClick={() => window.location.href = `/create-order?builder=${selectedBuilder.id}`}>
-                          Start Project
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    /* Minimal card — not yet listed or not verified */
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-12 w-12 rounded-full bg-gray-100 flex items-center justify-center">
-                          <MapPin className="h-6 w-6 text-gray-400" />
-                        </div>
-                        <div className="flex-1">
-                          <h3 className="font-semibold text-gray-700">
-                            {selectedBuilder.aliasName || `${selectedBuilder.maturity} Furniture Maker`}
-                          </h3>
-                          <p className="text-sm text-muted-foreground">
-                            {selectedBuilder.zipCode ? `ZIP ${selectedBuilder.zipCode}` : selectedBuilder.location}
-                          </p>
-                        </div>
-                      </div>
-
-                      <Badge variant="outline" className={`${
-                        selectedBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
-                        selectedBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
-                        selectedBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {selectedBuilder.maturity}
-                      </Badge>
-
-                      <div className="rounded-lg bg-gray-50 border border-dashed border-gray-200 p-4 text-center">
-                        <p className="text-sm text-muted-foreground">
-                          This builder hasn't listed on the marketplace yet.
-                        </p>
-                      </div>
-                    </div>
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <h3 className="font-semibold">Builders in this area</h3>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedCluster(null)}>Close</Button>
+                  </div>
+                  <div className="space-y-2">
+                    {selectedCluster.map(builder => (
+                      <button
+                        type="button"
+                        key={builder.id}
+                        className="w-full rounded-lg border border-gray-200 p-3 text-left hover:border-teal-500 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                        onClick={() => {
+                          setSelectedCluster(null);
+                          setSelectedBuilder(builder);
+                        }}
+                      >
+                        <span className="block text-sm font-medium text-gray-800">
+                          {builder.listed && (builder.verified || builder.status === 'verified')
+                            ? builder.businessName || builder.name || 'Furniture maker'
+                            : 'Furniture maker'}
+                        </span>
+                        <span className="mt-1 block text-xs text-gray-500">
+                          {builder.listed && (builder.verified || builder.status === 'verified')
+                            ? builder.location
+                            : builder.zipCode ? `ZIP ${builder.zipCode}` : builder.location}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : selectedBuilder ? (
+                <div className="p-6 h-full overflow-y-auto">
+                  <MapBuilderDetails
+                    builder={selectedBuilder.listed && (selectedBuilder.verified || selectedBuilder.status === 'verified')
+                      ? selectedBuilder
+                      : {
+                        id: selectedBuilder.id,
+                        location: selectedBuilder.zipCode ? `ZIP ${selectedBuilder.zipCode}` : selectedBuilder.location,
+                        verified: selectedBuilder.verified || selectedBuilder.status === 'verified',
+                      }}
+                    onClose={() => setSelectedBuilder(null)}
+                  />
+                  {(selectedBuilder.verified || selectedBuilder.status === 'verified') && (
+                    <span className="mt-3 inline-flex rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-[10px] text-stone-600">✓ Verified</span>
                   )}
                 </div>
               ) : (
@@ -643,11 +534,13 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
       <div className="mt-4 text-sm text-center">
         {(() => {
           const inArea = builders.filter(builder => {
+            if (!Number.isFinite(Number(builder.latitude)) || !Number.isFinite(Number(builder.longitude)) ||
+              Number(builder.latitude) === 0 || Number(builder.longitude) === 0 ||
+              Math.abs(Number(builder.latitude)) > 90 || Math.abs(Number(builder.longitude)) > 180) return false;
             const distance = calculateDistance(mapCenter.lat, mapCenter.lng, builder.latitude, builder.longitude);
             const withinRadius = distance <= searchRadius[0];
-            const matchesMaturity = maturityFilter === 'all' || builder.maturity === maturityFilter;
             const matchesCity = cityFilter === 'all' || builder.location.includes(cityFilter);
-            return withinRadius && matchesMaturity && matchesCity;
+            return withinRadius && matchesCity;
           });
           const listedCount = inArea.filter(b => b.listed && (b.verified || b.status === 'verified')).length;
           const verifiedNotListed = inArea.filter(b => (b.verified || b.status === 'verified') && !b.listed).length;
@@ -667,119 +560,11 @@ export default function BuilderMap({ zipCode = "10001", radius = 50 }: BuilderMa
             </span>
           );
         })()}
-        {maturityFilter !== 'all' && (
-          <span className="ml-2 text-blue-600 font-medium">• {maturityFilter} level only</span>
-        )}
         {cityFilter !== 'all' && (
           <span className="ml-2 text-green-600 font-medium">• {cityFilter} city only</span>
         )}
       </div>
 
-      {/* Hover Card */}
-      {hoveredBuilder && (
-        <div className="fixed inset-0 pointer-events-none z-50">
-          <div className="absolute top-4 right-4 w-80 bg-white rounded-lg shadow-xl border pointer-events-auto">
-            <div className="p-4">
-              {hoveredBuilder.listed && (hoveredBuilder.verified || hoveredBuilder.status === 'verified') ? (
-                /* Full hover card — opted-in and verified */
-                <>
-                  <div className="flex items-center gap-3 mb-3">
-                    <Avatar className="h-12 w-12">
-                      <AvatarImage src={hoveredBuilder.profileImageUrl || hoveredBuilder.image} alt={hoveredBuilder.businessName || hoveredBuilder.name} />
-                      <AvatarFallback>{(hoveredBuilder.businessName || hoveredBuilder.name || 'B').split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold">{hoveredBuilder.businessName || hoveredBuilder.name}</h3>
-                        <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Verified</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground">{hoveredBuilder.location}</p>
-                        {hoveredBuilder.foundedYear && (
-                          <span className="text-xs bg-neutral-100 px-1 py-0.5 rounded text-[10px]">Est. {hoveredBuilder.foundedYear}</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {hoveredBuilder.rating !== undefined && hoveredBuilder.rating !== null && (
-                    <div className="flex items-center gap-4 text-sm mb-3">
-                      <div className="flex items-center gap-1">
-                        <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                        <span className="font-medium">{hoveredBuilder.rating}</span>
-                        {hoveredBuilder.reviewCount !== undefined && (
-                          <span className="text-muted-foreground">({hoveredBuilder.reviewCount})</span>
-                        )}
-                      </div>
-                      <Badge variant="outline" className={`text-xs ${
-                        hoveredBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
-                        hoveredBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
-                        hoveredBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>{hoveredBuilder.maturity}</Badge>
-                    </div>
-                  )}
-
-                  {hoveredBuilder.specialties && (
-                    <div className="text-sm mb-3">
-                      <p className="text-muted-foreground">{hoveredBuilder.specialties}</p>
-                    </div>
-                  )}
-
-                  {hoveredBuilder.recentWork && hoveredBuilder.recentWork.length > 0 && (
-                    <div className="mb-3">
-                      <h4 className="font-medium mb-2 text-sm">Recent Work</h4>
-                      <div className="grid grid-cols-3 gap-2">
-                        {hoveredBuilder.recentWork.slice(0, 3).map((image, idx) => (
-                          <div key={idx} className="aspect-square rounded-md overflow-hidden">
-                            <img src={image} alt={`Recent work ${idx + 1}`} className="w-full h-full object-cover" />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {hoveredBuilder.startingPrice !== undefined && hoveredBuilder.startingPrice !== null && (
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1">
-                        <DollarSign className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm">From <span className="font-semibold">${hoveredBuilder.startingPrice}</span></span>
-                      </div>
-                      {hoveredBuilder.distance && (
-                        <div className="flex items-center gap-1">
-                          <MapPin className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm text-muted-foreground">{hoveredBuilder.distance}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                /* Minimal hover card — not yet listed */
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
-                    <MapPin className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-700 text-sm">
-                      {hoveredBuilder.aliasName || `${hoveredBuilder.maturity} Furniture Maker`}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {hoveredBuilder.zipCode ? `ZIP ${hoveredBuilder.zipCode}` : hoveredBuilder.location}
-                    </p>
-                    <Badge variant="outline" className={`text-xs mt-1 ${
-                      hoveredBuilder.maturity === 'Expert' ? 'bg-purple-100 text-purple-800' :
-                      hoveredBuilder.maturity === 'Professional' ? 'bg-blue-100 text-blue-800' :
-                      hoveredBuilder.maturity === 'Amateur' ? 'bg-green-100 text-green-800' :
-                      'bg-gray-100 text-gray-800'
-                    }`}>{hoveredBuilder.maturity}</Badge>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

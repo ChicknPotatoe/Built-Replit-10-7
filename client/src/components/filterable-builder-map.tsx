@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, Navigation, Search, X, ChevronDown, ChevronUp } from "lucide-react";
+import { MapBuilderDetails } from "@/components/map-builder-details";
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -104,7 +105,7 @@ export default function FilterableBuilderMap({
   const activeSubtype = isControlled ? (controlledSubtype ?? null)   : internalSubtype;
   const activeMaterialsList = isControlled ? (controlledMaterials ?? []) : Array.from(internalMaterials);
 
-  const { data: buildersData } = useQuery<any>({ queryKey: ["/api/builders"] });
+  const { data: buildersData, isLoading: buildersLoading, isError: buildersError } = useQuery<any>({ queryKey: ["/api/builders"] });
   const { data: selectedDetails } = useQuery<any>({
     queryKey: ["/api/builders", selectedBuilder?.id],
     enabled: !!selectedBuilder?.id,
@@ -120,6 +121,7 @@ export default function FilterableBuilderMap({
   // Geocode controlled ZIP when it changes
   useEffect(() => {
     if (!controlledZip || controlledZip.length < 5) return;
+    let active = true;
     fetch(`https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(controlledZip)}&country=us&format=json&limit=1`, {
       headers: { "Accept-Language": "en" },
     })
@@ -128,13 +130,14 @@ export default function FilterableBuilderMap({
         if (data?.[0]) {
           const lat = Number.parseFloat(data[0].lat);
           const lon = Number.parseFloat(data[0].lon);
-          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          if (active && Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 && lon !== 0 && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
             setMapCenter([lat, lon]);
             setMapZoom(9);
           }
         }
       })
       .catch(() => {});
+    return () => { active = false; };
   }, [controlledZip]);
 
   // Filter builders
@@ -168,12 +171,15 @@ export default function FilterableBuilderMap({
     filtered.filter(b => {
       const lat = parseFloat(b.latitude);
       const lng = parseFloat(b.longitude);
-      return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
+      return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0 &&
+        Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
     }),
   [filtered]);
   const validMapCenter = mapCenter &&
     Number.isFinite(mapCenter[0]) &&
-    Number.isFinite(mapCenter[1])
+    Number.isFinite(mapCenter[1]) &&
+    mapCenter[0] !== 0 && mapCenter[1] !== 0 &&
+    Math.abs(mapCenter[0]) <= 90 && Math.abs(mapCenter[1]) <= 180
     ? mapCenter
     : null;
 
@@ -183,7 +189,10 @@ export default function FilterableBuilderMap({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const c: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        setMapCenter(c); setMapZoom(9); setGeoLoading(false);
+        if (Number.isFinite(c[0]) && Number.isFinite(c[1]) && c[0] !== 0 && c[1] !== 0 && Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180) {
+          setMapCenter(c); setMapZoom(9);
+        }
+        setGeoLoading(false);
       },
       () => setGeoLoading(false),
       { timeout: 8000 }
@@ -202,7 +211,7 @@ export default function FilterableBuilderMap({
       if (data?.[0]) {
         const lat = Number.parseFloat(data[0].lat);
         const lon = Number.parseFloat(data[0].lon);
-        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        if (Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 && lon !== 0 && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
           setMapCenter([lat, lon]);
           setMapZoom(9);
         }
@@ -216,6 +225,14 @@ export default function FilterableBuilderMap({
 
   const activeTaxonomy = FURNITURE_TAXONOMY.find(f => f.label === activeType);
   const hasFilters = !!(activeType || activeSubtype || activeMaterialsList.length > 0);
+
+  if (buildersLoading) {
+    return <div className="flex items-center justify-center bg-stone-50 text-sm text-stone-500" style={{ height: mapHeight }} role="status">Loading builders…</div>;
+  }
+
+  if (buildersError) {
+    return <div className="flex items-center justify-center bg-stone-50 p-6 text-center text-sm text-red-700" style={{ height: mapHeight }} role="alert">Builders could not be loaded. Please try again later.</div>;
+  }
 
   return (
     <div className="rounded-2xl border border-gray-100 shadow-sm overflow-hidden bg-white">
@@ -325,47 +342,35 @@ export default function FilterableBuilderMap({
           {mappable.map(b => (
             <Marker key={b.id}
               position={[parseFloat(b.latitude), parseFloat(b.longitude)]}
+              title={b.businessName || "Furniture maker"}
               icon={makePinIcon(selectedBuilder?.id === b.id)}
-              eventHandlers={{ click: () => setSelectedBuilder(selectedBuilder?.id === b.id ? null : b) }}
+              eventHandlers={{
+                click: () => setSelectedBuilder(selectedBuilder?.id === b.id ? null : b),
+                keydown: (event: any) => {
+                  const key = event.originalEvent?.key;
+                  if (key !== "Enter" && key !== " " && key !== "Spacebar") return;
+                  event.originalEvent.preventDefault();
+                  event.originalEvent.stopPropagation();
+                  setSelectedBuilder(selectedBuilder?.id === b.id ? null : b);
+                },
+              }}
             />
           ))}
         </MapContainer>
 
+        {mappable.length === 0 && (
+          <div className="absolute left-1/2 top-4 z-[1000] -translate-x-1/2 rounded-lg bg-white/95 px-4 py-2 text-center text-xs text-stone-600 shadow" role="status">
+            No builders with mappable locations match these filters.
+          </div>
+        )}
+
         {/* Builder popup */}
         {selectedBuilder && (
           <div className="absolute inset-x-3 top-3 bottom-3 sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[360px] z-[1000] bg-white rounded-2xl sm:rounded-none sm:border-l border border-gray-100 shadow-xl p-5 overflow-y-auto">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-stone-800 text-sm leading-tight truncate" style={{ fontFamily: "Playfair Display, serif" }}>
-                  {selectedDetails?.businessName || selectedBuilder.businessName}
-                </p>
-                <p className="text-xs text-stone-500 mt-0.5 flex items-center gap-1">
-                  <MapPin className="h-2.5 w-2.5 shrink-0" />
-                  {selectedDetails?.location || selectedBuilder.nearestCity || selectedBuilder.location || "—"}
-                </p>
-              </div>
-              <button aria-label="Close builder details" onClick={() => setSelectedBuilder(null)} className="text-gray-400 hover:text-gray-700 shrink-0 rounded-full p-1 hover:bg-gray-100">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="mt-5 border-t-2 border-teal-600 pt-3">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-stone-400 mb-2">About the maker</p>
-              {(selectedDetails?.bio || selectedBuilder.bio) ? (
-                <p className="text-sm text-stone-600 leading-6 whitespace-pre-wrap">{selectedDetails?.bio || selectedBuilder.bio}</p>
-              ) : <p className="text-sm text-stone-400">This maker has not added a bio yet.</p>}
-            </div>
-            <div className="flex gap-1 flex-wrap mt-2">
-              {(selectedDetails?.specialties || selectedBuilder.specialties || []).map((s: string) => (
-                <span key={s} className="text-[10px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">{s}</span>
-              ))}
-              {(selectedDetails?.verified ?? selectedBuilder.verified) && (
-                <span className="text-[10px] bg-stone-100 text-stone-500 px-2 py-0.5 rounded-full">✓ Verified</span>
-              )}
-            </div>
-            <div className="mt-5 space-y-2 text-xs text-stone-500">
-              {(selectedDetails?.websiteUrl || selectedDetails?.instagramUrl) && <p>Online: {[selectedDetails.websiteUrl, selectedDetails.instagramUrl].filter(Boolean).join(" · ")}</p>}
-              {selectedDetails?.hourlyRate && <p>Starting rate: ${selectedDetails.hourlyRate}/hr</p>}
-            </div>
+            <MapBuilderDetails builder={{ ...selectedBuilder, ...selectedDetails }} onClose={() => setSelectedBuilder(null)} />
+            {(selectedDetails?.verified ?? selectedBuilder.verified) && (
+              <span className="mt-3 inline-flex rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-[10px] text-stone-600">✓ Verified</span>
+            )}
           </div>
         )}
 

@@ -9,43 +9,10 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FurnitureRequestForm } from "@/components/furniture-request-form";
-import { MapPin, DollarSign, Calendar, MessageCircle, Heart, CheckCircle2, XCircle, ThumbsUp, Minus, BadgeCheck, ShieldCheck, Clock } from "lucide-react";
+import { MapPin, DollarSign, MessageCircle, Heart, CheckCircle2, XCircle, ThumbsUp, Minus, ShieldCheck, Clock } from "lucide-react";
 import { LocationMap } from "@/components/location-map";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { BuilderVerificationBadge, BuilderVerificationSummary } from "@/components/builder-verification-summary";
-
-// ─── Trust level badge ────────────────────────────────────────────────────────
-const TRUST_STYLES: Record<string, string> = {
-  gray:  "bg-gray-100 text-gray-600 border-gray-200",
-  blue:  "bg-blue-50 text-blue-700 border-blue-200",
-  teal:  "bg-teal-50 text-teal-700 border-teal-200",
-  green: "bg-green-50 text-green-700 border-green-200",
-  gold:  "bg-amber-50 text-amber-700 border-amber-200",
-};
-
-function BuilderTrustBadge({ builderId }: { builderId: number }) {
-  const { data } = useQuery<{ score: number; trustLevel: { label: string; color: string } }>({
-    queryKey: ["/api/builders", builderId, "trust-level"],
-    queryFn: () => fetch(`/api/builders/${builderId}/trust-level`).then(r => r.json()),
-  });
-  if (!data) return null;
-  const style = TRUST_STYLES[data.trustLevel.color] ?? TRUST_STYLES.gray;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className={`inline-flex items-center gap-1 border text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0 ${style}`}>
-          <ShieldCheck className="h-3.5 w-3.5" />
-          {data.trustLevel.label}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="right" className="max-w-xs">
-        <p className="font-semibold mb-0.5">{data.trustLevel.label}</p>
-        <p className="text-xs">Profile score: {data.score}/100. Based on bio, portfolio, verification, completed orders, and more.</p>
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 // ─── Trust display helpers ────────────────────────────────────────────────────
 function TrustPill({ pct, label }: { pct: number | null; label: string }) {
@@ -188,32 +155,18 @@ export default function BuilderProfile() {
                     <h1 className="text-3xl font-bold text-neutral">
                       {builder.verified
                         ? (builder.businessName || `${builder.user?.firstName} ${builder.user?.lastName}`)
-                        : ((builder as any).aliasName || builder.businessName || `${builder.maturity || "Custom"} Furniture Maker`)
+                        : ((builder as any).aliasName || builder.businessName || "Furniture Maker")
                       }
                     </h1>
-                    {/* Trust level badge */}
-                    <TooltipProvider>
-                      <BuilderTrustBadge builderId={builder.id} />
-                    </TooltipProvider>
 
                     {/* Evidence-based verification badge */}
-                    <TooltipProvider>
-                      <BuilderVerificationBadge builder={builder} />
-                      {builder.yearsExperience && Number(builder.yearsExperience) >= 5 && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold px-2 py-1 rounded-full cursor-default mt-1.5 flex-shrink-0">
-                              <Clock className="h-3.5 w-3.5" />
-                              {builder.yearsExperience}yr exp
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="max-w-xs">
-                            <p className="font-semibold mb-0.5">Experienced Craftsperson</p>
-                            <p className="text-xs">{builder.yearsExperience} years of professional woodworking experience.</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
-                    </TooltipProvider>
+                    <BuilderVerificationBadge builder={builder} />
+                    {builder.yearsExperience != null && Number(builder.yearsExperience) >= 0 && (
+                      <span className="inline-flex items-center gap-1 text-xs text-neutral-light mt-1.5 flex-shrink-0">
+                        <Clock className="h-3.5 w-3.5" />
+                        {builder.yearsExperience} years experience
+                      </span>
+                    )}
                   </div>
 
                   {/* Trust pills from reviews */}

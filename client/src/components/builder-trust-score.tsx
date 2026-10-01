@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { CheckCircle2, Circle, ChevronRight, ShieldCheck, Star } from "lucide-react";
+import { CheckCircle2, Circle, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 
 interface ScoreItem {
   key: string;
@@ -13,22 +12,11 @@ interface ScoreItem {
   points: number;
   done: boolean;
 }
-
 interface ProfileScore {
   score: number;
   maxScore: number;
-  trustLevel: { label: string; color: string };
-  nextLevel: { label: string; threshold: number } | null;
   items: ScoreItem[];
 }
-
-const LEVEL_STYLES: Record<string, { badge: string; bar: string; icon: string }> = {
-  gray:  { badge: "bg-gray-100 text-gray-600 border-gray-200",    bar: "bg-gray-400",    icon: "text-gray-400" },
-  blue:  { badge: "bg-blue-50 text-blue-700 border-blue-200",     bar: "bg-blue-500",    icon: "text-blue-500" },
-  teal:  { badge: "bg-teal-50 text-teal-700 border-teal-200",     bar: "bg-teal-500",    icon: "text-teal-500" },
-  green: { badge: "bg-green-50 text-green-700 border-green-200",  bar: "bg-green-500",   icon: "text-green-500" },
-  gold:  { badge: "bg-amber-50 text-amber-700 border-amber-200",  bar: "bg-amber-400",   icon: "text-amber-500" },
-};
 
 export function BuilderTrustScore() {
   const { data, isLoading } = useQuery<ProfileScore>({
@@ -53,25 +41,15 @@ export function BuilderTrustScore() {
 
   if (!data) return null;
 
-  const { score, maxScore, trustLevel, nextLevel, items } = data;
+  const { score, maxScore, items } = data;
   const pct = Math.round((score / maxScore) * 100);
-  const style = LEVEL_STYLES[trustLevel.color] ?? LEVEL_STYLES.gray;
-  const ptsToNext = nextLevel ? nextLevel.threshold - score : 0;
   const incomplete = items.filter(i => !i.done);
   const complete = items.filter(i => i.done);
 
   return (
     <Card className="border border-gray-100 mb-6">
       <CardHeader className="pb-3 pt-5 px-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className={`h-4 w-4 ${style.icon}`} />
-            <CardTitle className="text-base font-semibold text-neutral">Profile Trust Score</CardTitle>
-          </div>
-          <Badge variant="outline" className={`text-xs font-medium ${style.badge}`}>
-            {trustLevel.label}
-          </Badge>
-        </div>
+        <CardTitle className="text-base font-semibold text-neutral">Profile Completion</CardTitle>
       </CardHeader>
 
       <CardContent className="px-5 pb-5 space-y-4">
@@ -79,26 +57,17 @@ export function BuilderTrustScore() {
         <div>
           <div className="flex items-end justify-between mb-1.5">
             <span className="text-2xl font-bold text-neutral">{score}<span className="text-sm font-normal text-neutral-light">/{maxScore}</span></span>
-            {nextLevel && (
-              <span className="text-xs text-neutral-light">
-                {ptsToNext} pts to <span className="font-medium text-neutral">{nextLevel.label}</span>
-              </span>
-            )}
-            {!nextLevel && (
-              <span className="text-xs text-amber-600 font-medium flex items-center gap-1">
-                <Star className="h-3 w-3" /> Top Builder
-              </span>
-            )}
+            <span className="text-xs text-neutral-light">{pct}% complete</span>
           </div>
           <div className="w-full bg-gray-100 rounded-full h-2">
             <div
-              className={`${style.bar} h-2 rounded-full transition-all duration-500`}
+              className="bg-primary h-2 rounded-full transition-all duration-500"
               style={{ width: `${pct}%` }}
             />
           </div>
         </div>
 
-        {/* Incomplete items — show top 4 */}
+        {/* Incomplete items — show first 4 */}
         {incomplete.length > 0 && (
           <div>
             <p className="text-[10px] uppercase tracking-widest text-neutral-light font-semibold mb-2">
@@ -130,7 +99,7 @@ export function BuilderTrustScore() {
             <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
             <span>{complete.length} of {items.length} items complete</span>
             {incomplete.length === 0 && (
-              <span className="text-amber-600 font-medium ml-1">— profile fully built!</span>
+              <span className="ml-1">— all profile details are complete.</span>
             )}
           </div>
         )}
@@ -139,21 +108,4 @@ export function BuilderTrustScore() {
   );
 }
 
-export function TrustBadge({ score, trustLevel, size = "sm" }: {
-  score: number;
-  trustLevel: { label: string; color: string };
-  size?: "xs" | "sm" | "md";
-}) {
-  const style = LEVEL_STYLES[trustLevel.color] ?? LEVEL_STYLES.gray;
-  const sizes = {
-    xs: "text-[10px] px-1.5 py-0.5",
-    sm: "text-xs px-2 py-0.5",
-    md: "text-sm px-2.5 py-1",
-  };
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full border font-medium ${style.badge} ${sizes[size]}`}>
-      <ShieldCheck className={`${size === "xs" ? "h-2.5 w-2.5" : "h-3 w-3"}`} />
-      {trustLevel.label}
-    </span>
-  );
-}
+// Legacy trust-level response fields are intentionally not displayed.

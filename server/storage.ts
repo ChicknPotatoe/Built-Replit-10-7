@@ -136,6 +136,7 @@ import { eq, or, and, desc, sql, asc, ne, isNull } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
+import { randomUUID } from "node:crypto";
 
 // Derived types for tables without explicit export
 type BuiltHub = typeof builtHubs.$inferSelect;
@@ -149,6 +150,121 @@ type FurnitureRating = typeof furnitureRatings.$inferSelect;
 
 const PostgresSessionStore = connectPg(session);
 
+// The live users table predates the Drizzle users definition. Keep raw SQL
+// scoped to the columns verified to exist, and never select or write legacy
+// schema-only metadata such as auth0_id, is_admin, password, or
+// stripe_subscription_id.
+type StoredUserRow = {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  profileImageUrl: string | null;
+  userType: string;
+  stripeCustomerId: string | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+};
+
+const USER_COLUMNS = `
+  id,
+  email,
+  first_name AS "firstName",
+  last_name AS "lastName",
+  profile_image_url AS "profileImageUrl",
+  user_type AS "userType",
+  stripe_customer_id AS "stripeCustomerId",
+  created_at AS "createdAt",
+  updated_at AS "updatedAt"
+`;
+
+const USER_WRITABLE_COLUMNS: Record<string, string> = {
+  email: "email",
+  firstName: "first_name",
+  lastName: "last_name",
+  profileImageUrl: "profile_image_url",
+  userType: "user_type",
+  stripeCustomerId: "stripe_customer_id",
+  createdAt: "created_at",
+  updatedAt: "updated_at",
+};
+
+const USER_LEGACY_ONLY_FIELDS = new Set([
+  "auth0Id",
+  "stripeSubscriptionId",
+  "isAdmin",
+  "password",
+]);
+
+function asUser(row: StoredUserRow | undefined): User | undefined {
+  // User is retained as the public compatibility type, although its declared
+  // id type and legacy-only optional properties do not reflect this table.
+  return row as unknown as User | undefined;
+}
+
+function asOrder(row: Record<string, any>): Order {
+  // Raw reads preserve VARCHAR buyer IDs; the legacy Drizzle integer decoder
+  // otherwise converts Auth0 subjects to NaN even when query parameters are valid.
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [
+    key.replace(/_([a-z])/g, (_match, letter) => letter.toUpperCase()), value,
+  ])) as Order;
+}
+
+function normalizeUserId(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "string" && value.length > 0) return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  throw new Error(`${field} must be a non-empty string or finite number`);
+}
+
+function requestedUserId(data: Record<string, any>): string | undefined {
+  const id = normalizeUserId(data.id, "id");
+  const auth0Id = normalizeUserId(data.auth0Id, "auth0Id");
+  if (id !== undefined && auth0Id !== undefined && id !== auth0Id) {
+    throw new Error("id and auth0Id must match; user IDs cannot be changed");
+  }
+  // Auth0 subjects are stored directly as the legacy users.id value.
+  return auth0Id ?? id;
+}
+
+function validateUserData(data: Record<string, any>): void {
+  const unsupported = Object.keys(data).filter((key) =>
+    data[key] !== undefined &&
+    !Object.hasOwn(USER_WRITABLE_COLUMNS, key) &&
+    key !== "id" &&
+    // Auth0 passes this legacy value as null; it is intentionally not stored.
+    !(key === "stripeSubscriptionId" && data[key] === null) &&
+    !USER_LEGACY_ONLY_FIELDS.has(key)
+  );
+  if (unsupported.length > 0) {
+    throw new Error(`Unsupported users field(s): ${unsupported.join(", ")}`);
+  }
+
+  const nonNullLegacyFields = Array.from(USER_LEGACY_ONLY_FIELDS).filter(
+    (key) => data[key] !== undefined && data[key] !== null
+  );
+  if (nonNullLegacyFields.some((key) => key !== "auth0Id")) {
+    throw new Error(
+      `The live users table does not store: ${nonNullLegacyFields
+        .filter((key) => key !== "auth0Id")
+        .join(", ")}`
+    );
+  }
+}
+
+function assertUserIdUnchanged(currentId: string, data: Record<string, any>): void {
+  const requestedId = requestedUserId(data);
+  if (requestedId !== undefined && requestedId !== currentId) {
+    throw new Error("User ID cannot be changed; this may break existing foreign keys");
+  }
+}
+
+function writableUserValues(data: Record<string, any>) {
+  return Object.entries(USER_WRITABLE_COLUMNS)
+    .filter(([property]) => data[property] !== undefined)
+    .map(([property, column]) => ({ column, value: data[property] }));
+}
+
 export class DatabaseStorage {
   sessionStore: session.Store;
 
@@ -160,49 +276,84 @@ export class DatabaseStorage {
   }
 
   // User methods
-  async getUser(id: number): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
+  async getUser(id: number | string): Promise<User | undefined> {
+    const { rows } = await pool.query(
+      `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 LIMIT 1`,
+      [String(id)]
+    );
+    return asUser(rows[0] as StoredUserRow | undefined);
   }
 
-  async getUserById(id: number): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
+  async getUserById(id: number | string): Promise<User | undefined> {
+    return this.getUser(id);
   }
 
   async getUserByAuth0Id(auth0Id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.auth0Id, auth0Id));
-    return user;
+    return this.getUser(auth0Id);
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user;
+    const { rows } = await pool.query(
+      `SELECT ${USER_COLUMNS} FROM users WHERE email = $1 LIMIT 1`,
+      [email]
+    );
+    return asUser(rows[0] as StoredUserRow | undefined);
   }
 
   async createUser(insertUser: any): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+    validateUserData(insertUser);
+    const email = insertUser.email;
+    if (typeof email !== "string" || email.length === 0) {
+      throw new Error("email is required to create a user");
+    }
+
+    const id = requestedUserId(insertUser) ?? randomUUID();
+    const values = [{ column: "id", value: id }, ...writableUserValues(insertUser)];
+    const columns = values.map(({ column }) => column).join(", ");
+    const placeholders = values.map((_, index) => `$${index + 1}`).join(", ");
+    const { rows } = await pool.query(
+      `INSERT INTO users (${columns}) VALUES (${placeholders}) RETURNING ${USER_COLUMNS}`,
+      values.map(({ value }) => value)
+    );
+    const user = asUser(rows[0] as StoredUserRow | undefined);
+    if (!user) throw new Error("Creating the user did not return a row");
     return user;
   }
 
   async upsertUser(userData: any): Promise<User> {
     const existing = userData.email ? await this.getUserByEmail(userData.email) : undefined;
     if (existing) {
-      const [user] = await db.update(users).set({ ...userData, updatedAt: new Date() }).where(eq(users.id, existing.id)).returning();
-      return user;
+      validateUserData(userData);
+      assertUserIdUnchanged(String(existing.id), userData);
+      return this.updateUser(String(existing.id), userData);
     }
-    const [user] = await db.insert(users).values(userData).returning();
+    return this.createUser(userData);
+  }
+
+  async updateUser(id: number | string, update: Partial<User>): Promise<User> {
+    const data = update as Record<string, any>;
+    validateUserData(data);
+    const currentId = String(id);
+    assertUserIdUnchanged(currentId, data);
+
+    const values = writableUserValues(data);
+    if (data.updatedAt === undefined) {
+      values.push({ column: "updated_at", value: new Date() });
+    }
+    const assignments = values.map(
+      ({ column }, index) => `${column} = $${index + 1}`
+    );
+    const { rows } = await pool.query(
+      `UPDATE users SET ${assignments.join(", ")} WHERE id = $${values.length + 1} RETURNING ${USER_COLUMNS}`,
+      [...values.map(({ value }) => value), currentId]
+    );
+    const user = asUser(rows[0] as StoredUserRow | undefined);
+    if (!user) throw new Error("Cannot update user: no user exists with this ID");
     return user;
   }
 
-  async updateUser(id: number, update: Partial<User>): Promise<User> {
-    const [user] = await db.update(users).set(update).where(eq(users.id, id)).returning();
-    return user;
-  }
-
-  async updateUserType(userId: number, userType: string): Promise<User> {
-    const [user] = await db.update(users).set({ userType, updatedAt: new Date() }).where(eq(users.id, userId)).returning();
-    return user;
+  async updateUserType(userId: number | string, userType: string): Promise<User> {
+    return this.updateUser(userId, { userType, updatedAt: new Date() });
   }
 
   // Builder methods
@@ -258,50 +409,53 @@ export class DatabaseStorage {
 
   // Order methods
   async getOrder(id: string): Promise<Order | undefined> {
-    const [order] = await db.select().from(orders).where(eq(orders.id, id));
-    return order;
+    const { rows } = await pool.query("SELECT * FROM orders WHERE id = $1", [id]);
+    return rows[0] ? asOrder(rows[0]) : undefined;
   }
 
   async getOrders(): Promise<Order[]> {
-    return await db.select().from(orders).orderBy(desc(orders.createdAt));
+    const { rows } = await pool.query("SELECT * FROM orders ORDER BY created_at DESC");
+    return rows.map(asOrder);
   }
 
   async getOrdersByUser(userId: string): Promise<Order[]> {
-    return await db.select().from(orders).where(eq(orders.buyerId, parseInt(userId))).orderBy(desc(orders.createdAt));
+    const { rows } = await pool.query("SELECT * FROM orders WHERE buyer_id = $1 ORDER BY created_at DESC", [String(userId)]);
+    return rows.map(asOrder);
   }
 
   async getOrdersForBuilder(builderId: number): Promise<Order[]> {
-    return await db.select().from(orders).where(eq(orders.builderId, builderId)).orderBy(desc(orders.createdAt));
+    const { rows } = await pool.query("SELECT * FROM orders WHERE builder_id = $1 ORDER BY created_at DESC", [builderId]);
+    return rows.map(asOrder);
   }
 
-  async listOrdersByBuyer(buyerId: number): Promise<Order[]> {
-    return await db.select().from(orders).where(eq(orders.buyerId, buyerId)).orderBy(desc(orders.createdAt));
+  async listOrdersByBuyer(buyerId: number | string): Promise<Order[]> {
+    return this.getOrdersByUser(String(buyerId));
   }
 
   async listOrdersByBuilder(builderId: number): Promise<Order[]> {
-    return await db.select().from(orders).where(eq(orders.builderId, builderId)).orderBy(desc(orders.createdAt));
+    return this.getOrdersForBuilder(builderId);
   }
 
   async createOrder(insertOrder: InsertOrder): Promise<Order> {
-    const [order] = await db.insert(orders).values(insertOrder as any).returning();
-    return order;
+    const query = db.insert(orders).values(insertOrder as any).returning().toSQL();
+    const { rows } = await pool.query(query.sql, query.params);
+    return asOrder(rows[0]);
   }
 
   async updateOrder(id: string, update: Partial<Order>): Promise<Order> {
-    const [order] = await db.update(orders).set({ ...update, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
-    return order;
+    const query = db.update(orders).set({ ...update, updatedAt: new Date() }).where(eq(orders.id, id)).returning().toSQL();
+    const { rows } = await pool.query(query.sql, query.params);
+    return asOrder(rows[0]);
   }
 
   async updateOrderStatus(id: string, status: string): Promise<Order> {
-    const [order] = await db.update(orders).set({ status, updatedAt: new Date() }).where(eq(orders.id, id)).returning();
-    return order;
+    return this.updateOrder(id, { status });
   }
 
   async updateOrderProgress(orderId: string, progress: number, milestone?: string): Promise<Order> {
     const update: any = { updatedAt: new Date() };
     if (milestone) update.status = milestone;
-    const [order] = await db.update(orders).set(update).where(eq(orders.id, orderId)).returning();
-    return order;
+    return this.updateOrder(orderId, update);
   }
 
   async getPendingOrdersForRegion(location: string | null): Promise<Order[]> {
@@ -550,12 +704,19 @@ export class DatabaseStorage {
 
   async getReviews(builderId: number): Promise<any[]> {
     const rows = await db
-      .select({ review: reviews, buyer: users })
+      .select({
+        review: reviews,
+        buyer: {
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+        },
+      })
       .from(reviews)
       .leftJoin(users, eq(reviews.buyerId, users.id))
       .where(eq(reviews.builderId, builderId))
       .orderBy(desc(reviews.createdAt));
-    return rows.map(r => ({ ...r.review, buyer: r.buyer }));
+    return rows.map((r) => ({ ...r.review, buyer: r.buyer }));
   }
 
   async getReviewsForBuilder(builderId: number): Promise<Review[]> {

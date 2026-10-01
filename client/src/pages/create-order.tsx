@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
+import { UnifiedHeader } from '@/components/unified-header';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -72,6 +73,7 @@ type OrderPhoto = {
 const MAX_ITEMS = 8;
 const DRAFT_IMAGE_DB = 'built-in-order-draft';
 const DRAFT_IMAGE_STORE = 'images';
+let draftImageSaveQueue: Promise<void> = Promise.resolve();
 
 function openDraftImageDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -98,6 +100,14 @@ async function saveDraftImages(images: OrderPhoto[]) {
     transaction.onerror = () => reject(transaction.error);
   });
   db.close();
+}
+
+function queueDraftImageSave(images: OrderPhoto[]) {
+  const snapshot = images.slice();
+  draftImageSaveQueue = draftImageSaveQueue
+    .catch(() => {})
+    .then(() => saveDraftImages(snapshot));
+  return draftImageSaveQueue;
 }
 
 async function restoreDraftImages(): Promise<OrderPhoto[]> {
@@ -260,6 +270,14 @@ function newItem(index = 0): OrderItem {
 
 function categoryLabel(category: string) {
   return categories.find(item => item.value === category)?.label || category;
+}
+
+function parsePositiveId(value: unknown): number | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const raw = String(value);
+  if (!/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 function categoryIcon(category: string) {
@@ -434,7 +452,7 @@ function Step1Items({
                 )}
               </div>
 
-              <div className="grid grid-cols-[1fr_88px] gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_88px]">
                 <div className="space-y-1.5">
                   <Label>What is this piece? *</Label>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -458,7 +476,7 @@ function Step1Items({
                     })}
                   </div>
                 </div>
-                <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-3 sm:block sm:space-y-1.5">
                   <Label htmlFor={`quantity-${item.id}`}>Quantity *</Label>
                   <CountStepper
                     value={item.quantity}
@@ -838,9 +856,31 @@ export default function CreateOrder() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
+  const builderIdParam = new URLSearchParams(window.location.search).get('builderId');
+  const queryBuilderId = parsePositiveId(builderIdParam);
+  const [draftBuilderId, setDraftBuilderId] = useState<number | null>(null);
+  const selectedBuilderId = queryBuilderId ?? draftBuilderId;
+  const { data: selectedBuilderData, isLoading: isBuilderLoading, isError: isBuilderError } = useQuery<any>({
+    queryKey: ['/api/builders', selectedBuilderId],
+    queryFn: async () => {
+      const response = await fetch(`/api/builders/${selectedBuilderId}`);
+      if (!response.ok) throw new Error('Could not load the selected builder');
+      return response.json();
+    },
+    enabled: selectedBuilderId !== null,
+  });
+  const selectedBuilder = selectedBuilderData?.builder ?? selectedBuilderData;
+  const selectedBuilderName = selectedBuilder?.businessName ||
+    [selectedBuilder?.user?.firstName, selectedBuilder?.user?.lastName].filter(Boolean).join(' ') ||
+    'your selected builder';
   const [step, setStep] = useState(0);
   const [items, setItems] = useState<OrderItem[]>([newItem()]);
   const [photos, setPhotos] = useState<OrderPhoto[]>([]);
+  const [isResumedDraft, setIsResumedDraft] = useState(false);
+  const [draftHydrated, setDraftHydrated] = useState(
+    () => new URLSearchParams(window.location.search).get('resume') !== '1',
+  );
+  const [draftImagesReady, setDraftImagesReady] = useState(false);
 
   const form = useForm<OrderFormData>({
     resolver: zodResolver(orderFormSchema),
@@ -853,6 +893,7 @@ export default function CreateOrder() {
       options: [],
     },
   });
+  const draftFormValues = useWatch({ control: form.control });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -862,31 +903,56 @@ export default function CreateOrder() {
     const zip = params.get('zipCode');
     const type = params.get('type');
     const transcription = params.get('transcription');
+    const reference = params.get('reference');
 
     if (draftRaw) {
       try {
         const draft = JSON.parse(draftRaw);
+        const savedBuilderId = parsePositiveId(draft.builderId);
+        if (savedBuilderId !== null) setDraftBuilderId(savedBuilderId);
+        setIsResumedDraft(true);
         if (draft.form) form.reset(draft.form);
-        if (Array.isArray(draft.items) && draft.items.length > 0) {
-          setItems(draft.items);
-          restoreDraftImages()
-            .then(savedPhotos => {
-              const itemIds = new Set(draft.items.map((item: OrderItem) => item.id));
-              setPhotos(savedPhotos.filter(photo => itemIds.has(photo.itemId)));
-              return clearDraftImages();
-            })
-            .catch(() => {
-              // The form draft remains usable even if browser file storage is unavailable.
-            });
-        }
+        const restoredItems = Array.isArray(draft.items) && draft.items.length > 0
+          ? draft.items as OrderItem[]
+          : [];
+        if (restoredItems.length > 0) setItems(restoredItems);
         setStep(typeof draft.step === 'number' ? Math.min(2, Math.max(0, draft.step)) : 2);
-        sessionStorage.removeItem('orderDraft');
+        restoreDraftImages()
+          .then(savedPhotos => {
+            const itemIds = new Set(restoredItems.map(item => item.id));
+            setPhotos(savedPhotos.filter(photo => itemIds.has(photo.itemId)));
+            setDraftImagesReady(true);
+          })
+          .catch(() => {
+            // Keep the saved draft intact if browser file storage is unavailable.
+          })
+          .finally(() => setDraftHydrated(true));
       } catch {
-        sessionStorage.removeItem('orderDraft');
+        // Leave an unreadable draft untouched; never discard recovery data automatically.
+        setDraftHydrated(true);
       }
-    } else if (type) {
-      const normalizedType = type.replace(/-/g, '_');
-      setItems([{ ...newItem(), category: normalizedType, name: categoryLabel(normalizedType) }]);
+    } else {
+      setDraftHydrated(true);
+      if (type) {
+        const normalizedType = type.replace(/-/g, '_');
+        setItems([{ ...newItem(), category: normalizedType, name: categoryLabel(normalizedType) }]);
+      }
+      if (reference) {
+        try {
+          const parsed: unknown = JSON.parse(reference);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const details = parsed as { title?: unknown; description?: unknown };
+            if (typeof details.title === 'string') {
+              form.setValue('title', details.title.slice(0, 200));
+            }
+            if (typeof details.description === 'string') {
+              form.setValue('description', details.description.slice(0, 5000));
+            }
+          }
+        } catch {
+          // Ignore malformed reference context; the request form remains available.
+        }
+      }
     }
 
     if (zip) form.setValue('zipCode', zip);
@@ -896,6 +962,27 @@ export default function CreateOrder() {
     }
     if (method === 'upload') setStep(1);
   }, []);
+
+  useEffect(() => {
+    if (!isResumedDraft || !draftHydrated) return;
+    try {
+      sessionStorage.setItem('orderDraft', JSON.stringify({
+        form: draftFormValues,
+        items,
+        step,
+        builderId: selectedBuilderId ?? undefined,
+      }));
+    } catch {
+      // Keep the in-memory form usable if session storage is unavailable.
+    }
+  }, [draftFormValues, items, step, isResumedDraft, draftHydrated, selectedBuilderId]);
+
+  useEffect(() => {
+    if (!isResumedDraft || !draftHydrated || !draftImagesReady) return;
+    queueDraftImageSave(photos).catch(() => {
+      // Keep the draft form usable if IndexedDB writes are unavailable.
+    });
+  }, [photos, isResumedDraft, draftHydrated, draftImagesReady]);
 
   const options = form.watch('options') ?? [];
   const finish = form.watch('finish') ?? '';
@@ -966,6 +1053,7 @@ export default function CreateOrder() {
       formData.append('title', data.title);
       formData.append('description', data.description);
       formData.append('category', currentItems[0].category);
+      if (selectedBuilderId !== null) formData.append('builderId', String(selectedBuilderId));
       if (data.budget) formData.append('budget', data.budget);
       if (dimensions) formData.append('dimensions', dimensions);
       formData.append('materials', JSON.stringify(materials));
@@ -985,10 +1073,10 @@ export default function CreateOrder() {
     },
     onSuccess: order => {
       sessionStorage.removeItem('orderDraft');
-      clearDraftImages().catch(() => {});
+      draftImageSaveQueue.catch(() => {}).then(() => clearDraftImages()).catch(() => {});
       queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
       toast({ title: 'Order Created!', description: 'Your request has been submitted to builders.' });
-      setLocation(`/order-tracking/${order.id}`);
+      setLocation(`/orders/${order.id}`);
     },
     onError: () => {
       toast({ title: 'Error', description: 'Failed to create order. Please try again.', variant: 'destructive' });
@@ -1004,9 +1092,11 @@ export default function CreateOrder() {
       }
 
       if (!isAuthenticated) {
-        sessionStorage.setItem('orderDraft', JSON.stringify({ form: data, items, step: 2 }));
+        sessionStorage.setItem('orderDraft', JSON.stringify({
+          form: data, items, step: 2, builderId: selectedBuilderId ?? undefined,
+        }));
         try {
-          await saveDraftImages(photos);
+          await queueDraftImageSave(photos);
         } catch {
           toast({
             title: 'Photos could not be saved',
@@ -1014,7 +1104,9 @@ export default function CreateOrder() {
             variant: 'destructive',
           });
         }
-        window.location.href = `/api/login?returnTo=${encodeURIComponent('/create-order?resume=1')}`;
+        const returnParams = new URLSearchParams({ resume: '1' });
+        if (selectedBuilderId !== null) returnParams.set('builderId', String(selectedBuilderId));
+        window.location.href = `/api/login?returnTo=${encodeURIComponent(`/create-order?${returnParams.toString()}`)}`;
         return;
       }
 
@@ -1023,24 +1115,78 @@ export default function CreateOrder() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-        <button
-          onClick={() => step > 0 ? setStep(current => current - 1) : setLocation('/')}
-          aria-label={step > 0 ? 'Back to previous step' : 'Exit order flow to home'}
-          title={step > 0 ? 'Back to previous step' : 'Exit order flow to home'}
-          className="flex items-center justify-center h-9 w-9 rounded-full text-neutral-light hover:text-neutral hover:bg-gray-100 mb-6 transition-colors"
-        >
-          {step > 0 ? <ArrowLeft className="h-4 w-4" /> : <Home className="h-4 w-4" />}
-        </button>
+    <div className="min-h-[100dvh] bg-[#faf8f3]">
+      <UnifiedHeader />
+      <div className="mx-auto max-w-5xl px-4 pb-12 pt-5 sm:px-6 sm:pb-16 sm:pt-8">
+        <section className="relative mb-6 min-h-[180px] overflow-hidden rounded-2xl bg-[#514538] sm:mb-8 sm:min-h-[220px]">
+          <img
+            src="/attached_assets/iStock-1479649126_1753193061035.jpg"
+            alt="A furniture maker shaping a wooden chair in their workshop"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#201d18]/85 via-[#28231d]/55 to-[#28231d]/15" />
+          <div className="relative flex min-h-[180px] max-w-2xl flex-col justify-center px-6 py-7 text-white sm:min-h-[220px] sm:px-10">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.19em] text-white/75">A project begins here</p>
+            <h1 className="font-display text-3xl leading-tight sm:text-5xl">Get It Built</h1>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-white/85 sm:text-base">
+              Share what you have in mind. Local makers can learn about your project and help shape what comes next.
+            </p>
+          </div>
+        </section>
 
-        <div className="mb-8">
-          <h1 className="font-playfair text-3xl font-bold text-neutral mb-1">Create a Custom Order</h1>
-          <p className="text-neutral-light">Tell builders exactly what you want made, one piece at a time.</p>
+        <div className="mx-auto max-w-3xl">
+        {selectedBuilderId !== null && (
+          <div className="mb-5 flex flex-col gap-3 rounded-xl border border-[#d9cbb5] bg-[#f2ecdf] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8b765d]">Your request is directed to</p>
+              <p className="mt-1 text-base font-semibold text-neutral">
+                {isBuilderLoading ? 'Loading builder…' : isBuilderError ? 'Your selected builder' : selectedBuilderName}
+              </p>
+              {isBuilderError && <p className="mt-1 text-xs text-[#766c5e]">The selection is saved with your request.</p>}
+            </div>
+            <a
+              href={`/builder/${selectedBuilderId}`}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-[#cdbb9f] bg-white/70 px-4 text-sm font-semibold text-neutral transition-colors hover:bg-white"
+            >
+              View builder profile
+            </a>
+          </div>
+        )}
+        <div className="mb-4 flex items-center gap-2 sm:mb-5">
+          <button
+            type="button"
+            onClick={() => setLocation('/')}
+            aria-label="Exit order flow to home"
+            title="Exit order flow to home"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[#766c5e] transition-colors hover:bg-[#eee7db] hover:text-neutral"
+          >
+            <Home className="h-4 w-4" />
+          </button>
+          {step > 0 && (
+            <button
+              type="button"
+              onClick={() => setStep(current => current - 1)}
+              aria-label="Back to previous step"
+              title="Back to previous step"
+              className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium text-[#766c5e] transition-colors hover:bg-[#eee7db] hover:text-neutral"
+            >
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
+          )}
         </div>
 
-        <Card>
-          <CardContent className="p-6">
+        <Card className="overflow-hidden rounded-2xl border-[#e7ddcd] bg-white shadow-[0_20px_60px_-42px_rgba(55,42,25,.42)]">
+          <CardContent className="p-4 sm:p-7">
+            {!draftHydrated ? (
+              <div className="animate-pulse space-y-5" role="status" aria-live="polite" aria-label="Restoring your saved request">
+                <div className="h-2 w-32 rounded-full bg-[#e9e2d6]" />
+                <div className="h-7 w-2/3 rounded-lg bg-[#eee8de]" />
+                <div className="h-4 w-4/5 rounded bg-[#f1ede6]" />
+                <div className="h-24 rounded-xl bg-[#f4f0e9]" />
+                <div className="h-24 rounded-xl bg-[#f4f0e9]" />
+              </div>
+            ) : (
+              <>
             <StepIndicator current={step} total={3} />
             {step === 0 && (
               <Step1Items
@@ -1074,8 +1220,11 @@ export default function CreateOrder() {
                 isAuthenticated={isAuthenticated}
               />
             )}
+              </>
+            )}
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );
