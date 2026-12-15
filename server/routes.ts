@@ -3757,7 +3757,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Generic order update — only allows non-status fields; use lifecycle endpoints for status
+  // Generic order update — only allows role-scoped, non-lifecycle fields; use lifecycle endpoints for status
   app.put('/api/orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const orderId = req.params.id;
@@ -3766,15 +3766,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (!await requireOrderAccess(req, res, order)) return;
 
-      // If status is being updated, enforce transition
-      if (req.body.status && req.body.status !== order.status) {
-        if (!isValidTransition(order.status, req.body.status)) {
-          return res.status(400).json({ message: `Invalid status transition: ${order.status} → ${req.body.status}` });
-        }
-        await notifyBuyer(orderId, order.buyerId, 'Order Update', `Your order status changed to ${req.body.status.replace(/_/g,' ')}.`);
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : null;
+      if (!body) {
+        return res.status(400).json({ message: "Invalid update payload" });
       }
 
-      const updatedOrder = await storage.updateOrder(orderId, req.body);
+      if ("status" in body) {
+        return res.status(400).json({
+          message: "Use the dedicated order lifecycle endpoints to change order status.",
+        });
+      }
+
+      const userId = String(req.userId ?? req.user?.claims?.sub ?? "");
+      const isBuyer = String(order.buyerId) === userId;
+      const builder = await (storage as any).getBuilderByUserId(userId);
+      const isAssignedBuilder = Boolean(builder && String(order.builderId) === String(builder.id));
+      const isAdmin = Boolean(req.user?.isAdmin);
+
+      const buyerEditableFields = new Set([
+        "title",
+        "description",
+        "category",
+        "budget",
+        "materials",
+        "dimensions",
+        "parameters",
+      ]);
+      const builderEditableFields = new Set([
+        "productionMinutes",
+        "estimatedCompletion",
+      ]);
+
+      const keys = Object.keys(body);
+      if (keys.length === 0) {
+        return res.status(400).json({ message: "No updatable fields were provided." });
+      }
+
+      const sanitizedUpdate: Record<string, any> = {};
+      for (const key of keys) {
+        const canBuyerEdit = (isBuyer || isAdmin) && buyerEditableFields.has(key);
+        const canBuilderEdit = (isAssignedBuilder || isAdmin) && builderEditableFields.has(key);
+
+        if (!canBuyerEdit && !canBuilderEdit) {
+          return res.status(400).json({
+            message: `Field "${key}" cannot be updated through this endpoint.`,
+          });
+        }
+
+        if (canBuyerEdit && !isAdmin && !["draft", "submitted", "pending"].includes(order.status)) {
+          return res.status(409).json({
+            message: "Order details cannot be modified after quoting or build work has started.",
+          });
+        }
+
+        if (key === "productionMinutes") {
+          const minutes = Number(body[key]);
+          if (!Number.isInteger(minutes) || minutes < 0) {
+            return res.status(400).json({ message: "productionMinutes must be a non-negative integer." });
+          }
+          sanitizedUpdate.productionMinutes = minutes;
+        } else if (key === "estimatedCompletion") {
+          if (body[key] === null || body[key] === "") {
+            sanitizedUpdate.estimatedCompletion = null;
+          } else {
+            const parsedDate = new Date(body[key]);
+            if (Number.isNaN(parsedDate.getTime())) {
+              return res.status(400).json({ message: "estimatedCompletion must be a valid date." });
+            }
+            sanitizedUpdate.estimatedCompletion = parsedDate;
+          }
+        } else {
+          sanitizedUpdate[key] = body[key];
+        }
+      }
+
+      const updatedOrder = await storage.updateOrder(orderId, sanitizedUpdate);
       res.json(updatedOrder);
     } catch (error) {
       console.error("Error updating order:", error);
